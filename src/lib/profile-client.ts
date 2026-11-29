@@ -21,6 +21,40 @@ export interface ClientProfile {
   banner_url: string | null;
 }
 
+function describeError(message: string): string {
+  if (
+    message.includes('permission denied for column') ||
+    message.includes('permission denied for table')
+  ) {
+    return (
+      'Brak uprawnień do kolumny/tabeli w bazie. Wykonaj migrację z pliku ' +
+      'supabase/migrations/0002_profile_visual.pgsql w Supabase → SQL Editor, ' +
+      'potem "select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+    );
+  }
+  if (
+    message.includes('column') &&
+    message.includes('does not exist')
+  ) {
+    return (
+      'Brak kolumny w tabeli "profiles". Wykonaj migrację ' +
+      'supabase/migrations/0002_profile_visual.pgsql w Supabase → SQL Editor, ' +
+      'potem "select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+    );
+  }
+  if (
+    message.includes('Could not find the table') ||
+    message.includes('schema cache')
+  ) {
+    return (
+      'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
+      'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, potem ' +
+      '"select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+    );
+  }
+  return message;
+}
+
 export async function loadProfile(): Promise<ClientProfile | null> {
   const supabase = createClient();
   const {
@@ -36,7 +70,11 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (error || !data) return null;
+  if (error) {
+    console.error('[profile] loadProfile error:', describeError(error.message));
+    return null;
+  }
+  if (!data) return null;
 
   const skills =
     Array.isArray(data.skills) && data.skills.length
@@ -74,10 +112,15 @@ export async function updateProfileFieldsInDb(
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
-  await supabase
+  if (!user) throw new Error('Nie jesteś zalogowany.');
+
+  const { error } = await supabase
     .from('profiles')
     .upsert({ id: user.id, ...patch }, { onConflict: 'id' });
+
+  if (error) {
+    throw new Error(describeError(error.message));
+  }
 }
 
 export async function loadSkillsFromDb(): Promise<Skill[]> {

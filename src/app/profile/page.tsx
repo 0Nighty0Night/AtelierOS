@@ -84,14 +84,18 @@ export default function ProfilePage() {
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
+  async function refreshProfile() {
+    const p = await loadProfile();
+    if (p) {
+      setProfile(p);
+      setSkills(p.skills);
+    } else {
+      setProfile(null);
+    }
+  }
+
   useEffect(() => {
-    loadProfile().then((p) => {
-      if (p) {
-        setProfile(p);
-        setSkills(p.skills);
-      }
-      setLoaded(true);
-    });
+    refreshProfile().finally(() => setLoaded(true));
   }, []);
 
   function startEdit() {
@@ -140,21 +144,10 @@ export default function ProfilePage() {
         avatar_url: draftAvatar,
         banner_url: draftBanner,
       };
+      // Zapisz do bazy — RZUCA jeśli Supabase zwróciło błąd.
       await updateProfileFieldsInDb(patch);
-      setProfile((prev) => {
-        if (prev) return { ...prev, ...patch };
-        return {
-          skills,
-          theme_id: 'atelier',
-          custom_theme: null,
-          gemini_model: 'gemini-2.5-flash',
-          streak_count: 0,
-          streak_last_date: '',
-          mentor_status: 'offline',
-          activation_date: null,
-          ...patch,
-        };
-      });
+      // Po zapisie pobieramy świeży stan z bazy (nie polegamy na lokalnym stanie).
+      await refreshProfile();
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Nie udało się zapisać.');
@@ -212,6 +205,12 @@ export default function ProfilePage() {
           Profil
         </h1>
       </header>
+
+      {error && (
+        <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
+          <strong className="text-accent">Błąd:</strong> {error}
+        </div>
+      )}
 
       {/* Banner + Avatar (wspólny kontener, żeby awatar kotwiczył się do bannera) */}
       <section>
@@ -295,7 +294,9 @@ export default function ProfilePage() {
                     onClick={() => avatarInput.current?.click()}
                     className="absolute -right-1 bottom-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas text-ink ring-2 ring-primary/50 transition hover:bg-surface-2"
                     aria-label="Zmień avatar"
-                  />
+                  >
+                    <Camera size={14} strokeWidth={2} />
+                  </button>
                 </>
               )}
             </div>
@@ -359,8 +360,6 @@ export default function ProfilePage() {
             </div>
           )}
         </div>
-
-        {error && <p className="mt-3 text-xs text-accent">{error}</p>}
       </section>
 
       {/* Bio */}
