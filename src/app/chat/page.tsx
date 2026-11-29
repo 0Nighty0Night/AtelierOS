@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { ChatMessage } from '@/lib/types';
 
 export default function ChatPage() {
@@ -70,20 +72,20 @@ export default function ChatPage() {
         )}
         {messages.map((m, i) => (
           <div key={i} className={m.role === 'user' ? 'text-right' : ''}>
-            <div
-              className={`inline-block max-w-[85%] whitespace-pre-wrap rounded-lg px-4 py-2 text-sm ${
-                m.role === 'user'
-                  ? 'bg-emerald-600/20 text-emerald-100'
-                  : 'bg-zinc-800 text-zinc-100'
-              }`}
-            >
-              {m.content}
-            </div>
+            {m.role === 'user' ? (
+              <div className="inline-block max-w-[85%] whitespace-pre-wrap rounded-lg bg-emerald-600/20 px-4 py-2 text-left text-sm text-emerald-100">
+                {m.content}
+              </div>
+            ) : (
+              <div className="prose prose-invert prose-sm max-w-none rounded-lg bg-zinc-800 px-4 py-3 text-sm text-zinc-100 prose-headings:font-mono prose-headings:text-emerald-300 prose-code:text-emerald-300 prose-pre:bg-zinc-950 prose-pre:text-zinc-200">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                  {m.content}
+                </ReactMarkdown>
+              </div>
+            )}
           </div>
         ))}
-        {loading && (
-          <div className="text-sm text-zinc-500">pisze…</div>
-        )}
+        {loading && <div className="text-sm text-zinc-500">pisze…</div>}
       </div>
 
       <div className="flex gap-2">
