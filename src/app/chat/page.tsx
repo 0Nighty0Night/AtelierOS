@@ -14,8 +14,12 @@ import {
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
 import { splitSkillBlocks } from '@/lib/markdown';
-import { applySkillUpdateFromRaw, loadSkills } from '@/lib/skills';
-import { bumpStreak } from '@/lib/streak';
+import { createClient } from '@/lib/supabase/client';
+import {
+  applySkillUpdateToDb,
+  bumpStreakInDb,
+  loadSkillsFromDb,
+} from '@/lib/profile-client';
 import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
@@ -29,7 +33,6 @@ const SUGGESTIONS = [
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
-const CHAT_STORAGE_KEY = 'atelier-os:chat-history';
 
 interface Attachment {
   file: File;
@@ -51,32 +54,55 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-function loadMessages(): ChatMessage[] {
-  if (typeof window === 'undefined') return [];
-  try {
-    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch {}
-  return [];
+async function loadMessagesFromDb(): Promise<ChatMessage[]> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from('chat_messages')
+    .select('role, content, images')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: true });
+
+  return (data ?? []).map((m) => ({
+    role: m.role as 'user' | 'assistant',
+    content: m.content ?? '',
+    images: (m.images as ChatImage[] | null) ?? undefined,
+  }));
 }
 
-function saveMessages(messages: ChatMessage[]): void {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
-  } catch (e) {
-    console.warn('Nie udało się zapisać historii czatu', e);
-  }
+async function insertMessageToDb(msg: ChatMessage): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+
+  await supabase.from('chat_messages').insert({
+    user_id: user.id,
+    role: msg.role,
+    content: msg.content,
+    images: msg.images ?? null,
+  });
 }
 
-function applySkillUpdatesFromAssistant(content: string): void {
+async function clearChatInDb(): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase.from('chat_messages').delete().eq('user_id', user.id);
+}
+
+async function applySkillUpdatesFromAssistant(content: string): Promise<void> {
   const blocks = splitSkillBlocks(content);
   for (const block of blocks) {
     if (block.type === 'skill-update') {
-      applySkillUpdateFromRaw(block.body);
+      await applySkillUpdateToDb(block.body);
     }
   }
 }
@@ -184,14 +210,11 @@ function ChatInner() {
   const closingRef = useRef(false);
 
   useEffect(() => {
-    setMessages(loadMessages());
-    setChatHydrated(true);
+    loadMessagesFromDb().then((msgs) => {
+      setMessages(msgs);
+      setChatHydrated(true);
+    });
   }, []);
-
-  useEffect(() => {
-    if (!chatHydrated) return;
-    saveMessages(messages);
-  }, [messages, chatHydrated]);
 
   useEffect(() => {
     scroller.current?.scrollTo({
@@ -234,7 +257,9 @@ function ChatInner() {
       return [];
     });
     setNotice(null);
+    clearChatInDb();
     endDay();
+    closingRef.current = false;
   }, [endDay]);
 
   function onFiles(files: FileList | null) {
@@ -291,31 +316,29 @@ function ChatInner() {
 
       if (closingRef.current) return;
 
-      if (images.length > 0) bumpStreak();
+      if (images.length > 0) bumpStreakInDb();
 
-      const next: ChatMessage[] = [
-        ...messages,
-        {
-          role: 'user',
-          content: text,
-          images: images.length > 0 ? images : undefined,
-        },
-      ];
+      const userMsg: ChatMessage = {
+        role: 'user',
+        content: text,
+        images: images.length > 0 ? images : undefined,
+      };
+
+      const next: ChatMessage[] = [...messages, userMsg];
 
       setMessages(next);
       setInput('');
       setAttachments([]);
       pending.forEach((a) => URL.revokeObjectURL(a.previewUrl));
 
+      await insertMessageToDb(userMsg);
+
+      const skills = await loadSkillsFromDb();
+
       const res = await fetch('/api/chat', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-gemini-key': localStorage.getItem('atelier-os:api-key') ?? '',
-          'x-gemini-model':
-            localStorage.getItem('atelier-os:model') ?? 'gemini-2.5-flash',
-        },
-        body: JSON.stringify({ messages: next, skills: loadSkills() }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: next, skills }),
       });
 
       if (closingRef.current) return;
@@ -326,16 +349,26 @@ function ChatInner() {
       if (closingRef.current) return;
 
       const assistantText = data.text ?? '';
-      applySkillUpdatesFromAssistant(assistantText);
+      const assistantMsg: ChatMessage = {
+        role: 'assistant',
+        content: assistantText,
+      };
 
-      setMessages([...next, { role: 'assistant', content: assistantText }]);
+      await applySkillUpdatesFromAssistant(assistantText);
+      await insertMessageToDb(assistantMsg);
+
+      if (closingRef.current) return;
+
+      setMessages([...next, assistantMsg]);
     } catch (e: unknown) {
       if (closingRef.current) return;
       const msg = e instanceof Error ? e.message : 'Nieznany błąd';
-      setMessages((prev) => [
-        ...prev,
-        { role: 'assistant', content: `⚠️ ${msg}` },
-      ]);
+      const errMsg: ChatMessage = {
+        role: 'assistant',
+        content: `⚠️ ${msg}`,
+      };
+      setMessages((prev) => [...prev, errMsg]);
+      insertMessageToDb(errMsg);
     } finally {
       setLoading(false);
     }

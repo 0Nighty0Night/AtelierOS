@@ -2,59 +2,65 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Trash2, Upload } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
 
 interface Work {
   id: string;
   name: string;
-  dataUrl: string;
-  createdAt: number;
+  data_url: string;
+  created_at: string;
 }
-
-const STORAGE_KEY = 'atelier-os:gallery';
 
 export default function GalleryPage() {
   const [works, setWorks] = useState<Work[]>([]);
+  const [userId, setUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) setWorks(parsed);
-      } catch {}
-    }
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) {
+        setLoading(false);
+        return;
+      }
+      setUserId(data.user.id);
+      const { data: rows } = await supabase
+        .from('gallery_items')
+        .select('id, name, data_url, created_at')
+        .eq('user_id', data.user.id)
+        .order('created_at', { ascending: false });
+      setWorks(rows ?? []);
+      setLoading(false);
+    });
   }, []);
 
-  function persist(next: Work[]) {
-    setWorks(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  async function onFiles(files: FileList | null) {
+    if (!files || !userId) return;
+    const supabase = createClient();
+    for (const file of Array.from(files)) {
+      if (!file.type.startsWith('image/')) continue;
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () =>
+          reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
+        reader.readAsDataURL(file);
+      });
+      const { data } = await supabase
+        .from('gallery_items')
+        .insert({ user_id: userId, name: file.name, data_url: dataUrl })
+        .select('id, name, data_url, created_at')
+        .single();
+      if (data) setWorks((prev) => [data as Work, ...prev]);
+    }
+    if (fileRef.current) fileRef.current.value = '';
   }
 
-  function onFiles(files: FileList | null) {
-    if (!files) return;
-    Array.from(files).forEach((file) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        setWorks((prev) => {
-          const next = [
-            ...prev,
-            {
-              id:
-                typeof crypto !== 'undefined' && 'randomUUID' in crypto
-                  ? crypto.randomUUID()
-                  : String(Date.now() + Math.random()),
-              name: file.name,
-              dataUrl: String(reader.result),
-              createdAt: Date.now(),
-            },
-          ];
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-          return next;
-        });
-      };
-      reader.readAsDataURL(file);
-    });
+  async function remove(id: string) {
+    const supabase = createClient();
+    await supabase.from('gallery_items').delete().eq('id', id);
+    setWorks((prev) => prev.filter((w) => w.id !== id));
   }
 
   return (
@@ -68,7 +74,7 @@ export default function GalleryPage() {
             Galeria prac
           </h1>
           <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-            Twoje szkice i ilustracje trzymane lokalnie w przeglądarce.
+            Twoje szkice i ilustracje zsynchronizowane z Twoim kontem.
           </p>
         </div>
 
@@ -89,7 +95,9 @@ export default function GalleryPage() {
         />
       </header>
 
-      {works.length === 0 ? (
+      {loading ? (
+        <div className="text-sm text-ink-muted">Ładowanie…</div>
+      ) : works.length === 0 ? (
         <button
           onClick={() => fileRef.current?.click()}
           className="group flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center transition hover:bg-surface/70"
@@ -117,7 +125,7 @@ export default function GalleryPage() {
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={w.dataUrl}
+                src={w.data_url}
                 alt={w.name}
                 className="aspect-square w-full object-cover transition duration-500 group-hover:scale-[1.02]"
               />
@@ -127,7 +135,7 @@ export default function GalleryPage() {
                 </span>
               </div>
               <button
-                onClick={() => persist(works.filter((x) => x.id !== w.id))}
+                onClick={() => remove(w.id)}
                 aria-label={`Usuń ${w.name}`}
                 className="absolute right-2 top-2 rounded-full bg-canvas/80 p-2 text-ink-muted opacity-0 backdrop-blur-sm transition group-hover:opacity-100 hover:text-primary"
               >

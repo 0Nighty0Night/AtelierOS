@@ -13,14 +13,10 @@ import {
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
-import { loadSkills } from '@/lib/skills';
 import { getRank } from '@/lib/ranks';
-import {
-  getStreakStatus,
-  loadStreak,
-  StreakState,
-} from '@/lib/streak';
+import { getStreakStatus } from '@/lib/streak';
 import { Skill } from '@/lib/types';
+import { loadProfile } from '@/lib/profile-client';
 
 const QUICK_ACTIONS = [
   {
@@ -49,26 +45,31 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
+interface StreakView {
+  count: number;
+  lastDate: string;
+}
+
 export default function StatsPage() {
   const router = useRouter();
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
-  const [streak, setStreak] = useState<StreakState>({
-    count: 0,
-    lastDate: '',
-  });
+  const [streak, setStreak] = useState<StreakView>({ count: 0, lastDate: '' });
 
   useEffect(() => {
-    setSkills(loadSkills());
-    setStreak(loadStreak());
+    loadProfile().then((p) => {
+      if (!p) return;
+      setSkills(p.skills);
+      setStreak({ count: p.streak_count, lastDate: p.streak_last_date });
+    });
   }, []);
 
   function runQuickAction(prompt: string) {
     router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
   }
 
-  const avg = Math.round(
-    skills.reduce((a, s) => a + s.value, 0) / skills.length
-  );
+  const avg = skills.length
+    ? Math.round(skills.reduce((a, s) => a + s.value, 0) / skills.length)
+    : 0;
 
   const rank = getRank(avg);
   const streakStatus = getStreakStatus(streak);
@@ -97,8 +98,8 @@ export default function StatsPage() {
           Diagnostyka umiejętności
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor
-          AI — po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
+          Baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor AI —
+          po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
         </p>
       </header>
 

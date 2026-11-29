@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT } from '@/lib/defaults';
 import { ChatMessage, Skill } from '@/lib/types';
+import { createServerSupabaseClient } from '@/lib/supabase/server';
+import { loadServerProfile } from '@/lib/profile-server';
 
 export const runtime = 'nodejs';
 
@@ -30,9 +32,7 @@ function sanitizeSkills(input: unknown): Skill[] {
 function buildSystemInstruction(skills: Skill[]): string {
   if (skills.length === 0) return SYSTEM_PROMPT;
 
-  const lines = skills
-    .map((s) => `${s.label}: ${s.value} / 100`)
-    .join('\n');
+  const lines = skills.map((s) => `${s.label}: ${s.value} / 100`).join('\n');
 
   return `${SYSTEM_PROMPT}
 
@@ -45,13 +45,33 @@ To są PRAWDZIWE, aktualne wartości pasków widoczne teraz na stronie głównej
 ${lines}
 
 ZASADA: powyższe wartości to JEDYNE źródło prawdy o stanie pasków.
-- Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości (NIE zmieniaj, NIE zaokrąglaj, NIE kopiuj z przykładów).
+- Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości.
 - Gdy emitujesz blok "skill-update" (aktualizacja) – wychodź od tych wartości i stosuj zasady delty z promptu (+3..+5 za progres, -1..-3 za regres).
-- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0; nie wymyślaj liczb "na start".`;
+- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0.`;
 }
 
 export async function POST(req: NextRequest) {
   try {
+    const supabase = await createServerSupabaseClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
+    }
+
+    const profile = await loadServerProfile(user.id);
+    const apiKey = profile.gemini_api_key || process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return NextResponse.json(
+        { error: 'Brak klucza Gemini. Dodaj go w Ustawieniach.' },
+        { status: 400 }
+      );
+    }
+
+    const model = profile.gemini_model || 'gemini-2.5-flash';
+
     const body = await req.json();
     const messages: ChatMessage[] = Array.isArray(body?.messages)
       ? body.messages
@@ -59,26 +79,8 @@ export async function POST(req: NextRequest) {
     const skills = sanitizeSkills(body?.skills);
 
     if (messages.length === 0) {
-      return NextResponse.json(
-        { error: 'Brak wiadomości.' },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'Brak wiadomości.' }, { status: 400 });
     }
-
-    const apiKey =
-      req.headers.get('x-gemini-key') || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          error:
-            'Brak klucza Gemini. Uzupełnij go w Ustawieniach lub w .env.local (GEMINI_API_KEY).',
-        },
-        { status: 400 }
-      );
-    }
-
-    const model =
-      req.headers.get('x-gemini-model') || 'gemini-2.5-flash';
 
     const ai = new GoogleGenAI({ apiKey });
 

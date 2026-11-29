@@ -1,0 +1,123 @@
+'use client';
+
+import { createClient } from '@/lib/supabase/client';
+import { DEFAULT_SKILLS } from './defaults';
+import { parseSkillLines } from './markdown';
+import { Skill } from './types';
+import { todayYmd, yesterdayYmd } from './streak';
+
+export interface ClientProfile {
+  skills: Skill[];
+  theme_id: string;
+  custom_theme: { primary: string; accent: string; mode: 'light' | 'dark' } | null;
+  gemini_model: string;
+  streak_count: number;
+  streak_last_date: string;
+  mentor_status: 'online' | 'standby' | 'offline';
+  activation_date: string | null;
+}
+
+export async function loadProfile(): Promise<ClientProfile | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(
+      'skills, theme_id, custom_theme, gemini_model, streak_count, streak_last_date, mentor_status, activation_date'
+    )
+    .eq('id', user.id)
+    .single();
+
+  if (error || !data) return null;
+
+  const skills = Array.isArray(data.skills) && data.skills.length
+    ? (data.skills as Skill[])
+    : DEFAULT_SKILLS;
+
+  return {
+    skills,
+    theme_id: data.theme_id ?? 'atelier',
+    custom_theme: (data.custom_theme as ClientProfile['custom_theme']) ?? null,
+    gemini_model: data.gemini_model ?? 'gemini-2.5-flash',
+    streak_count: data.streak_count ?? 0,
+    streak_last_date: data.streak_last_date ?? '',
+    mentor_status: (data.mentor_status as ClientProfile['mentor_status']) ?? 'offline',
+    activation_date: data.activation_date ?? null,
+  };
+}
+
+export async function loadSkillsFromDb(): Promise<Skill[]> {
+  const profile = await loadProfile();
+  return profile?.skills ?? DEFAULT_SKILLS;
+}
+
+export async function updateSkillsInDb(skills: Skill[]): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase.from('profiles').update({ skills }).eq('id', user.id);
+}
+
+function normalizeLabel(label: string): string {
+  return label
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
+}
+
+export async function applySkillUpdateToDb(raw: string): Promise<Skill[]> {
+  const parsed = parseSkillLines(raw);
+  if (!parsed.length) return [];
+
+  const current = await loadSkillsFromDb();
+  const byLabel = new Map(parsed.map((p) => [normalizeLabel(p.label), p.value]));
+
+  const next = current.map((s) => {
+    const v = byLabel.get(normalizeLabel(s.label));
+    return v === undefined ? s : { ...s, value: v };
+  });
+
+  await updateSkillsInDb(next);
+  return next;
+}
+
+export async function bumpStreakInDb(): Promise<{ count: number; lastDate: string } | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data } = await supabase
+    .from('profiles')
+    .select('streak_count, streak_last_date')
+    .eq('id', user.id)
+    .single();
+
+  if (!data) return null;
+
+  const today = todayYmd();
+  const yesterday = yesterdayYmd();
+
+  if (data.streak_last_date === today) {
+    return { count: data.streak_count, lastDate: data.streak_last_date };
+  }
+
+  const nextCount =
+    data.streak_last_date === yesterday ? data.streak_count + 1 : 1;
+
+  await supabase
+    .from('profiles')
+    .update({ streak_count: nextCount, streak_last_date: today })
+    .eq('id', user.id);
+
+  return { count: nextCount, lastDate: today };
+}

@@ -11,11 +11,14 @@ import {
 import {
   MentorStatus,
   isActivatedToday,
+  loadActivationDate,
   loadMentorStatus,
   saveActivationDate,
   saveMentorStatus,
 } from '@/lib/status';
 import { todayYmd } from '@/lib/streak';
+import { useSession } from '@/components/session-provider';
+import { createClient } from '@/lib/supabase/client';
 
 interface StatusContextValue {
   status: MentorStatus;
@@ -29,6 +32,7 @@ interface StatusContextValue {
 const StatusContext = createContext<StatusContextValue | null>(null);
 
 export function StatusProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useSession();
   const [status, setStatusState] = useState<MentorStatus>('offline');
   const [activated, setActivated] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -43,30 +47,75 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
       } else {
         setStatusState('offline');
         setActivated(false);
-        saveMentorStatus('offline');
       }
     } catch {}
     setHydrated(true);
   }, []);
 
-  const setStatus = useCallback((next: MentorStatus) => {
-    setStatusState(next);
-    saveMentorStatus(next);
-  }, []);
+  useEffect(() => {
+    if (!user) return;
+    const supabase = createClient();
+    supabase
+      .from('profiles')
+      .select('mentor_status, activation_date')
+      .eq('id', user.id)
+      .single()
+      .then(({ data }) => {
+        if (!data) return;
+        const today = todayYmd();
+        if (data.activation_date === today) {
+          const s = (data.mentor_status as MentorStatus) ?? 'online';
+          setStatusState(s === 'offline' ? 'online' : s);
+          setActivated(true);
+          saveActivationDate(today);
+          saveMentorStatus(s === 'offline' ? 'online' : s);
+        } else {
+          setStatusState('offline');
+          setActivated(false);
+          saveActivationDate(null);
+          saveMentorStatus('offline');
+        }
+      });
+  }, [user?.id]);
+
+  const persist = useCallback(
+    (patch: { mentor_status?: MentorStatus; activation_date?: string | null }) => {
+      if (!user) return;
+      const supabase = createClient();
+      supabase
+        .from('profiles')
+        .update(patch)
+        .eq('id', user.id)
+        .then(() => {});
+    },
+    [user?.id]
+  );
+
+  const setStatus = useCallback(
+    (next: MentorStatus) => {
+      setStatusState(next);
+      saveMentorStatus(next);
+      persist({ mentor_status: next });
+    },
+    [persist]
+  );
 
   const activateToday = useCallback(() => {
-    saveActivationDate(todayYmd());
+    const today = todayYmd();
+    saveActivationDate(today);
     setActivated(true);
     setStatusState('online');
     saveMentorStatus('online');
-  }, []);
+    persist({ mentor_status: 'online', activation_date: today });
+  }, [persist]);
 
   const endDay = useCallback(() => {
     saveActivationDate(null);
     setActivated(false);
     setStatusState('offline');
     saveMentorStatus('offline');
-  }, []);
+    persist({ mentor_status: 'offline', activation_date: null });
+  }, [persist]);
 
   const value = useMemo<StatusContextValue>(
     () => ({ status, activated, hydrated, setStatus, activateToday, endDay }),

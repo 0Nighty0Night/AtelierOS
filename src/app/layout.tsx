@@ -5,6 +5,7 @@ import { Nav } from '@/components/nav';
 import { ThemeProvider } from '@/components/theme-provider';
 import { StatusProvider } from '@/components/status-provider';
 import { StatusDim } from '@/components/status-dim';
+import { SessionProvider } from '@/components/session-provider';
 import {
   CUSTOM_THEME_ID,
   CUSTOM_TOKENS_KEY,
@@ -54,15 +55,17 @@ export default function RootLayout({
               'radial-gradient(1000px 600px at 90% -10%, var(--c-primary), transparent 60%), radial-gradient(800px 500px at -10% 110%, var(--c-accent), transparent 55%)',
           }}
         />
-        <ThemeProvider>
-          <StatusProvider>
-            <StatusDim />
-            <Nav />
-            <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
-              {children}
-            </main>
-          </StatusProvider>
-        </ThemeProvider>
+        <SessionProvider>
+          <ThemeProvider>
+            <StatusProvider>
+              <StatusDim />
+              <Nav />
+              <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
+                {children}
+              </main>
+            </StatusProvider>
+          </ThemeProvider>
+        </SessionProvider>
       </body>
     </html>
   );

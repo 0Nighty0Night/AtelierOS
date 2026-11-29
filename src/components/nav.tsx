@@ -5,10 +5,12 @@ import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   Image as ImageIcon,
+  LogOut,
   MessageSquare,
   Settings,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
+import { useSession } from '@/components/session-provider';
 
 const VERSION = 'Alpha 1.1v';
 
@@ -21,6 +23,16 @@ const items = [
 
 export function Nav() {
   const path = usePathname();
+  const { user, signOut } = useSession();
+
+  const hide =
+    path?.startsWith('/login') ||
+    path?.startsWith('/register') ||
+    path?.startsWith('/auth');
+
+  if (hide) return null;
+
+  const initial = user?.email?.[0]?.toUpperCase() ?? '?';
 
   return (
     <>
@@ -38,7 +50,31 @@ export function Nav() {
                 ({VERSION})
               </span>
             </Link>
-            <StatusBadge />
+
+            <div className="flex items-center gap-2">
+              <StatusBadge />
+              {user && (
+                <div className="flex items-center gap-1.5">
+                  <span
+                    className="flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-white"
+                    style={{
+                      background:
+                        'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                    }}
+                    title={user.email}
+                  >
+                    {initial}
+                  </span>
+                  <button
+                    onClick={signOut}
+                    aria-label="Wyloguj"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+                  >
+                    <LogOut size={14} strokeWidth={1.75} />
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
