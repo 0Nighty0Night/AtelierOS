@@ -23,23 +23,39 @@ export interface ClientProfile {
 
 function describeError(message: string): string {
   if (
+    message.includes('permission denied for column gemini_api_key_encrypted')
+  ) {
+    return (
+      'Błąd uprawnień do kolumny gemini_api_key_encrypted — aplikacja próbuje ' +
+      'odczytać zaszyfrowany klucz. To błąd kodu (returning *); poprawka: .select id ' +
+      'przy upsert. Surowy błąd: ' +
+      message
+    );
+  }
+  if (
     message.includes('permission denied for column') ||
     message.includes('permission denied for table')
   ) {
     return (
-      'Brak uprawnień do kolumny/tabeli w bazie. Wykonaj migrację z pliku ' +
-      'supabase/migrations/0002_profile_visual.pgsql w Supabase → SQL Editor, ' +
-      'potem "select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+      'Brak uprawnień w bazie. Wykonaj migrację ' +
+      'supabase/migrations/0002_profile_visual.pgsql (cała zawartość, jedno Run), ' +
+      'potem select pg_notify pgrst reload schema i odśwież stronę. ' +
+      'Surowy błąd: ' +
+      message
     );
   }
-  if (
-    message.includes('column') &&
-    message.includes('does not exist')
-  ) {
+  if (message.includes('new row violates row-level security policy')) {
     return (
-      'Brak kolumny w tabeli "profiles". Wykonaj migrację ' +
-      'supabase/migrations/0002_profile_visual.pgsql w Supabase → SQL Editor, ' +
-      'potem "select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+      'RLS blokuje zapis (polityka w bazie). Sprawdź w Supabase → ' +
+      'Authentication → Policies dla tabeli profiles. Surowy błąd: ' +
+      message
+    );
+  }
+  if (message.includes('column') && message.includes('does not exist')) {
+    return (
+      'Brak kolumny w tabeli profiles. Wykonaj migrację ' +
+      'supabase/migrations/0002_profile_visual.pgsql. Surowy błąd: ' +
+      message
     );
   }
   if (
@@ -47,9 +63,9 @@ function describeError(message: string): string {
     message.includes('schema cache')
   ) {
     return (
-      'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
-      'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, potem ' +
-      '"select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.'
+      'Brak tabeli public.profiles. Wykonaj migrację ' +
+      'supabase/migrations/0001_init.pgsql. Surowy błąd: ' +
+      message
     );
   }
   return message;
@@ -114,9 +130,13 @@ export async function updateProfileFieldsInDb(
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Nie jesteś zalogowany.');
 
+  // .select('id') ogranicza RETURNING do samego id — bez tego Supabase robi
+  // RETURNING * i Postgres sprawdza SELECT na gemini_api_key_encrypted,
+  // czego authenticated nie ma (klucz jest celowo ukryty).
   const { error } = await supabase
     .from('profiles')
-    .upsert({ id: user.id, ...patch }, { onConflict: 'id' });
+    .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
+    .select('id');
 
   if (error) {
     throw new Error(describeError(error.message));
@@ -136,7 +156,8 @@ export async function updateSkillsInDb(skills: Skill[]): Promise<void> {
   if (!user) return;
   await supabase
     .from('profiles')
-    .upsert({ id: user.id, skills }, { onConflict: 'id' });
+    .upsert({ id: user.id, skills }, { onConflict: 'id' })
+    .select('id');
 }
 
 function normalizeLabel(label: string): string {
@@ -191,7 +212,8 @@ export async function bumpStreakInDb(): Promise<{
       .upsert(
         { id: user.id, streak_count: 1, streak_last_date: today },
         { onConflict: 'id' }
-      );
+      )
+      .select('id');
     return { count: 1, lastDate: today };
   }
 
@@ -207,7 +229,8 @@ export async function bumpStreakInDb(): Promise<{
     .upsert(
       { id: user.id, streak_count: nextCount, streak_last_date: today },
       { onConflict: 'id' }
-    );
+    )
+    .select('id');
 
   return { count: nextCount, lastDate: today };
 }

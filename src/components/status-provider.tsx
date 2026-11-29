@@ -87,6 +87,7 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
       supabase
         .from('profiles')
         .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
+        .select('id')
         .then(() => {});
     },
     [user?.id]

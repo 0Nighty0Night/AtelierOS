@@ -49,7 +49,7 @@ export default function SettingsPage() {
           setKeyError(
             'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
               'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, ' +
-              'potem "notify pgrst, \'reload schema\';" i odśwież stronę.'
+              'potem select pg_notify pgrst reload schema i odśwież stronę.'
           );
         }
       } else if (prof?.gemini_model) {
@@ -101,7 +101,8 @@ export default function SettingsPage() {
     }
     const { error } = await supabase
       .from('profiles')
-      .upsert({ id: user.id, gemini_model: model }, { onConflict: 'id' });
+      .upsert({ id: user.id, gemini_model: model }, { onConflict: 'id' })
+      .select('id');
     if (error) {
       setKeyError(error.message);
     } else {
