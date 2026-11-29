@@ -1,8 +1,5 @@
 -- ATELIER OS - Supabase schema (kompletna migracja)
 -- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
--- Idempotentne: można uruchomić wielokrotnie, także na częściowo zmigrowanej bazie.
--- Zawiera: profiles (wraz z avatar_url/banner_url/bio), gallery_items, chat_messages,
--- polityki RLS, granty kolumnowe, backfill i przeładowanie cache PostgREST.
 
 -- =========================================================================
 -- 1) PROFILES
@@ -27,7 +24,6 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
--- Dołóż nowsze kolumny, jeśli tabela powstała ze starszej migracji
 alter table public.profiles add column if not exists avatar_url text;
 alter table public.profiles add column if not exists banner_url text;
 alter table public.profiles add column if not exists bio text;
@@ -46,8 +42,6 @@ drop policy if exists "profiles insert own" on public.profiles;
 create policy "profiles insert own" on public.profiles
   for insert to authenticated with check (auth.uid() = id);
 
--- Granty kolumnowe: celowo pomijamy "gemini_api_key_encrypted"
--- (dostęp do niego ma wyłącznie service_role po stronie serwera).
 revoke all on public.profiles from authenticated;
 
 grant select (
@@ -108,7 +102,7 @@ create index if not exists chat_messages_user_created_idx
   on public.chat_messages (user_id, created_at);
 
 -- =========================================================================
--- 4) BACKFILL: profil dla kont utworzonych przed migracją
+-- 4) BACKFILL
 -- =========================================================================
 insert into public.profiles (id)
 select u.id
@@ -116,6 +110,6 @@ from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
 
 -- =========================================================================
--- 5) Przeładowanie cache PostgREST (żeby API od razu widziało tabelę)
+-- 5) Reload PostgREST cache
 -- =========================================================================
 select pg_notify('pgrst', 'reload schema');
