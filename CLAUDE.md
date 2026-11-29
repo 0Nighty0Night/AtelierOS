@@ -17,18 +17,25 @@ Osobista aplikacja webowa do rozwoju rysunku cyfrowego. Mentor AI (Gemini) + sta
 - /stats — paski umiejętności 0-100 (suwaki, localStorage atelier-os:skills)
 - /chat — rozmowa z Gemini, render markdown
 - /gallery — prace w localStorage atelier-os:gallery
-- /settings — klucz API (localStorage atelier-os:api-key), model (atelier-os:model)
+- /settings — klucz API (atelier-os:api-key), model (atelier-os:model), motyw (atelier-os:theme, atelier-os:custom-theme, atelier-os:custom-tokens)
 
 Strona / przekierowuje na /stats.
+
+Nawigacja: logo + wersja na górze (stały pasek), taby na dole (fixed, mobile-first).
 
 ## Konwencje
 
 - Wszystko po polsku w UI, kod po angielsku.
 - Komponenty w src/components/, logika w src/lib/.
 - Klucze localStorage poprzedzone "atelier-os:".
-- Styl: ciemny (zinc-950 tło, emerald akcent, mono nagłówki).
+- Motywy: 5 presetów + własny (colorpicker). Każdy motyw to primary + accent + mode (light/dark).
 - Nie dodawaj nowych zależności bez konsultacji.
 - Nie zmieniaj next-env.d.ts, postcss.config.mjs, next.config.ts bez powodu.
+
+## Wersja
+
+- Wersja w nawiasie obok logo: "Alpha X.Yv" (stała `VERSION` w src/components/nav.tsx).
+- Podnoś minor (1.1 -> 1.2) **za każdym razem, gdy user mówi że pushuje na GitHub**, chyba że poprosi inaczej.
 
 ## Komendy
 

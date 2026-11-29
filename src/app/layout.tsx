@@ -3,7 +3,13 @@ import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
 import { ThemeProvider } from '@/components/theme-provider';
-import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, THEME_TOKENS } from '@/lib/themes';
+import {
+  CUSTOM_THEME_ID,
+  CUSTOM_TOKENS_KEY,
+  DEFAULT_THEME_ID,
+  THEME_STORAGE_KEY,
+  THEME_TOKENS,
+} from '@/lib/themes';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
 const geistMono = Geist_Mono({
@@ -23,7 +29,7 @@ export const metadata: Metadata = {
 
 const themeScript = `(function(){try{var T=${JSON.stringify(
   THEME_TOKENS
-)};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var id=s&&T[s]?s:'${DEFAULT_THEME_ID}';var t=T[id];var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
+)};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -48,7 +54,7 @@ export default function RootLayout({
         />
         <ThemeProvider>
           <Nav />
-          <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+          <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
             {children}
           </main>
         </ThemeProvider>

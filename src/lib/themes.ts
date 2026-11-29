@@ -21,8 +21,11 @@ export interface ThemeTokens {
 }
 
 export const THEME_STORAGE_KEY = 'atelier-os:theme';
+export const CUSTOM_STORAGE_KEY = 'atelier-os:custom-theme';
+export const CUSTOM_TOKENS_KEY = 'atelier-os:custom-tokens';
 
 export const DEFAULT_THEME_ID = 'atelier';
+export const CUSTOM_THEME_ID = 'custom';
 
 export const THEMES: ThemePreset[] = [
   {
@@ -67,7 +70,64 @@ export const THEMES: ThemePreset[] = [
   },
 ];
 
+export interface CustomThemeStored {
+  primary: string;
+  accent: string;
+  mode: ThemeMode;
+}
+
+export const DEFAULT_CUSTOM_THEME: CustomThemeStored = {
+  primary: '#8a6a3a',
+  accent: '#c97a52',
+  mode: 'dark',
+};
+
+export function customToPreset(c: CustomThemeStored): ThemePreset {
+  return {
+    id: CUSTOM_THEME_ID,
+    name: 'Własny',
+    description: 'twoja własna paleta',
+    mode: c.mode,
+    primary: c.primary,
+    accent: c.accent,
+  };
+}
+
+export function loadCustomTheme(): CustomThemeStored {
+  if (typeof window === 'undefined') return DEFAULT_CUSTOM_THEME;
+  try {
+    const raw = localStorage.getItem(CUSTOM_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.primary === 'string' &&
+        typeof parsed.accent === 'string' &&
+        (parsed.mode === 'light' || parsed.mode === 'dark')
+      ) {
+        return {
+          primary: parsed.primary,
+          accent: parsed.accent,
+          mode: parsed.mode,
+        };
+      }
+    }
+  } catch {}
+  return DEFAULT_CUSTOM_THEME;
+}
+
+export function saveCustomTheme(c: CustomThemeStored): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(CUSTOM_STORAGE_KEY, JSON.stringify(c));
+  const tokens = resolveTokens(customToPreset(c));
+  localStorage.setItem(
+    CUSTOM_TOKENS_KEY,
+    JSON.stringify({ ...tokens, mode: c.mode })
+  );
+}
+
 export function getTheme(id: string | null | undefined): ThemePreset {
+  if (id === CUSTOM_THEME_ID) return customToPreset(loadCustomTheme());
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 

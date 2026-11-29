@@ -9,6 +9,8 @@ import {
   Settings,
 } from 'lucide-react';
 
+const VERSION = 'Alpha 1.1v';
+
 const items = [
   { href: '/stats', label: 'Statystyki', icon: BarChart3 },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
@@ -20,19 +22,31 @@ export function Nav() {
   const path = usePathname();
 
   return (
-    <header className="sticky top-0 z-50">
-      <div className="border-b border-line/70 bg-canvas/70 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/stats" className="group flex items-baseline gap-2">
-            <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
-              Atelier
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
-              OS
-            </span>
-          </Link>
+    <>
+      <header className="fixed inset-x-0 top-0 z-50">
+        <div className="border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
+          <div className="mx-auto flex h-14 max-w-5xl items-center px-4 sm:px-6">
+            <Link href="/stats" className="group flex items-baseline gap-2">
+              <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
+                Atelier
+              </span>
+              <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
+                OS
+              </span>
+              <span className="ml-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70">
+                ({VERSION})
+              </span>
+            </Link>
+          </div>
+        </div>
+      </header>
 
-          <nav className="flex gap-1">
+      <nav className="fixed inset-x-0 bottom-0 z-50">
+        <div
+          className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+        >
+          <div className="mx-auto flex max-w-md items-center justify-around gap-0.5 px-2 py-2">
             {items.map((it) => {
               const active = path?.startsWith(it.href);
               const Icon = it.icon;
@@ -40,31 +54,44 @@ export function Nav() {
                 <Link
                   key={it.href}
                   href={it.href}
-                  className={[
-                    'relative flex items-center gap-2 rounded-full px-3.5 py-2 text-sm transition-all',
-                    active
-                      ? 'bg-surface-2 text-ink'
-                      : 'text-ink-muted hover:bg-surface-2/60 hover:text-ink',
-                  ].join(' ')}
+                  aria-current={active ? 'page' : undefined}
+                  className="group flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] font-medium"
                 >
-                  <Icon size={16} strokeWidth={1.75} />
-                  <span className="hidden sm:inline">{it.label}</span>
-                  {active && (
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-3 -bottom-px h-px"
-                      style={{
-                        background:
-                          'linear-gradient(90deg, transparent, var(--c-primary), var(--c-accent), transparent)',
-                      }}
-                    />
-                  )}
+                  <span
+                    className={[
+                      'flex h-9 w-9 items-center justify-center rounded-full transition-all',
+                      active
+                        ? 'text-white shadow-lg'
+                        : 'text-ink-muted group-hover:bg-surface-2/60 group-hover:text-ink',
+                    ].join(' ')}
+                    style={
+                      active
+                        ? {
+                            background:
+                              'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                            boxShadow:
+                              '0 6px 18px color-mix(in srgb, var(--c-primary) 35%, transparent)',
+                          }
+                        : undefined
+                    }
+                  >
+                    <Icon size={18} strokeWidth={active ? 2 : 1.75} />
+                  </span>
+                  <span
+                    className={
+                      active
+                        ? 'text-ink'
+                        : 'text-ink-muted transition-colors group-hover:text-ink'
+                    }
+                  >
+                    {it.label}
+                  </span>
                 </Link>
               );
             })}
-          </nav>
+          </div>
         </div>
-      </div>
-    </header>
+      </nav>
+    </>
   );
 }

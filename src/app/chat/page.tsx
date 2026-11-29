@@ -65,15 +65,15 @@ export default function ChatPage() {
   const empty = messages.length === 0;
 
   return (
-    <div className="flex h-[calc(100vh-8rem)] flex-col gap-6">
-      <header className="space-y-3">
+    <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
+      <header className="space-y-2">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
           Moduł · 02
         </p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+        <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
           Mentor
         </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
+        <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
           Twoje centrum artystyczne. Poproś o zadanie, opisz WIP albo poszukaj
           pomysłu na kolejną pracę.
         </p>
@@ -81,10 +81,10 @@ export default function ChatPage() {
 
       <div
         ref={scroller}
-        className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm sm:p-6"
+        className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-6"
       >
         {empty ? (
-          <div className="flex h-full flex-col items-center justify-center gap-6 text-center">
+          <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
               <Sparkles
                 size={20}
@@ -126,7 +126,7 @@ export default function ChatPage() {
                     {m.content}
                   </div>
                 ) : (
-                  <div className="md max-w-[92%] rounded-2xl bg-surface px-5 py-4 text-sm text-ink ring-1 ring-line/60">
+                  <div className="md max-w-[92%] rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line/60 sm:px-5 sm:py-4">
                     <ReactMarkdown remarkPlugins={[remarkGfm]}>
                       {m.content}
                     </ReactMarkdown>
@@ -164,7 +164,7 @@ export default function ChatPage() {
             }
           }}
           rows={1}
-          placeholder="Napisz wiadomość… (Enter = wyślij, Shift+Enter = nowa linia)"
+          placeholder="Napisz wiadomość…"
           className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none"
         />
         <button

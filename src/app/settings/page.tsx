@@ -1,14 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, Palette } from 'lucide-react';
+import { Check, Palette, Wand2 } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
+import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 
 const KEY_STORAGE = 'atelier-os:api-key';
 const MODEL_STORAGE = 'atelier-os:model';
 
 export default function SettingsPage() {
-  const { theme, themes, setTheme } = useTheme();
+  const { theme, themes, custom, setTheme, updateCustom } = useTheme();
   const [key, setKey] = useState('');
   const [model, setModel] = useState('gemini-2.5-flash');
   const [saved, setSaved] = useState(false);
@@ -24,6 +25,8 @@ export default function SettingsPage() {
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
+
+  const customActive = theme.id === CUSTOM_THEME_ID;
 
   return (
     <div className="space-y-10">
@@ -111,6 +114,100 @@ export default function SettingsPage() {
               </button>
             );
           })}
+        </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Wand2 size={16} className="text-primary" strokeWidth={1.75} />
+            <h2 className="font-serif text-2xl text-ink">Własny motyw</h2>
+          </div>
+          {customActive && (
+            <span className="rounded-full bg-primary/15 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
+              aktywny
+            </span>
+          )}
+        </div>
+        <p className="text-sm text-ink-muted">
+          Zbuduj własną paletę. Każda zmiana koloru lub trybu od razu aktywuje
+          motyw „Własny".
+        </p>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              Kolor główny
+            </span>
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
+              <input
+                type="color"
+                value={custom.primary}
+                onChange={(e) => updateCustom({ primary: e.target.value })}
+                aria-label="Kolor główny"
+                className="h-10 w-14 cursor-pointer rounded-md border border-line bg-transparent"
+              />
+              <code className="font-mono text-xs uppercase text-ink-muted">
+                {custom.primary}
+              </code>
+            </div>
+          </label>
+
+          <label className="space-y-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              Kolor dodatkowy
+            </span>
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
+              <input
+                type="color"
+                value={custom.accent}
+                onChange={(e) => updateCustom({ accent: e.target.value })}
+                aria-label="Kolor dodatkowy"
+                className="h-10 w-14 cursor-pointer rounded-md border border-line bg-transparent"
+              />
+              <code className="font-mono text-xs uppercase text-ink-muted">
+                {custom.accent}
+              </code>
+            </div>
+          </label>
+        </div>
+
+        <div className="space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            Tryb interfejsu
+          </span>
+          <div className="flex gap-2">
+            {(['light', 'dark'] as ThemeMode[]).map((m) => {
+              const active = custom.mode === m;
+              return (
+                <button
+                  key={m}
+                  onClick={() => updateCustom({ mode: m })}
+                  aria-pressed={active}
+                  className={[
+                    'flex-1 rounded-xl border px-4 py-2 text-sm transition',
+                    active
+                      ? 'border-primary/60 bg-surface-2 text-ink'
+                      : 'border-line bg-surface-2/40 text-ink-muted hover:bg-surface-2/70 hover:text-ink',
+                  ].join(' ')}
+                >
+                  {m === 'light' ? 'Jasny' : 'Ciemny'}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            Podgląd gradientu
+          </span>
+          <div
+            className="h-12 rounded-xl border border-line"
+            style={{
+              background: `linear-gradient(90deg, ${custom.primary}, ${custom.accent})`,
+            }}
+          />
         </div>
       </section>
 
