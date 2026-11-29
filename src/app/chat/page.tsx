@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { Send, Sparkles } from 'lucide-react';
-import { ChatMessage } from '@/lib/types';
+import { ImagePlus, Send, Sparkles, X } from 'lucide-react';
+import { ChatImage, ChatMessage } from '@/lib/types';
+import { MarkdownContent } from '@/components/markdown-content';
 
 const SUGGESTIONS = [
   'Daj zadanie na dziś',
@@ -13,11 +12,37 @@ const SUGGESTIONS = [
   'Aktualizacja statystyk',
 ];
 
+const MAX_IMAGES = 3;
+const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
+
+interface Attachment {
+  file: File;
+  previewUrl: string;
+  mimeType: string;
+}
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result);
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () =>
+      reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     scroller.current?.scrollTo({
@@ -26,19 +51,77 @@ export default function ChatPage() {
     });
   }, [messages, loading]);
 
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(t);
+  }, [notice]);
+
+  function onFiles(files: FileList | null) {
+    if (!files) return;
+    const next: Attachment[] = [];
+    for (const file of Array.from(files)) {
+      if (!file.type.startsWith('image/')) {
+        setNotice('Pomijam plik: to nie jest obraz.');
+        continue;
+      }
+      if (file.size > MAX_IMAGE_SIZE) {
+        setNotice('Pomijam plik: przekracza 6 MB.');
+        continue;
+      }
+      next.push({
+        file,
+        previewUrl: URL.createObjectURL(file),
+        mimeType: file.type,
+      });
+    }
+    setAttachments((prev) => {
+      const combined = [...prev, ...next].slice(0, MAX_IMAGES);
+      const removed = [...prev, ...next].slice(MAX_IMAGES);
+      removed.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      return combined;
+    });
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function removeAttachment(index: number) {
+    setAttachments((prev) => {
+      const copy = [...prev];
+      const [removed] = copy.splice(index, 1);
+      if (removed) URL.revokeObjectURL(removed.previewUrl);
+      return copy;
+    });
+  }
+
   async function send(override?: string) {
     const text = (override ?? input).trim();
-    if (!text || loading) return;
+    if ((!text && attachments.length === 0) || loading) return;
 
-    const next: ChatMessage[] = [
-      ...messages,
-      { role: 'user', content: text },
-    ];
-    setMessages(next);
-    setInput('');
     setLoading(true);
+    const pending = attachments;
 
     try {
+      const images: ChatImage[] = await Promise.all(
+        pending.map(async (a) => ({
+          mimeType: a.mimeType,
+          dataBase64: await fileToBase64(a.file),
+        }))
+      );
+
+      const next: ChatMessage[] = [
+        ...messages,
+        {
+          role: 'user',
+          content: text,
+          images: images.length > 0 ? images : undefined,
+        },
+      ];
+
+      setMessages(next);
+      setInput('');
+      setAttachments([]);
+      pending.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: {
@@ -53,16 +136,22 @@ export default function ChatPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Błąd API');
 
-      setMessages([...next, { role: 'assistant', content: data.text }]);
+      setMessages([
+        ...next,
+        { role: 'assistant', content: data.text ?? '' },
+      ]);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Nieznany błąd';
-      setMessages([...next, { role: 'assistant', content: `⚠️ ${msg}` }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: 'assistant', content: `⚠️ ${msg}` },
+      ]);
     } finally {
       setLoading(false);
     }
   }
 
-  const empty = messages.length === 0;
+  const empty = messages.length === 0 && !loading;
 
   return (
     <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
@@ -95,7 +184,7 @@ export default function ChatPage() {
             <div className="space-y-1">
               <p className="font-serif text-2xl text-ink">Gotów do pracy?</p>
               <p className="text-sm text-ink-muted">
-                Wybierz skrót lub napisz własne pytanie.
+                Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -123,13 +212,26 @@ export default function ChatPage() {
               >
                 {m.role === 'user' ? (
                   <div className="max-w-[85%] rounded-2xl bg-surface-2 px-4 py-2.5 text-sm text-ink">
-                    {m.content}
+                    {m.images && m.images.length > 0 && (
+                      <div className="mb-2 flex flex-wrap gap-1.5">
+                        {m.images.map((img, j) => (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            key={j}
+                            src={`data:${img.mimeType};base64,${img.dataBase64}`}
+                            alt={`Załącznik ${j + 1}`}
+                            className="h-24 w-24 rounded-lg border border-line/60 object-cover"
+                          />
+                        ))}
+                      </div>
+                    )}
+                    {m.content && (
+                      <div className="whitespace-pre-wrap">{m.content}</div>
+                    )}
                   </div>
                 ) : (
                   <div className="md max-w-[92%] rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line/60 sm:px-5 sm:py-4">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                      {m.content}
-                    </ReactMarkdown>
+                    <MarkdownContent content={m.content} />
                   </div>
                 )}
               </div>
@@ -152,29 +254,80 @@ export default function ChatPage() {
           e.preventDefault();
           send();
         }}
-        className="flex items-end gap-2 rounded-3xl border border-line bg-surface/70 p-2 backdrop-blur-sm transition-colors focus-within:border-primary/60"
+        className="space-y-2 rounded-3xl border border-line bg-surface/70 p-2 backdrop-blur-sm transition-colors focus-within:border-primary/60"
       >
-        <textarea
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              send();
+        {attachments.length > 0 && (
+          <div className="flex flex-wrap gap-2 px-1 pt-1">
+            {attachments.map((a, i) => (
+              <div key={i} className="group relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={a.previewUrl}
+                  alt={`Załącznik ${i + 1}`}
+                  className="h-16 w-16 rounded-lg border border-line object-cover"
+                />
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(i)}
+                  aria-label="Usuń załącznik"
+                  className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
+                >
+                  <X size={10} strokeWidth={2.5} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {notice && (
+          <p className="px-2 text-xs text-accent">{notice}</p>
+        )}
+
+        <div className="flex items-end gap-2">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            hidden
+            onChange={(e) => onFiles(e.target.files)}
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Dołącz zdjęcie"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+          >
+            <ImagePlus size={16} strokeWidth={1.75} />
+          </button>
+
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            rows={1}
+            placeholder={
+              attachments.length > 0
+                ? 'Dodaj opis załącznika (opcjonalnie)…'
+                : 'Napisz wiadomość…'
             }
-          }}
-          rows={1}
-          placeholder="Napisz wiadomość…"
-          className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none"
-        />
-        <button
-          type="submit"
-          disabled={loading || !input.trim()}
-          className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-        >
-          <Send size={14} strokeWidth={2} />
-          <span className="hidden sm:inline">Wyślij</span>
-        </button>
+            className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none"
+          />
+
+          <button
+            type="submit"
+            disabled={loading || (!input.trim() && attachments.length === 0)}
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+          >
+            <Send size={14} strokeWidth={2} />
+            <span className="hidden sm:inline">Wyślij</span>
+          </button>
+        </div>
       </form>
     </div>
   );

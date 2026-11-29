@@ -5,6 +5,11 @@ import { ChatMessage } from '@/lib/types';
 
 export const runtime = 'nodejs';
 
+interface GeminiPart {
+  text?: string;
+  inlineData?: { mimeType: string; data: string };
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -36,10 +41,28 @@ export async function POST(req: NextRequest) {
 
     const ai = new GoogleGenAI({ apiKey });
 
-    const contents = messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    }));
+    const contents = messages.map((m) => {
+      const parts: GeminiPart[] = [];
+
+      if (m.role === 'assistant') {
+        parts.push({ text: m.content });
+      } else {
+        if (Array.isArray(m.images) && m.images.length > 0) {
+          for (const img of m.images) {
+            if (!img?.mimeType || !img?.dataBase64) continue;
+            parts.push({
+              inlineData: { mimeType: img.mimeType, data: img.dataBase64 },
+            });
+          }
+        }
+        parts.push({ text: m.content || '(załącznik bez opisu)' });
+      }
+
+      return {
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts,
+      };
+    });
 
     const response = await ai.models.generateContent({
       model,

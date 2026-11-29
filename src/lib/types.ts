@@ -12,7 +12,13 @@ export interface Skill {
   value: number;
 }
 
+export interface ChatImage {
+  mimeType: string;
+  dataBase64: string;
+}
+
 export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
+  images?: ChatImage[];
 }
