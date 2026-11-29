@@ -1,15 +1,18 @@
--- ATELIER OS - Supabase schema
--- Wklej całość w Supabase -> SQL Editor -> Run.
--- UWAGA: część instrukcji (ROW LEVEL SECURITY, CREATE POLICY, klauzule
--- "using ... with check", jsonb, GRANT kolumnowe, referencja auth.users)
--- nie jest rozumiana przez generyczne lintery SQL - to normalne dla Supabase.
--- Plik jest w .sqlfluffignore, aby Aider/sqlfluff nie zgłaszał false positives.
--- Migracja jest idempotentna: create table if not exists + backfill na końcu.
+-- ATELIER OS - Supabase schema (kompletna migracja, wersja table-level grants)
+-- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
+-- Bezpieczeństwo realizujemy przez RLS, nie przez column-level grants.
+-- Dzięki temu unikamy "permission denied for table profiles" przy RETURNING *
+-- oraz wtedy, gdy rolą jest anon (wyścig przy inicjalizacji sesji).
 
--- Profiles (1:1 z auth.users)
+-- =========================================================================
+-- 1) PROFILES
+-- =========================================================================
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
+  bio text,
+  avatar_url text,
+  banner_url text,
   gemini_api_key_encrypted text,
   gemini_model text not null default 'gemini-2.5-flash',
   theme_id text not null default 'atelier',
@@ -24,24 +27,49 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+alter table public.profiles add column if not exists avatar_url text;
+alter table public.profiles add column if not exists banner_url text;
+alter table public.profiles add column if not exists bio text;
+
 alter table public.profiles enable row level security;
 
-drop policy if exists "profiles select own" on public.profiles;
-create policy "profiles select own" on public.profiles for select to authenticated using (auth.uid() = id);
+-- =========================================================================
+-- 2) GRANTS — table-level (RLS pilnuje dostępu wierszowego)
+-- =========================================================================
+-- Czyszczenie starych grantów, zarówno tabelowych, jak i kolumnowych.
+revoke all on public.profiles from anon;
+revoke all on public.profiles from authenticated;
 
-drop policy if exists "profiles update own" on public.profiles;
-create policy "profiles update own" on public.profiles for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+grant select, insert, update on table public.profiles to authenticated;
+
+-- anon dostaje SELECT, aby wyścig przy inicjalizacji sesji kończył się
+-- pustym wynikiem (RLS USING false), a nie "permission denied".
+grant select on table public.profiles to anon;
+
+-- =========================================================================
+-- 3) RLS POLICIES (authenticated, oparte o auth.uid() = id)
+-- =========================================================================
+drop policy if exists "profiles select own" on public.profiles;
+create policy "profiles select own" on public.profiles
+  for select to authenticated using (auth.uid() = id);
 
 drop policy if exists "profiles insert own" on public.profiles;
-create policy "profiles insert own" on public.profiles for insert to authenticated with check (auth.uid() = id);
+create policy "profiles insert own" on public.profiles
+  for insert to authenticated with check (auth.uid() = id);
 
--- Column-level grant: ukrywamy zaszyfrowany klucz przed rolą authenticated
-revoke all on public.profiles from authenticated;
-grant select (id, display_name, gemini_model, theme_id, custom_theme, custom_tokens, skills, streak_count, streak_last_date, mentor_status, activation_date, created_at, updated_at) on public.profiles to authenticated;
-grant insert (id, display_name, gemini_model, theme_id, custom_theme, custom_tokens, skills, streak_count, streak_last_date, mentor_status, activation_date) on public.profiles to authenticated;
-grant update (display_name, gemini_model, theme_id, custom_theme, custom_tokens, skills, streak_count, streak_last_date, mentor_status, activation_date) on public.profiles to authenticated;
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
--- Gallery
+-- RLS dla anon: twarde "false". Anon nie widzi NIC, ale też nie dostaje
+-- "permission denied" (dzięki grant select powyżej).
+drop policy if exists "profiles anon deny" on public.profiles;
+create policy "profiles anon deny" on public.profiles
+  for select to anon using (false);
+
+-- =========================================================================
+-- 4) GALLERY
+-- =========================================================================
 create table if not exists public.gallery_items (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -52,10 +80,22 @@ create table if not exists public.gallery_items (
 
 alter table public.gallery_items enable row level security;
 
-drop policy if exists "gallery all own" on public.gallery_items;
-create policy "gallery all own" on public.gallery_items for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+revoke all on public.gallery_items from anon;
+revoke all on public.gallery_items from authenticated;
+grant select, insert, update, delete on table public.gallery_items to authenticated;
+grant select on table public.gallery_items to anon;
 
--- Chat messages
+drop policy if exists "gallery all own" on public.gallery_items;
+create policy "gallery all own" on public.gallery_items
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "gallery anon deny" on public.gallery_items;
+create policy "gallery anon deny" on public.gallery_items
+  for select to anon using (false);
+
+-- =========================================================================
+-- 5) CHAT MESSAGES
+-- =========================================================================
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -67,58 +107,26 @@ create table if not exists public.chat_messages (
 
 alter table public.chat_messages enable row level security;
 
+revoke all on public.chat_messages from anon;
+revoke all on public.chat_messages from authenticated;
+grant select, insert, update, delete on table public.chat_messages to authenticated;
+grant select on table public.chat_messages to anon;
+
 drop policy if exists "chats all own" on public.chat_messages;
-create policy "chats all own" on public.chat_messages for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+create policy "chats all own" on public.chat_messages
+  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
-create index if not exists chat_messages_user_created_idx on public.chat_messages (user_id, created_at);
+drop policy if exists "chats anon deny" on public.chat_messages;
+create policy "chats anon deny" on public.chat_messages
+  for select to anon using (false);
 
--- Trigger: updated_at
-create or replace function public.tg_profiles_updated_at()
-returns trigger language plpgsql as $$
-begin
-  new.updated_at = now();
-  return new;
-end $$;
+create index if not exists chat_messages_user_created_idx
+  on public.chat_messages (user_id, created_at);
 
-drop trigger if exists profiles_updated_at on public.profiles;
-create trigger profiles_updated_at before update on public.profiles for each row execute procedure public.tg_profiles_updated_at();
-
--- Trigger: auto-utworzenie profilu z zerowymi paskami
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.profiles (id, skills) values (
-    new.id,
-    '[
-      {"key":"anatomy","label":"Anatomia i proporcje","value":0},
-      {"key":"pose","label":"Poza, ruch i gest","value":0},
-      {"key":"line","label":"Linia i cleanup","value":0},
-      {"key":"color","label":"Kolor i klimat","value":0},
-      {"key":"light","label":"Światłocień i bryła","value":0},
-      {"key":"detail","label":"Detal, ubiór i styl","value":0}
-    ]'::jsonb
-  )
-  on conflict (id) do nothing;
-  return new;
-end $$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
-
--- BACKFILL: profile dla użytkowników utworzonych przed migracją
-insert into public.profiles (id, skills)
-select
-  u.id,
-  '[
-    {"key":"anatomy","label":"Anatomia i proporcje","value":0},
-    {"key":"pose","label":"Poza, ruch i gest","value":0},
-    {"key":"line","label":"Linia i cleanup","value":0},
-    {"key":"color","label":"Kolor i klimat","value":0},
-    {"key":"light","label":"Światłocień i bryła","value":0},
-    {"key":"detail","label":"Detal, ubiór i styl","value":0}
-  ]'::jsonb
+-- =========================================================================
+-- 6) BACKFILL
+-- =========================================================================
+insert into public.profiles (id)
+select u.id
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
-
--- Przeładowanie cache PostgREST, żeby API natychmiast widziało nowe tabele
-notify pgrst, 'reload schema';

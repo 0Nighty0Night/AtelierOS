@@ -1,2 +1,0 @@
-npm i -D vitest @testing-library/react @testing-library/jest-dom jsdom @vitejs/plugin-react
-npm i -D @playwright/test && npx playwright install chromium

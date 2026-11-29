@@ -1,4 +1,0 @@
-bun install
-bunx playwright install chromium
-bun run test       # unit — 2 zielone
-bun run test:e2e   # e2e — Playwright sam odpali dev server

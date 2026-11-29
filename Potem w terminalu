@@ -1,4 +1,0 @@
-bun install
-bunx playwright install chromium
-bun run test
-bun run test:e2e
