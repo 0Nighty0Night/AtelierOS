@@ -3,6 +3,8 @@ import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
 import { ThemeProvider } from '@/components/theme-provider';
+import { StatusProvider } from '@/components/status-provider';
+import { StatusDim } from '@/components/status-dim';
 import {
   CUSTOM_THEME_ID,
   CUSTOM_TOKENS_KEY,
@@ -53,10 +55,13 @@ export default function RootLayout({
           }}
         />
         <ThemeProvider>
-          <Nav />
-          <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
-            {children}
-          </main>
+          <StatusProvider>
+            <StatusDim />
+            <Nav />
+            <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
+              {children}
+            </main>
+          </StatusProvider>
         </ThemeProvider>
       </body>
     </html>

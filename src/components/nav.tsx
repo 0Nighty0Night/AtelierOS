@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Settings,
 } from 'lucide-react';
+import { StatusBadge } from '@/components/status-badge';
 
 const VERSION = 'Alpha 1.1v';
 
@@ -25,7 +26,7 @@ export function Nav() {
     <>
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-14 max-w-5xl items-center px-4 sm:px-6">
+          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
             <Link href="/stats" className="group flex items-baseline gap-2">
               <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
                 Atelier
@@ -33,10 +34,11 @@ export function Nav() {
               <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
                 OS
               </span>
-              <span className="ml-1 font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70">
+              <span className="ml-1 hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70 sm:inline">
                 ({VERSION})
               </span>
             </Link>
+            <StatusBadge />
           </div>
         </div>
       </header>

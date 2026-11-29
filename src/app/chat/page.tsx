@@ -1,13 +1,23 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ImagePlus, Send, Sparkles, X } from 'lucide-react';
+import {
+  ImagePlus,
+  Moon,
+  Play,
+  Power,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
 import { splitSkillBlocks } from '@/lib/markdown';
 import { applySkillUpdateFromRaw, loadSkills } from '@/lib/skills';
 import { bumpStreak } from '@/lib/streak';
+import { useStatus } from '@/components/status-provider';
+import { ActivationAnimation } from '@/components/activation-animation';
 
 const SUGGESTIONS = [
   'Daj zadanie na dziś',
@@ -57,7 +67,6 @@ function saveMessages(messages: ChatMessage[]): void {
   try {
     localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
   } catch (e) {
-    // np. przekroczony limit localStorage — pomijamy zapis
     console.warn('Nie udało się zapisać historii czatu', e);
   }
 }
@@ -71,30 +80,115 @@ function applySkillUpdatesFromAssistant(content: string): void {
   }
 }
 
+function ActivationPanel({
+  onActivate,
+  playingAnimation,
+  onAnimationComplete,
+}: {
+  onActivate: () => void;
+  playingAnimation: boolean;
+  onAnimationComplete: () => void;
+}) {
+  return (
+    <>
+      {playingAnimation && (
+        <ActivationAnimation onComplete={onAnimationComplete} />
+      )}
+      <div className="flex h-[calc(100dvh-13rem)] flex-col items-center justify-center gap-8 text-center">
+        <div
+          className="flex h-20 w-20 items-center justify-center rounded-full"
+          style={{
+            background:
+              'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+            boxShadow:
+              '0 0 60px color-mix(in srgb, var(--c-primary) 40%, transparent)',
+          }}
+        >
+          <Sparkles size={32} className="text-white" strokeWidth={1.4} />
+        </div>
+        <div className="max-w-md space-y-3">
+          <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-ink-muted">
+            System dnia · start
+          </p>
+          <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+            Gotów na dzień?
+          </h1>
+          <p className="text-sm leading-relaxed text-ink-muted">
+            Aktywuj dzisiejszą sesję z mentorem. W każdej chwili możesz ją
+            wstrzymać (STANDBY) albo zakończyć dzień (OFF).
+          </p>
+        </div>
+        <button
+          onClick={onActivate}
+          disabled={playingAnimation}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+        >
+          <Play size={14} strokeWidth={2} />
+          {playingAnimation ? 'Aktywuję…' : 'Aktywuj dzień'}
+        </button>
+      </div>
+    </>
+  );
+}
+
+function MentorControls() {
+  const { status, setStatus, endDay } = useStatus();
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {status === 'standby' ? (
+        <button
+          onClick={() => setStatus('online')}
+          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+        >
+          <Play size={12} strokeWidth={2} />
+          WZNÓW
+        </button>
+      ) : (
+        <button
+          onClick={() => setStatus('standby')}
+          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+        >
+          <Moon size={12} strokeWidth={2} />
+          STANDBY
+        </button>
+      )}
+      <button
+        onClick={endDay}
+        className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+      >
+        <Power size={12} strokeWidth={2} />
+        OFF
+      </button>
+    </div>
+  );
+}
+
 function ChatInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialPrompt = searchParams.get('prompt');
+  const { status, activated, hydrated, activateToday } = useStatus();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [hydrated, setHydrated] = useState(false);
+  const [chatHydrated, setChatHydrated] = useState(false);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [playingAnimation, setPlayingAnimation] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialSentRef = useRef(false);
 
   useEffect(() => {
     setMessages(loadMessages());
-    setHydrated(true);
+    setChatHydrated(true);
   }, []);
 
   useEffect(() => {
-    if (!hydrated) return;
+    if (!chatHydrated) return;
     saveMessages(messages);
-  }, [messages, hydrated]);
+  }, [messages, chatHydrated]);
 
   useEffect(() => {
     scroller.current?.scrollTo({
@@ -108,6 +202,17 @@ function ChatInner() {
     const t = setTimeout(() => setNotice(null), 4000);
     return () => clearTimeout(t);
   }, [notice]);
+
+  const isPaused = status !== 'online';
+
+  const handleActivate = useCallback(() => {
+    setPlayingAnimation(true);
+  }, []);
+
+  const handleAnimationComplete = useCallback(() => {
+    setPlayingAnimation(false);
+    activateToday();
+  }, [activateToday]);
 
   function onFiles(files: FileList | null) {
     if (!files) return;
@@ -146,6 +251,7 @@ function ChatInner() {
   }
 
   async function send(override?: string) {
+    if (status !== 'online') return;
     const text = (override ?? input).trim();
     if ((!text && attachments.length === 0) || loading) return;
 
@@ -193,10 +299,7 @@ function ChatInner() {
       const assistantText = data.text ?? '';
       applySkillUpdatesFromAssistant(assistantText);
 
-      setMessages([
-        ...next,
-        { role: 'assistant', content: assistantText },
-      ]);
+      setMessages([...next, { role: 'assistant', content: assistantText }]);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Nieznany błąd';
       setMessages((prev) => [
@@ -211,23 +314,50 @@ function ChatInner() {
   useEffect(() => {
     if (initialSentRef.current) return;
     if (!initialPrompt) return;
+    if (!activated) return;
     initialSentRef.current = true;
     router.replace('/chat');
     send(initialPrompt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPrompt]);
+  }, [initialPrompt, activated]);
+
+  if (!hydrated) {
+    return <div className="text-sm text-ink-muted">Ładowanie…</div>;
+  }
+
+  if (!activated) {
+    return (
+      <ActivationPanel
+        onActivate={handleActivate}
+        playingAnimation={playingAnimation}
+        onAnimationComplete={handleAnimationComplete}
+      />
+    );
+  }
 
   const empty = messages.length === 0 && !loading;
 
   return (
     <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
-      <header className="space-y-2">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 02
-        </p>
-        <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
-          Mentor
-        </h1>
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-2">
+            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
+              Moduł · 02
+            </p>
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+              Mentor
+            </h1>
+          </div>
+          <MentorControls />
+        </div>
+
+        {status === 'standby' && (
+          <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-ink">
+            ⏸ Sesja wstrzymana — kliknij <strong>WZNÓW</strong> aby kontynuować.
+          </div>
+        )}
+
         <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
           Twoje centrum artystyczne. Poproś o zadanie, opisz WIP albo poszukaj
           pomysłu na kolejną pracę.
@@ -248,9 +378,13 @@ function ChatInner() {
               />
             </div>
             <div className="space-y-1">
-              <p className="font-serif text-2xl text-ink">Gotów do pracy?</p>
+              <p className="font-serif text-2xl text-ink">
+                {isPaused ? 'Sesja wstrzymana' : 'Gotów do pracy?'}
+              </p>
               <p className="text-sm text-ink-muted">
-                Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.
+                {isPaused
+                  ? 'Kliknij WZNÓW, aby wrócić do sesji.'
+                  : 'Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.'}
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-2">
@@ -258,7 +392,8 @@ function ChatInner() {
                 <button
                   key={s}
                   onClick={() => send(s)}
-                  className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink"
+                  disabled={isPaused}
+                  className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {s}
                 </button>
@@ -359,8 +494,9 @@ function ChatInner() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
+            disabled={isPaused}
             aria-label="Dołącz zdjęcie"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
             <ImagePlus size={16} strokeWidth={1.75} />
           </button>
@@ -375,17 +511,24 @@ function ChatInner() {
               }
             }}
             rows={1}
+            disabled={isPaused}
             placeholder={
-              attachments.length > 0
+              isPaused
+                ? 'Sesja wstrzymana — kliknij WZNÓW'
+                : attachments.length > 0
                 ? 'Dodaj opis załącznika (opcjonalnie)…'
                 : 'Napisz wiadomość…'
             }
-            className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none"
+            className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
           />
 
           <button
             type="submit"
-            disabled={loading || (!input.trim() && attachments.length === 0)}
+            disabled={
+              isPaused ||
+              loading ||
+              (!input.trim() && attachments.length === 0)
+            }
             className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
           >
             <Send size={14} strokeWidth={2} />

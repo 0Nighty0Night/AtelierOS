@@ -61,6 +61,63 @@ body {
   border: 2px solid var(--c-canvas);
 }
 
+/* Animacje statusu / aktywacji */
+@keyframes statusPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes atelierRing {
+  0% {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.5);
+    opacity: 0;
+  }
+}
+
+@keyframes atelierCore {
+  0% {
+    transform: scale(0.2);
+    opacity: 0;
+  }
+  40% {
+    transform: scale(1.4);
+    opacity: 1;
+  }
+  75% {
+    transform: scale(1.1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(0.6);
+    opacity: 0.3;
+  }
+}
+
+@keyframes atelierFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 /* Markdown w czacie */
 .md {
   font-size: 0.95rem;
@@ -104,11 +161,7 @@ body {
   margin-top: 1.35rem;
   padding-bottom: 0.4rem;
   border-bottom: 1px solid transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--c-accent),
-    transparent
-  );
+  background-image: linear-gradient(90deg, var(--c-accent), transparent);
   background-repeat: no-repeat;
   background-size: 100% 1px;
   background-position: 0 100%;
