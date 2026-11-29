@@ -4,6 +4,7 @@
 -- "using ... with check", jsonb, GRANT kolumnowe, referencja auth.users)
 -- nie jest rozumiana przez generyczne lintery SQL - to normalne dla Supabase.
 -- Plik jest w .sqlfluffignore, aby Aider/sqlfluff nie zgłaszał false positives.
+-- Migracja jest idempotentna: create table if not exists + backfill na końcu.
 
 -- Profiles (1:1 z auth.users)
 create table if not exists public.profiles (
@@ -96,9 +97,28 @@ begin
       {"key":"light","label":"Światłocień i bryła","value":0},
       {"key":"detail","label":"Detal, ubiór i styl","value":0}
     ]'::jsonb
-  );
+  )
+  on conflict (id) do nothing;
   return new;
 end $$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
+
+-- BACKFILL: profile dla użytkowników utworzonych przed migracją
+insert into public.profiles (id, skills)
+select
+  u.id,
+  '[
+    {"key":"anatomy","label":"Anatomia i proporcje","value":0},
+    {"key":"pose","label":"Poza, ruch i gest","value":0},
+    {"key":"line","label":"Linia i cleanup","value":0},
+    {"key":"color","label":"Kolor i klimat","value":0},
+    {"key":"light","label":"Światłocień i bryła","value":0},
+    {"key":"detail","label":"Detal, ubiór i styl","value":0}
+  ]'::jsonb
+from auth.users u
+where not exists (select 1 from public.profiles p where p.id = u.id);
+
+-- Przeładowanie cache PostgREST, żeby API natychmiast widziało nowe tabele
+notify pgrst, 'reload schema';

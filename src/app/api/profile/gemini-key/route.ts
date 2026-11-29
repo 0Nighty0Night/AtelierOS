@@ -7,6 +7,32 @@ import { encryptText } from '@/lib/crypto';
 
 export const runtime = 'nodejs';
 
+export async function GET() {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Nie zalogowany' }, { status: 401 });
+  }
+
+  const admin = createServiceClient();
+  const { data, error } = await admin
+    .from('profiles')
+    .select('gemini_api_key_encrypted')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (error) {
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+
+  return NextResponse.json({
+    hasKey: !!(data && data.gemini_api_key_encrypted),
+  });
+}
+
 export async function POST(req: NextRequest) {
   const supabase = await createServerSupabaseClient();
   const {
@@ -25,8 +51,13 @@ export async function POST(req: NextRequest) {
 
   const { error } = await admin
     .from('profiles')
-    .update({ gemini_api_key_encrypted: encrypted })
-    .eq('id', user.id);
+    .upsert(
+      {
+        id: user.id,
+        gemini_api_key_encrypted: encrypted,
+      },
+      { onConflict: 'id' }
+    );
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

@@ -17,6 +17,15 @@ export default function SettingsPage() {
   const [savingModel, setSavingModel] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  async function refreshHasKey() {
+    try {
+      const res = await fetch('/api/profile/gemini-key');
+      if (!res.ok) return;
+      const data = await res.json();
+      setHasKey(!!data?.hasKey);
+    } catch {}
+  }
+
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data }) => {
@@ -25,12 +34,10 @@ export default function SettingsPage() {
         .from('profiles')
         .select('gemini_model')
         .eq('id', data.user.id)
-        .single();
+        .maybeSingle();
       if (prof?.gemini_model) setModel(prof.gemini_model);
-      // Sprawdzamy czy klucz istnieje bez ujawniania go
-      const res = await fetch('/api/profile/gemini-key', { method: 'HEAD' });
-      if (res.ok) setHasKey(true);
     });
+    refreshHasKey();
   }, []);
 
   function flash(msg: string) {
@@ -50,9 +57,10 @@ export default function SettingsPage() {
         const data = await res.json().catch(() => ({}));
         throw new Error(data.error ?? 'Nie udało się zapisać klucza');
       }
-      setHasKey(!!apiKey.trim());
+      const trimmed = apiKey.trim();
       setApiKey('');
-      flash(apiKey.trim() ? 'Klucz zapisany ✓' : 'Klucz usunięty');
+      await refreshHasKey();
+      flash(trimmed ? 'Klucz zapisany ✓' : 'Klucz usunięty');
     } catch (e) {
       flash(e instanceof Error ? e.message : 'Błąd');
     } finally {
@@ -67,10 +75,17 @@ export default function SettingsPage() {
       data: { user },
     } = await supabase.auth.getUser();
     if (user) {
-      await supabase
+      const { error } = await supabase
         .from('profiles')
-        .update({ gemini_model: model })
-        .eq('id', user.id);
+        .upsert(
+          { id: user.id, gemini_model: model },
+          { onConflict: 'id' }
+        );
+      if (error) {
+        flash(error.message);
+        setSavingModel(false);
+        return;
+      }
       flash('Model zapisany');
     }
     setSavingModel(false);
