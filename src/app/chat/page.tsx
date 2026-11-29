@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ImagePlus, Send, Sparkles, X } from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
@@ -35,7 +36,11 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-export default function ChatPage() {
+function ChatInner() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialPrompt = searchParams.get('prompt');
+
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -43,6 +48,7 @@ export default function ChatPage() {
   const [loading, setLoading] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const initialSentRef = useRef(false);
 
   useEffect(() => {
     scroller.current?.scrollTo({
@@ -150,6 +156,15 @@ export default function ChatPage() {
       setLoading(false);
     }
   }
+
+  useEffect(() => {
+    if (initialSentRef.current) return;
+    if (!initialPrompt) return;
+    initialSentRef.current = true;
+    router.replace('/chat');
+    send(initialPrompt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialPrompt]);
 
   const empty = messages.length === 0 && !loading;
 
@@ -279,9 +294,7 @@ export default function ChatPage() {
           </div>
         )}
 
-        {notice && (
-          <p className="px-2 text-xs text-accent">{notice}</p>
-        )}
+        {notice && <p className="px-2 text-xs text-accent">{notice}</p>}
 
         <div className="flex items-end gap-2">
           <input
@@ -330,5 +343,17 @@ export default function ChatPage() {
         </div>
       </form>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="text-sm text-ink-muted">Ładowanie mentora…</div>
+      }
+    >
+      <ChatInner />
+    </Suspense>
   );
 }

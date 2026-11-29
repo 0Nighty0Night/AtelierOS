@@ -1,14 +1,49 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import {
+  Eye,
+  Lightbulb,
+  RotateCcw,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { Skill } from '@/lib/types';
 
 const STORAGE_KEY = 'atelier-os:skills';
 
+const QUICK_ACTIONS = [
+  {
+    id: 'task',
+    label: 'Daj zadanie na dziś',
+    prompt: 'Daj zadanie na dziś',
+    icon: Sparkles,
+  },
+  {
+    id: 'wip',
+    label: 'Przegląd WIP',
+    prompt: 'Przegląd WIP',
+    icon: Eye,
+  },
+  {
+    id: 'idea',
+    label: 'Pomysł na postać',
+    prompt: 'Pomysł na postać',
+    icon: Lightbulb,
+  },
+  {
+    id: 'update',
+    label: 'Aktualizacja statystyk',
+    prompt: 'Aktualizacja statystyk',
+    icon: TrendingUp,
+  },
+] as const;
+
 export default function StatsPage() {
+  const router = useRouter();
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
 
   useEffect(() => {
@@ -35,6 +70,10 @@ export default function StatsPage() {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SKILLS));
   }
 
+  function runQuickAction(prompt: string) {
+    router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
+  }
+
   const avg = Math.round(
     skills.reduce((a, s) => a + s.value, 0) / skills.length
   );
@@ -53,6 +92,42 @@ export default function StatsPage() {
           ręcznie — każda zmiana zapisuje się automatycznie.
         </p>
       </header>
+
+      <section className="space-y-3">
+        <div className="flex items-baseline justify-between">
+          <h2 className="font-serif text-2xl text-ink">Szybkie akcje</h2>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+            mentor · on demand
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {QUICK_ACTIONS.map((action) => {
+            const Icon = action.icon;
+            return (
+              <button
+                key={action.id}
+                onClick={() => runQuickAction(action.prompt)}
+                className="group flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface/70 p-4 text-left backdrop-blur-sm transition hover:border-primary/50 hover:bg-surface-2/70"
+              >
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-white"
+                  style={{
+                    background:
+                      'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                    boxShadow:
+                      '0 6px 18px color-mix(in srgb, var(--c-primary) 30%, transparent)',
+                  }}
+                >
+                  <Icon size={16} strokeWidth={1.75} />
+                </span>
+                <span className="text-sm leading-snug text-ink">
+                  {action.label}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="space-y-6">

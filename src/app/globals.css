@@ -61,17 +61,22 @@ body {
   border: 2px solid var(--c-canvas);
 }
 
-/* Markdown w czacie (zamiast prose) */
+/* Markdown w czacie */
 .md {
   font-size: 0.925rem;
   line-height: 1.65;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .md > * + * {
   margin-top: 0.75rem;
 }
 .md h1,
 .md h2,
-.md h3 {
+.md h3,
+.md h4,
+.md h5,
+.md h6 {
   font-family: var(--font-cormorant), ui-serif, Georgia, serif;
   letter-spacing: -0.01em;
   color: var(--c-ink);
@@ -92,6 +97,28 @@ body {
   margin-top: 0.75rem;
   color: var(--c-primary);
 }
+.md h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  color: var(--c-accent);
+}
+.md h5 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-top: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--c-ink-muted);
+}
+.md h6 {
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--c-ink-muted);
+}
 .md p {
   color: var(--c-ink);
 }
@@ -102,10 +129,18 @@ body {
 .md em {
   color: var(--c-ink-muted);
 }
+.md del {
+  color: var(--c-ink-muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--c-accent) 70%, transparent);
+}
 .md a {
   color: var(--c-primary);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+.md a:hover {
+  color: var(--c-accent);
 }
 .md ul,
 .md ol {
@@ -114,14 +149,38 @@ body {
 .md ul li {
   list-style: disc;
 }
+.md ul li:has(> input[type='checkbox']) {
+  list-style: none;
+  margin-left: -1.25rem;
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
 .md ol li {
   list-style: decimal;
 }
 .md li + li {
   margin-top: 0.25rem;
 }
+.md input[type='checkbox'] {
+  width: 0.9rem;
+  height: 0.9rem;
+  margin-top: 0.25rem;
+  accent-color: var(--c-primary);
+  cursor: default;
+}
 .md hr {
-  border-color: var(--c-line);
+  border: 0;
+  height: 1px;
+  margin: 1.25rem 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--c-line),
+    var(--c-primary),
+    var(--c-line),
+    transparent
+  );
 }
 .md code {
   font-family: var(--font-geist-mono), ui-monospace, monospace;
@@ -146,7 +205,61 @@ body {
 }
 .md blockquote {
   border-left: 3px solid var(--c-primary);
-  padding-left: 0.75rem;
-  color: var(--c-ink-muted);
-  font-style: italic;
+  padding: 0.5rem 0.85rem;
+  background: color-mix(in srgb, var(--c-primary) 8%, transparent);
+  border-radius: 0 0.5rem 0.5rem 0;
+  color: var(--c-ink);
+  font-style: normal;
+}
+.md blockquote p {
+  margin: 0;
+}
+.md blockquote strong {
+  color: var(--c-accent);
+}
+.md table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+  border: 1px solid var(--c-line);
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.md thead {
+  background: var(--c-surface-2);
+}
+.md th,
+.md td {
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+  border-bottom: 1px solid var(--c-line);
+}
+.md tbody tr:last-child td {
+  border-bottom: 0;
+}
+.md th {
+  font-weight: 600;
+  color: var(--c-ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, sans-serif;
+}
+.md td {
+  color: var(--c-ink);
+}
+.md tbody tr:nth-child(even) {
+  background: color-mix(in srgb, var(--c-surface-2) 40%, transparent);
+}
+.md kbd {
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.8em;
+  padding: 0.1rem 0.4rem;
+  border-radius: 0.35rem;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-line);
+  box-shadow: 0 1px 0 var(--c-line);
+}
+.md mark {
+  background: color-mix(in srgb, var(--c-accent) 35%, transparent);
+  color: var(--c-ink);
+  padding: 0 0.15rem;
+  border-radius: 0.2rem;
 }
