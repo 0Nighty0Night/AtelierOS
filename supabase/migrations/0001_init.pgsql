@@ -1,5 +1,10 @@
 -- ATELIER OS - Supabase schema (kompletna migracja)
 -- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
+-- UWAGA: na końcu NIE ma "select pg_notify(...)" — żeby SQL Editor pokazał
+-- czyste "Success. No rows returned". Reload cache PostgREST uruchom osobno:
+--   select pg_notify('pgrst', 'reload schema');
+-- Wynik "pg_notify" w SQL Editorze to SUKCES (funkcja zwraca wiersz),
+-- nie błąd. Tabela została utworzona.
 
 -- =========================================================================
 -- 1) PROFILES
@@ -108,8 +113,3 @@ insert into public.profiles (id)
 select u.id
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
-
--- =========================================================================
--- 5) Reload PostgREST cache
--- =========================================================================
-select pg_notify('pgrst', 'reload schema');
