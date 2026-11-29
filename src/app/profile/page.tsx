@@ -213,98 +213,98 @@ export default function ProfilePage() {
         </h1>
       </header>
 
-      <section className="relative">
-        {/* Banner */}
-        <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-line sm:h-56">
-          {banner ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={banner}
-              alt="Banner profilu"
-              className="h-full w-full object-cover"
-            />
-          ) : (
-            <div
-              className="h-full w-full"
-              style={{
-                background:
-                  'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-              }}
-            />
-          )}
-          {editing && (
-            <>
-              <input
-                ref={bannerInput}
-                type="file"
-                accept="image/*"
-                hidden
-                onChange={(e) => pickFile('banner', e.target.files)}
+      {/* Banner + Avatar (wspólny kontener, żeby awatar kotwiczył się do bannera) */}
+      <section>
+        <div className="relative">
+          <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-line sm:h-56">
+            {banner ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={banner}
+                alt="Banner profilu"
+                className="h-full w-full object-cover"
               />
-              <button
-                type="button"
-                onClick={() => bannerInput.current?.click()}
-                className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-full bg-canvas/85 px-3 py-1.5 text-xs text-ink backdrop-blur-sm transition hover:bg-canvas"
-              >
-                <Camera size={14} strokeWidth={2} />
-                Zmień banner
-              </button>
-            </>
-          )}
-        </div>
-
-        {/* Avatar */}
-        <div className="absolute -bottom-12 left-5 sm:-bottom-16 sm:left-8">
-          <div className="relative">
-            <div
-              className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-surface-2 sm:h-32 sm:w-32"
-              style={
-                avatar
-                  ? undefined
-                  : {
-                      background:
-                        'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                    }
-              }
-            >
-              {avatar ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatar}
-                  alt="Avatar profilu"
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center font-serif text-4xl text-white sm:text-5xl">
-                  {initial}
-                </div>
-              )}
-            </div>
+            ) : (
+              <div
+                className="h-full w-full"
+                style={{
+                  background:
+                    'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                }}
+              />
+            )}
             {editing && (
               <>
                 <input
-                  ref={avatarInput}
+                  ref={bannerInput}
                   type="file"
                   accept="image/*"
                   hidden
-                  onChange={(e) => pickFile('avatar', e.target.files)}
+                  onChange={(e) => pickFile('banner', e.target.files)}
                 />
                 <button
                   type="button"
-                  onClick={() => avatarInput.current?.click()}
-                  className="absolute -right-1 bottom-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas text-ink ring-2 ring-primary/50 transition hover:bg-surface-2"
-                  aria-label="Zmień avatar"
+                  onClick={() => bannerInput.current?.click()}
+                  className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-full bg-canvas/85 px-3 py-1.5 text-xs text-ink backdrop-blur-sm transition hover:bg-canvas"
                 >
                   <Camera size={14} strokeWidth={2} />
+                  Zmień banner
                 </button>
               </>
             )}
           </div>
+
+          {/* Avatar — pozycjonowany względem kontenera bannera */}
+          <div className="absolute -bottom-12 left-4 sm:-bottom-16 sm:left-6">
+            <div className="relative">
+              <div
+                className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-surface-2 sm:h-32 sm:w-32"
+                style={
+                  avatar
+                    ? undefined
+                    : {
+                        background:
+                          'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                      }
+                }
+              >
+                {avatar ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={avatar}
+                    alt="Avatar profilu"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center font-serif text-4xl text-white sm:text-5xl">
+                    {initial}
+                  </div>
+                )}
+              </div>
+              {editing && (
+                <>
+                  <input
+                    ref={avatarInput}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => pickFile('avatar', e.target.files)}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => avatarInput.current?.click()}
+                    className="absolute -right-1 bottom-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas text-ink ring-2 ring-primary/50 transition hover:bg-surface-2"
+                    aria-label="Zmień avatar"
+                  />
+                </>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Name + email + Edit */}
+        {/* Name + email + Edit — odsunięte od bannera, poniżej wystającego awatara */}
         <div className="mt-16 flex flex-col items-start justify-between gap-3 sm:mt-20 sm:flex-row sm:items-end">
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             {editing ? (
               <input
                 type="text"
@@ -314,13 +314,13 @@ export default function ProfilePage() {
                 className="w-full max-w-xs rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 font-serif text-2xl text-ink outline-none focus:border-primary/60"
               />
             ) : (
-              <h2 className="font-serif text-3xl font-medium tracking-tight text-ink">
+              <h2 className="truncate font-serif text-3xl font-medium tracking-tight text-ink">
                 {displayName}
               </h2>
             )}
             {email && (
-              <p className="flex items-center gap-1.5 text-xs text-ink-muted">
-                <AtSign size={12} strokeWidth={1.75} />
+              <p className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
+                <AtSign size={12} strokeWidth={1.75} className="shrink-0" />
                 {email}
               </p>
             )}
@@ -329,13 +329,13 @@ export default function ProfilePage() {
           {!editing ? (
             <button
               onClick={startEdit}
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
+              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
             >
               <Pencil size={14} strokeWidth={1.75} />
               Edytuj profil
             </button>
           ) : (
-            <div className="flex gap-2">
+            <div className="flex shrink-0 gap-2">
               <button
                 onClick={cancelEdit}
                 disabled={saving}
@@ -378,7 +378,7 @@ export default function ProfilePage() {
             className="w-full resize-none rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
           />
         ) : (
-          <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
             {bio || (
               <span className="text-ink-muted">
                 Brak bio. Kliknij <strong>Edytuj profil</strong>, aby dodać.
