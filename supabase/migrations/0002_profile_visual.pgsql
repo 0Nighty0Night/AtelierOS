@@ -1,36 +1,44 @@
--- ATELIER OS - profile visuals (avatar, banner, bio) — poprawione granty
--- Wklej do Supabase -> SQL Editor -> Run.
--- Oczekiwany wynik: "Success. No rows returned".
--- Reload cache PostgREST uruchom OSOBNO (nowe query):
---   select pg_notify('pgrst', 'reload schema');
--- Wynik "pg_notify" w SQL Editorze to SUKCES (funkcja zwraca wiersz),
--- nie błąd. Tabela i uprawnienia zdążyły się zapisać.
+-- ATELIER OS - profile visuals (avatar, banner, bio) + konwersja na table-level grants
+-- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
+-- Ta migracja:
+--   1) dodaje brakujące kolumny profilu,
+--   2) cofa poprzednie column-level grants (revoke all kasuje również je),
+--   3) ustawia table-level grants dla authenticated + select dla anon,
+--   4) odświeża RLS policies dla anon (deny) i authenticated,
+--   5) przeładowuje cache PostgREST.
+-- Oczekiwany wynik ostatniej linii: "Success" (a jeśli wynik funkcji — to OK).
 
--- 1) Kolumny (bezpieczne, jeśli już są — pomijane)
+-- 1) Nowe kolumny
 alter table public.profiles add column if not exists avatar_url text;
 alter table public.profiles add column if not exists banner_url text;
 alter table public.profiles add column if not exists bio text;
 
--- 2) Re-sync grantów: start od zera i przyznaj komplet kolumn.
---    Bez tego pierwszy upsert (INSERT path) wywala się z
---    "permission denied for column" gdy ktoś przycina tę listę.
+alter table public.profiles enable row level security;
+
+-- 2) Czyszczenie grantów (tabelowych i kolumnowych)
+revoke all on public.profiles from anon;
 revoke all on public.profiles from authenticated;
 
-grant select (
-  id, display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date,
-  created_at, updated_at
-) on public.profiles to authenticated;
+-- 3) Table-level grants (RLS jest warstwą bezpieczeństwa)
+grant select, insert, update on table public.profiles to authenticated;
+grant select on table public.profiles to anon;
 
-grant insert (
-  id, display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date
-) on public.profiles to authenticated;
+-- 4) RLS policies
+drop policy if exists "profiles select own" on public.profiles;
+create policy "profiles select own" on public.profiles
+  for select to authenticated using (auth.uid() = id);
 
-grant update (
-  display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date
-) on public.profiles to authenticated;
+drop policy if exists "profiles insert own" on public.profiles;
+create policy "profiles insert own" on public.profiles
+  for insert to authenticated with check (auth.uid() = id);
+
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
+
+drop policy if exists "profiles anon deny" on public.profiles;
+create policy "profiles anon deny" on public.profiles
+  for select to anon using (false);
+
+-- 5) Reload cache PostgREST
+select pg_notify('pgrst', 'reload schema');

@@ -1,10 +1,8 @@
--- ATELIER OS - Supabase schema (kompletna migracja)
+-- ATELIER OS - Supabase schema (kompletna migracja, wersja table-level grants)
 -- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
--- UWAGA: na końcu NIE ma "select pg_notify(...)" — żeby SQL Editor pokazał
--- czyste "Success. No rows returned". Reload cache PostgREST uruchom osobno:
---   select pg_notify('pgrst', 'reload schema');
--- Wynik "pg_notify" w SQL Editorze to SUKCES (funkcja zwraca wiersz),
--- nie błąd. Tabela została utworzona.
+-- Bezpieczeństwo realizujemy przez RLS, nie przez column-level grants.
+-- Dzięki temu unikamy "permission denied for table profiles" przy RETURNING *
+-- oraz wtedy, gdy rolą jest anon (wyścig przy inicjalizacji sesji).
 
 -- =========================================================================
 -- 1) PROFILES
@@ -35,41 +33,42 @@ alter table public.profiles add column if not exists bio text;
 
 alter table public.profiles enable row level security;
 
+-- =========================================================================
+-- 2) GRANTS — table-level (RLS pilnuje dostępu wierszowego)
+-- =========================================================================
+-- Czyszczenie starych grantów, zarówno tabelowych, jak i kolumnowych.
+revoke all on public.profiles from anon;
+revoke all on public.profiles from authenticated;
+
+grant select, insert, update on table public.profiles to authenticated;
+
+-- anon dostaje SELECT, aby wyścig przy inicjalizacji sesji kończył się
+-- pustym wynikiem (RLS USING false), a nie "permission denied".
+grant select on table public.profiles to anon;
+
+-- =========================================================================
+-- 3) RLS POLICIES (authenticated, oparte o auth.uid() = id)
+-- =========================================================================
 drop policy if exists "profiles select own" on public.profiles;
 create policy "profiles select own" on public.profiles
   for select to authenticated using (auth.uid() = id);
-
-drop policy if exists "profiles update own" on public.profiles;
-create policy "profiles update own" on public.profiles
-  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
 drop policy if exists "profiles insert own" on public.profiles;
 create policy "profiles insert own" on public.profiles
   for insert to authenticated with check (auth.uid() = id);
 
-revoke all on public.profiles from authenticated;
+drop policy if exists "profiles update own" on public.profiles;
+create policy "profiles update own" on public.profiles
+  for update to authenticated using (auth.uid() = id) with check (auth.uid() = id);
 
-grant select (
-  id, display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date,
-  created_at, updated_at
-) on public.profiles to authenticated;
-
-grant insert (
-  id, display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date
-) on public.profiles to authenticated;
-
-grant update (
-  display_name, bio, avatar_url, banner_url,
-  gemini_model, theme_id, custom_theme, custom_tokens,
-  skills, streak_count, streak_last_date, mentor_status, activation_date
-) on public.profiles to authenticated;
+-- RLS dla anon: twarde "false". Anon nie widzi NIC, ale też nie dostaje
+-- "permission denied" (dzięki grant select powyżej).
+drop policy if exists "profiles anon deny" on public.profiles;
+create policy "profiles anon deny" on public.profiles
+  for select to anon using (false);
 
 -- =========================================================================
--- 2) GALLERY
+-- 4) GALLERY
 -- =========================================================================
 create table if not exists public.gallery_items (
   id uuid primary key default gen_random_uuid(),
@@ -81,12 +80,21 @@ create table if not exists public.gallery_items (
 
 alter table public.gallery_items enable row level security;
 
+revoke all on public.gallery_items from anon;
+revoke all on public.gallery_items from authenticated;
+grant select, insert, update, delete on table public.gallery_items to authenticated;
+grant select on table public.gallery_items to anon;
+
 drop policy if exists "gallery all own" on public.gallery_items;
 create policy "gallery all own" on public.gallery_items
   for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "gallery anon deny" on public.gallery_items;
+create policy "gallery anon deny" on public.gallery_items
+  for select to anon using (false);
+
 -- =========================================================================
--- 3) CHAT MESSAGES
+-- 5) CHAT MESSAGES
 -- =========================================================================
 create table if not exists public.chat_messages (
   id uuid primary key default gen_random_uuid(),
@@ -99,15 +107,24 @@ create table if not exists public.chat_messages (
 
 alter table public.chat_messages enable row level security;
 
+revoke all on public.chat_messages from anon;
+revoke all on public.chat_messages from authenticated;
+grant select, insert, update, delete on table public.chat_messages to authenticated;
+grant select on table public.chat_messages to anon;
+
 drop policy if exists "chats all own" on public.chat_messages;
 create policy "chats all own" on public.chat_messages
   for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+drop policy if exists "chats anon deny" on public.chat_messages;
+create policy "chats anon deny" on public.chat_messages
+  for select to anon using (false);
 
 create index if not exists chat_messages_user_created_idx
   on public.chat_messages (user_id, created_at);
 
 -- =========================================================================
--- 4) BACKFILL
+-- 6) BACKFILL
 -- =========================================================================
 insert into public.profiles (id)
 select u.id

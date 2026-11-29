@@ -51,6 +51,12 @@ export default function SettingsPage() {
               'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, ' +
               'potem select pg_notify pgrst reload schema i odśwież stronę.'
           );
+        } else if (error.message.includes('permission denied')) {
+          setKeyError(
+            'Brak uprawnień do tabeli profiles. Uruchom migrację ' +
+              'z supabase/migrations/0002_profile_visual.pgsql (cała zawartość, ' +
+              'jedno Run) w Supabase → SQL Editor.'
+          );
         }
       } else if (prof?.gemini_model) {
         setModel(prof.gemini_model);

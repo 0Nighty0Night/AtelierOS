@@ -22,24 +22,21 @@ export interface ClientProfile {
 }
 
 function describeError(message: string): string {
-  if (
-    message.includes('permission denied for column gemini_api_key_encrypted')
-  ) {
+  if (message.includes('permission denied for table profiles')) {
     return (
-      'Błąd uprawnień do kolumny gemini_api_key_encrypted — aplikacja próbuje ' +
-      'odczytać zaszyfrowany klucz. To błąd kodu (returning *); poprawka: .select id ' +
-      'przy upsert. Surowy błąd: ' +
+      'Brak uprawnień do tabeli profiles. Wykonaj migrację ' +
+      'supabase/migrations/0002_profile_visual.pgsql w Supabase SQL Editor ' +
+      '(cała zawartość, jedno Run), potem "' +
+      "select pg_notify('pgrst', 'reload schema');" +
+      '" i odśwież stronę. Surowy błąd: ' +
       message
     );
   }
-  if (
-    message.includes('permission denied for column') ||
-    message.includes('permission denied for table')
-  ) {
+  if (message.includes('permission denied')) {
     return (
       'Brak uprawnień w bazie. Wykonaj migrację ' +
       'supabase/migrations/0002_profile_visual.pgsql (cała zawartość, jedno Run), ' +
-      'potem select pg_notify pgrst reload schema i odśwież stronę. ' +
+      "potem \"select pg_notify('pgrst', 'reload schema');\" i odśwież stronę. " +
       'Surowy błąd: ' +
       message
     );
@@ -71,11 +68,23 @@ function describeError(message: string): string {
   return message;
 }
 
-export async function loadProfile(): Promise<ClientProfile | null> {
+/**
+ * Gwarantuje, że zapytanie do profiles odbędzie się z aktywną sesją.
+ * - `getUser()` uderza w Supabase Auth (nie tylko localStorage), więc daje
+ *   pewność, że JWT jest aktualny i wstrzyknięty do kolejnych żądań.
+ * - Jeśli sesji brak — zwracamy null bez wykonywania zapytania (unikamy
+ *   wyścigu, w którym rola to `anon`).
+ */
+async function ensureAuthUser() {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  return { supabase, user };
+}
+
+export async function loadProfile(): Promise<ClientProfile | null> {
+  const { supabase, user } = await ensureAuthUser();
   if (!user) return null;
 
   const { data, error } = await supabase
@@ -124,15 +133,10 @@ export interface ProfileFieldsPatch {
 export async function updateProfileFieldsInDb(
   patch: ProfileFieldsPatch
 ): Promise<void> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await ensureAuthUser();
   if (!user) throw new Error('Nie jesteś zalogowany.');
 
-  // .select('id') ogranicza RETURNING do samego id — bez tego Supabase robi
-  // RETURNING * i Postgres sprawdza SELECT na gemini_api_key_encrypted,
-  // czego authenticated nie ma (klucz jest celowo ukryty).
+  // .select('id') ogranicza RETURNING do samego id — mniej danych, bezpieczniej.
   const { error } = await supabase
     .from('profiles')
     .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
@@ -149,10 +153,7 @@ export async function loadSkillsFromDb(): Promise<Skill[]> {
 }
 
 export async function updateSkillsInDb(skills: Skill[]): Promise<void> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await ensureAuthUser();
   if (!user) return;
   await supabase
     .from('profiles')
@@ -191,10 +192,7 @@ export async function bumpStreakInDb(): Promise<{
   count: number;
   lastDate: string;
 } | null> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user } = await ensureAuthUser();
   if (!user) return null;
 
   const { data } = await supabase
