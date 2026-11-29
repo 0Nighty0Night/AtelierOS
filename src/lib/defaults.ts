@@ -1,12 +1,12 @@
 import { Skill } from './types';
 
 export const DEFAULT_SKILLS: Skill[] = [
-  { key: 'anatomy', label: 'Anatomia i proporcje', value: 25 },
-  { key: 'pose', label: 'Poza, ruch i gest', value: 30 },
-  { key: 'line', label: 'Linia i cleanup', value: 35 },
-  { key: 'color', label: 'Kolor i klimat', value: 40 },
-  { key: 'light', label: 'Światłocień i bryła', value: 25 },
-  { key: 'detail', label: 'Detal, ubiór i styl', value: 40 },
+  { key: 'anatomy', label: 'Anatomia i proporcje', value: 0 },
+  { key: 'pose', label: 'Poza, ruch i gest', value: 0 },
+  { key: 'line', label: 'Linia i cleanup', value: 0 },
+  { key: 'color', label: 'Kolor i klimat', value: 0 },
+  { key: 'light', label: 'Światłocień i bryła', value: 0 },
+  { key: 'detail', label: 'Detal, ubiór i styl', value: 0 },
 ];
 
 export const SYSTEM_PROMPT = `Jesteś ATELIER OS — mentorem i pomocnikiem rozwoju artystycznego dla rysownika cyfrowego.

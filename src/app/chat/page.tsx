@@ -7,6 +7,7 @@ import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
 import { splitSkillBlocks } from '@/lib/markdown';
 import { applySkillUpdateFromRaw } from '@/lib/skills';
+import { bumpStreak } from '@/lib/streak';
 
 const SUGGESTIONS = [
   'Daj zadanie na dziś',
@@ -124,6 +125,8 @@ function ChatInner() {
           dataBase64: await fileToBase64(a.file),
         }))
       );
+
+      if (images.length > 0) bumpStreak();
 
       const next: ChatMessage[] = [
         ...messages,

@@ -1,0 +1,72 @@
+export const STREAK_STORAGE_KEY = 'atelier-os:streak';
+
+export interface StreakState {
+  count: number;
+  lastDate: string;
+}
+
+export type StreakStatus = 'empty' | 'active' | 'risk' | 'broken';
+
+function dateToYmd(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
+    d.getDate()
+  ).padStart(2, '0')}`;
+}
+
+export function todayYmd(): string {
+  return dateToYmd(new Date());
+}
+
+export function yesterdayYmd(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return dateToYmd(d);
+}
+
+export function loadStreak(): StreakState {
+  if (typeof window === 'undefined') return { count: 0, lastDate: '' };
+  try {
+    const raw = localStorage.getItem(STREAK_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (
+        parsed &&
+        typeof parsed.count === 'number' &&
+        typeof parsed.lastDate === 'string'
+      ) {
+        return { count: parsed.count, lastDate: parsed.lastDate };
+      }
+    }
+  } catch {}
+  return { count: 0, lastDate: '' };
+}
+
+export function saveStreak(state: StreakState): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(STREAK_STORAGE_KEY, JSON.stringify(state));
+}
+
+export function bumpStreak(): StreakState {
+  const current = loadStreak();
+  const today = todayYmd();
+  const yesterday = yesterdayYmd();
+
+  if (current.lastDate === today) return current;
+
+  const next: StreakState =
+    current.lastDate === yesterday
+      ? { count: current.count + 1, lastDate: today }
+      : { count: 1, lastDate: today };
+
+  saveStreak(next);
+  return next;
+}
+
+export function getStreakStatus(state: StreakState): StreakStatus {
+  if (state.count === 0) return 'empty';
+  const today = todayYmd();
+  const yesterday = yesterdayYmd();
+  if (state.lastDate === today) return 'active';
+  if (state.lastDate === yesterday) return 'risk';
+  return 'broken';
+}
