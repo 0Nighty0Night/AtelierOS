@@ -23,6 +23,7 @@ import {
 import { useSession } from '@/components/session-provider';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { Skill } from '@/lib/types';
+import { emitProfileUpdated } from '@/lib/profile-avatar';
 
 const MAX_AVATAR_WIDTH = 400;
 const MAX_BANNER_WIDTH = 1400;
@@ -148,6 +149,8 @@ export default function ProfilePage() {
       await updateProfileFieldsInDb(patch);
       // Po zapisie pobieramy świeży stan z bazy (nie polegamy na lokalnym stanie).
       await refreshProfile();
+      // Powiadamiamy nav, żeby od razu odświeżył avatar w rogu.
+      emitProfileUpdated();
       setEditing(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Nie udało się zapisać.');

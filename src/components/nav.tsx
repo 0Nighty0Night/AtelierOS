@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import {
   BarChart3,
   Image as ImageIcon,
@@ -13,6 +14,10 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { useSession } from '@/components/session-provider';
+import {
+  loadAvatarUrl,
+  subscribeProfileUpdated,
+} from '@/lib/profile-avatar';
 
 const VERSION = 'Alpha 1.1v';
 
@@ -27,6 +32,29 @@ const items = [
 export function Nav() {
   const path = usePathname();
   const { user, signOut } = useSession();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!user) {
+      setAvatarUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    const refresh = () => {
+      loadAvatarUrl().then((url) => {
+        if (!cancelled) setAvatarUrl(url);
+      });
+    };
+
+    refresh();
+    const unsub = subscribeProfileUpdated(refresh);
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [user?.id, path]);
 
   const hide =
     path?.startsWith('/login') ||
@@ -60,15 +88,25 @@ export function Nav() {
                 <div className="flex items-center gap-1.5">
                   <Link
                     href="/profile"
-                    className="flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-white transition hover:opacity-90"
+                    className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full font-mono text-xs text-white transition hover:opacity-90"
                     style={{
-                      background:
-                        'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                      background: avatarUrl
+                        ? undefined
+                        : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
                     }}
                     title={user.email}
                     aria-label="Profil"
                   >
-                    {initial}
+                    {avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarUrl}
+                        alt=""
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      initial
+                    )}
                   </Link>
                   <button
                     onClick={signOut}
