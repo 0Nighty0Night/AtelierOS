@@ -11,7 +11,6 @@ import {
 import {
   MentorStatus,
   isActivatedToday,
-  loadActivationDate,
   loadMentorStatus,
   saveActivationDate,
   saveMentorStatus,
@@ -59,7 +58,7 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
       .from('profiles')
       .select('mentor_status, activation_date')
       .eq('id', user.id)
-      .single()
+      .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
         const today = todayYmd();
@@ -79,13 +78,15 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
   }, [user?.id]);
 
   const persist = useCallback(
-    (patch: { mentor_status?: MentorStatus; activation_date?: string | null }) => {
+    (patch: {
+      mentor_status?: MentorStatus;
+      activation_date?: string | null;
+    }) => {
       if (!user) return;
       const supabase = createClient();
       supabase
         .from('profiles')
-        .update(patch)
-        .eq('id', user.id)
+        .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
         .then(() => {});
     },
     [user?.id]

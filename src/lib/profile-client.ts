@@ -30,13 +30,14 @@ export async function loadProfile(): Promise<ClientProfile | null> {
       'skills, theme_id, custom_theme, gemini_model, streak_count, streak_last_date, mentor_status, activation_date'
     )
     .eq('id', user.id)
-    .single();
+    .maybeSingle();
 
   if (error || !data) return null;
 
-  const skills = Array.isArray(data.skills) && data.skills.length
-    ? (data.skills as Skill[])
-    : DEFAULT_SKILLS;
+  const skills =
+    Array.isArray(data.skills) && data.skills.length
+      ? (data.skills as Skill[])
+      : DEFAULT_SKILLS;
 
   return {
     skills,
@@ -45,7 +46,8 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     gemini_model: data.gemini_model ?? 'gemini-2.5-flash',
     streak_count: data.streak_count ?? 0,
     streak_last_date: data.streak_last_date ?? '',
-    mentor_status: (data.mentor_status as ClientProfile['mentor_status']) ?? 'offline',
+    mentor_status:
+      (data.mentor_status as ClientProfile['mentor_status']) ?? 'offline',
     activation_date: data.activation_date ?? null,
   };
 }
@@ -61,7 +63,9 @@ export async function updateSkillsInDb(skills: Skill[]): Promise<void> {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return;
-  await supabase.from('profiles').update({ skills }).eq('id', user.id);
+  await supabase
+    .from('profiles')
+    .upsert({ id: user.id, skills }, { onConflict: 'id' });
 }
 
 function normalizeLabel(label: string): string {
@@ -78,7 +82,9 @@ export async function applySkillUpdateToDb(raw: string): Promise<Skill[]> {
   if (!parsed.length) return [];
 
   const current = await loadSkillsFromDb();
-  const byLabel = new Map(parsed.map((p) => [normalizeLabel(p.label), p.value]));
+  const byLabel = new Map(
+    parsed.map((p) => [normalizeLabel(p.label), p.value])
+  );
 
   const next = current.map((s) => {
     const v = byLabel.get(normalizeLabel(s.label));
@@ -89,7 +95,10 @@ export async function applySkillUpdateToDb(raw: string): Promise<Skill[]> {
   return next;
 }
 
-export async function bumpStreakInDb(): Promise<{ count: number; lastDate: string } | null> {
+export async function bumpStreakInDb(): Promise<{
+  count: number;
+  lastDate: string;
+} | null> {
   const supabase = createClient();
   const {
     data: { user },
@@ -100,12 +109,20 @@ export async function bumpStreakInDb(): Promise<{ count: number; lastDate: strin
     .from('profiles')
     .select('streak_count, streak_last_date')
     .eq('id', user.id)
-    .single();
-
-  if (!data) return null;
+    .maybeSingle();
 
   const today = todayYmd();
   const yesterday = yesterdayYmd();
+
+  if (!data) {
+    await supabase
+      .from('profiles')
+      .upsert(
+        { id: user.id, streak_count: 1, streak_last_date: today },
+        { onConflict: 'id' }
+      );
+    return { count: 1, lastDate: today };
+  }
 
   if (data.streak_last_date === today) {
     return { count: data.streak_count, lastDate: data.streak_last_date };
@@ -116,8 +133,10 @@ export async function bumpStreakInDb(): Promise<{ count: number; lastDate: strin
 
   await supabase
     .from('profiles')
-    .update({ streak_count: nextCount, streak_last_date: today })
-    .eq('id', user.id);
+    .upsert(
+      { id: user.id, streak_count: nextCount, streak_last_date: today },
+      { onConflict: 'id' }
+    );
 
   return { count: nextCount, lastDate: today };
 }

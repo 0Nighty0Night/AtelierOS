@@ -52,7 +52,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       .from('profiles')
       .select('theme_id, custom_theme')
       .eq('id', user.id)
-      .single()
+      .maybeSingle()
       .then(({ data }) => {
         if (!data) return;
         if (data.theme_id) {
@@ -82,8 +82,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       const supabase = createClient();
       supabase
         .from('profiles')
-        .update(patch)
-        .eq('id', user.id)
+        .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
         .then(() => {});
     },
     [user?.id]

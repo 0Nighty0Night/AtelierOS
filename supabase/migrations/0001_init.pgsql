@@ -1,10 +1,12 @@
 -- ATELIER OS - Supabase schema
 -- Wklej całość w Supabase -> SQL Editor -> Run.
--- Rozszerzenie .pgsql (zamiast .sql) jest celowe: odstrasza generyczne
--- lintery SQL (np. sqlfluff w dialekcie ANSI), które nie rozumieją
--- rozszerzeń PostgreSQL/Supabase. Dla Supabase SQL Editor treść jest
--- identyczna jak zwykły .sql — różnica jest tylko w nazwie pliku.
--- Migracja jest idempotentna: create table if not exists + backfill na końcu.
+-- Migracja jest idempotentna (create table if not exists + backfill).
+-- UWAGA: celowo NIE zawiera CREATE FUNCTION / CREATE TRIGGER.
+-- Supabase SQL Editor waliduje plik parserem (sqlparser-rs), który nie
+-- obsługuje "CREATE OR REPLACE FUNCTION ... $$ ... $$" (błąd:
+-- "Expected: an object type after CREATE, found: function").
+-- Auto-tworzenie profilu jest realizowane w kodzie aplikacji przez upsert
+-- przy pierwszym zapisie (klucz Gemini, streak, skill-update, motyw, status).
 
 -- Profiles (1:1 z auth.users)
 create table if not exists public.profiles (
@@ -72,51 +74,9 @@ create policy "chats all own" on public.chat_messages for all to authenticated u
 
 create index if not exists chat_messages_user_created_idx on public.chat_messages (user_id, created_at);
 
--- Trigger: updated_at
-create or replace function public.tg_profiles_updated_at()
-returns trigger language plpgsql as $$
-begin
-  new.updated_at = now();
-  return new;
-end $$;
-
-drop trigger if exists profiles_updated_at on public.profiles;
-create trigger profiles_updated_at before update on public.profiles for each row execute procedure public.tg_profiles_updated_at();
-
--- Trigger: auto-utworzenie profilu z zerowymi paskami
-create or replace function public.handle_new_user()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  insert into public.profiles (id, skills) values (
-    new.id,
-    '[
-      {"key":"anatomy","label":"Anatomia i proporcje","value":0},
-      {"key":"pose","label":"Poza, ruch i gest","value":0},
-      {"key":"line","label":"Linia i cleanup","value":0},
-      {"key":"color","label":"Kolor i klimat","value":0},
-      {"key":"light","label":"Światłocień i bryła","value":0},
-      {"key":"detail","label":"Detal, ubiór i styl","value":0}
-    ]'::jsonb
-  )
-  on conflict (id) do nothing;
-  return new;
-end $$;
-
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created after insert on auth.users for each row execute procedure public.handle_new_user();
-
 -- BACKFILL: profile dla użytkowników utworzonych przed migracją
-insert into public.profiles (id, skills)
-select
-  u.id,
-  '[
-    {"key":"anatomy","label":"Anatomia i proporcje","value":0},
-    {"key":"pose","label":"Poza, ruch i gest","value":0},
-    {"key":"line","label":"Linia i cleanup","value":0},
-    {"key":"color","label":"Kolor i klimat","value":0},
-    {"key":"light","label":"Światłocień i bryła","value":0},
-    {"key":"detail","label":"Detal, ubiór i styl","value":0}
-  ]'::jsonb
+insert into public.profiles (id)
+select u.id
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
 
