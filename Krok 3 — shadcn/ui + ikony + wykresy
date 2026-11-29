@@ -1,0 +1,2 @@
+npx shadcn@latest init -d
+npm i lucide-react recharts

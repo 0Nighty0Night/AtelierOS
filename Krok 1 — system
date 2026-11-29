@@ -1,0 +1,2 @@
+sudo pacman -S --needed nodejs npm git
+node -v   # musi być ≥ 20
