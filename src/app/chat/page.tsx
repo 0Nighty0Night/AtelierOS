@@ -33,12 +33,17 @@ const SUGGESTIONS = [
   'Aktualizacja statystyk',
 ];
 
+const UPDATE_STATS_PROMPT = 'Aktualizacja statystyk';
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
 
 type Attachment =
   | { kind: 'file'; file: File; previewUrl: string; mimeType: string }
   | { kind: 'gallery'; dataUrl: string; previewUrl: string; mimeType: string };
+
+interface SendOptions {
+  autoGallery?: boolean;
+}
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -60,6 +65,33 @@ function dataUrlToBase64(
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
   return { mimeType: match[1], dataBase64: match[2] };
+}
+
+function isUpdateStatsCommand(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  return raw.trim().toLowerCase().includes('aktualizacja statystyk');
+}
+
+async function loadLatestGalleryImages(limit: number): Promise<ChatImage[]> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return [];
+
+  const { data } = await supabase
+    .from('gallery_items')
+    .select('data_url')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  const out: ChatImage[] = [];
+  for (const row of data ?? []) {
+    const parsed = dataUrlToBase64(row.data_url as string);
+    if (parsed) out.push(parsed);
+  }
+  return out;
 }
 
 async function loadMessagesFromDb(): Promise<ChatMessage[]> {
@@ -335,10 +367,11 @@ function ChatInner() {
     });
   }
 
-  async function send(override?: string) {
+  async function send(override?: string, opts?: SendOptions) {
     if (status !== 'online' || closingRef.current) return;
     const text = (override ?? input).trim();
-    if ((!text && attachments.length === 0) || loading) return;
+    const hasPending = attachments.length > 0;
+    if ((!text && !hasPending && !opts?.autoGallery) || loading) return;
 
     setLoading(true);
     const pending = attachments;
@@ -357,13 +390,26 @@ function ChatInner() {
         }
       }
 
+      if (opts?.autoGallery && images.length === 0) {
+        setNotice('Dołączam ostatnie prace z galerii do oceny…');
+        const auto = await loadLatestGalleryImages(MAX_IMAGES);
+        if (closingRef.current) return;
+        if (auto.length === 0) {
+          setNotice('Brak prac w galerii — oceniam tylko na podstawie pasków.');
+        } else {
+          images.push(...auto);
+        }
+      }
+
       if (closingRef.current) return;
 
-      if (images.length > 0) bumpStreakInDb();
+      // Streak podbijamy tylko przy jawnym załączniku użytkownika
+      // (auto-load z galerii to re-review, nie nowa praca).
+      if (pending.length > 0) bumpStreakInDb();
 
       const userMsg: ChatMessage = {
         role: 'user',
-        content: text,
+        content: text || (images.length > 0 ? '(ocena prac z galerii)' : ''),
         images: images.length > 0 ? images : undefined,
       };
 
@@ -419,13 +465,22 @@ function ChatInner() {
     }
   }
 
+  function sendSuggestion(s: string) {
+    if (isUpdateStatsCommand(s)) {
+      send(s, { autoGallery: true });
+    } else {
+      send(s);
+    }
+  }
+
   useEffect(() => {
     if (initialSentRef.current) return;
     if (!initialPrompt) return;
     if (!activated) return;
     initialSentRef.current = true;
+    const autoGallery = isUpdateStatsCommand(initialPrompt);
     router.replace('/chat');
-    send(initialPrompt);
+    send(initialPrompt, { autoGallery });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt, activated]);
 
@@ -512,7 +567,7 @@ function ChatInner() {
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
-                    onClick={() => send(s)}
+                    onClick={() => sendSuggestion(s)}
                     disabled={blocked}
                     className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                   >
