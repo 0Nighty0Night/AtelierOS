@@ -3,10 +3,10 @@
 -- Migracja jest idempotentna (create table if not exists + backfill).
 -- UWAGA: celowo NIE zawiera CREATE FUNCTION / CREATE TRIGGER.
 -- Supabase SQL Editor waliduje plik parserem (sqlparser-rs), który nie
--- obsługuje "CREATE OR REPLACE FUNCTION ... $$ ... $$" (błąd:
--- "Expected: an object type after CREATE, found: function").
--- Auto-tworzenie profilu jest realizowane w kodzie aplikacji przez upsert
--- przy pierwszym zapisie (klucz Gemini, streak, skill-update, motyw, status).
+-- obsługuje "CREATE OR REPLACE FUNCTION ... $$ ... $$".
+-- Auto-tworzenie profilu robi aplikacja przez upsert przy pierwszym zapisie.
+-- Przeładowanie cache PostgREST odbywa się przez "select pg_notify(...)"
+-- (gołe "notify" SQL Editor odrzuca jako "Expected: an SQL statement").
 
 -- Profiles (1:1 z auth.users)
 create table if not exists public.profiles (
@@ -80,5 +80,6 @@ select u.id
 from auth.users u
 where not exists (select 1 from public.profiles p where p.id = u.id);
 
--- Przeładowanie cache PostgREST, żeby API natychmiast widziało nowe tabele
-notify pgrst, 'reload schema';
+-- Przeładowanie cache PostgREST (składnia SELECT — "notify" jako gołe polecenie
+-- jest odrzucane przez SQL Editor Supabase)
+select pg_notify('pgrst', 'reload schema');
