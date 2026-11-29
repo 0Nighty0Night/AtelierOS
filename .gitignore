@@ -1,2 +1,32 @@
-ls -la .env.local
-cat -A .env.local
+# deps
+node_modules/
+.bun/
+
+# next
+.next/
+out/
+build/
+
+# env
+.env
+.env*.local
+!.env*.example
+
+# ts
+*.tsbuildinfo
+
+# logs
+*.log
+
+# local
+.DS_Store
+.vite/
+
+# editor
+.vscode/
+.idea/
+
+# tests
+coverage/
+test-results/
+playwright-report/
