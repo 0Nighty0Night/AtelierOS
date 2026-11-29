@@ -1,36 +1,36 @@
--- ATELIER OS - profile visuals (avatar, banner, bio)
--- Wklej całość w Supabase -> SQL Editor -> Run (jedno query, wiele instrukcji
--- jest OK w SQL Editorze). Nie uruchamiaj tego w Logs Explorerze.
--- UWAGA: jeśli migracja była już uruchomiona, to polecenia są idempotentne.
+-- ATELIER OS - profile visuals (avatar, banner, bio) — poprawione granty
+-- Wklej do Supabase -> SQL Editor -> Run.
+-- Oczekiwany wynik: "Success. No rows returned".
+-- Reload cache PostgREST uruchom OSOBNO (nowe query):
+--   select pg_notify('pgrst', 'reload schema');
+-- Wynik "pg_notify" w SQL Editorze to SUKCES (funkcja zwraca wiersz),
+-- nie błąd. Tabela i uprawnienia zdążyły się zapisać.
 
--- 1) Kolumny
+-- 1) Kolumny (bezpieczne, jeśli już są — pomijane)
 alter table public.profiles add column if not exists avatar_url text;
 alter table public.profiles add column if not exists banner_url text;
 alter table public.profiles add column if not exists bio text;
 
--- 2) Uprawnienia kolumnowe
---    Poprzednie migracje odebrały wszystko (revoke all) i przyznały konkretne
---    kolumny. Trzeba dołożyć nowe kolumny do WSZYSTKICH trzech komend
---    (select, insert, update), inaczej pierwszy upsert nowego użytkownika
---    (INSERT path) wywali się z "permission denied for column".
+-- 2) Re-sync grantów: start od zera i przyznaj komplet kolumn.
+--    Bez tego pierwszy upsert (INSERT path) wywala się z
+--    "permission denied for column" gdy ktoś przycina tę listę.
+revoke all on public.profiles from authenticated;
 
--- select
-grant select (bio, avatar_url, banner_url) on public.profiles to authenticated;
--- insert (KLUCZOWE — brak tego powodował, że zapis profilu "nie działał")
-grant insert (bio, avatar_url, banner_url) on public.profiles to authenticated;
--- update
-grant update (bio, avatar_url, banner_url) on public.profiles to authenticated;
+grant select (
+  id, display_name, bio, avatar_url, banner_url,
+  gemini_model, theme_id, custom_theme, custom_tokens,
+  skills, streak_count, streak_last_date, mentor_status, activation_date,
+  created_at, updated_at
+) on public.profiles to authenticated;
 
--- 3) Upewniamy się, że display_name też ma grant insert (jest w 0001, ale
---    dorzucamy dla pewności, na wypadek gdyby ktoś zmodyfikował granty).
-do $$
-begin
-  begin
-    execute 'grant insert (display_name) on public.profiles to authenticated';
-  exception when undefined_column then
-    null;
-  end;
-end $$;
+grant insert (
+  id, display_name, bio, avatar_url, banner_url,
+  gemini_model, theme_id, custom_theme, custom_tokens,
+  skills, streak_count, streak_last_date, mentor_status, activation_date
+) on public.profiles to authenticated;
 
--- 4) Przeładowanie cache PostgREST
-select pg_notify('pgrst', 'reload schema');
+grant update (
+  display_name, bio, avatar_url, banner_url,
+  gemini_model, theme_id, custom_theme, custom_tokens,
+  skills, streak_count, streak_last_date, mentor_status, activation_date
+) on public.profiles to authenticated;
