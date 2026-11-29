@@ -247,6 +247,17 @@ export async function loadFeed(sort: FeedSort = 'new'): Promise<FeedResult> {
   }
 }
 
+export async function loadPost(id: string): Promise<PostRecord | null> {
+  try {
+    const res = await fetch(`/api/posts/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.post ?? null) as PostRecord | null;
+  } catch {
+    return null;
+  }
+}
+
 export async function loadMyLastPost(): Promise<PostRecord | null> {
   try {
     const res = await fetch('/api/posts?mine=1&limit=1');

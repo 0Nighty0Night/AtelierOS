@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import {
   Bell,
   Check,
@@ -84,6 +85,7 @@ function Avatar({
 
 export function SocialHub() {
   const { user } = useSession();
+  const router = useRouter();
 
   const [mounted, setMounted] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -254,6 +256,13 @@ export function SocialHub() {
     }
   }
 
+  function openPost(postId: string) {
+    setNotifOpen(false);
+    setChatOpen(false);
+    setToast(null);
+    router.push(`/p/${postId}`);
+  }
+
   function toggleChat() {
     setNotifOpen(false);
     setToast(null);
@@ -380,6 +389,7 @@ export function SocialHub() {
                   <ul className="space-y-2">
                     {notifications.map((n) => {
                       const actor = n.actor;
+                      const postTarget = n.post_id ? `/p/${n.post_id}` : null;
                       return (
                         <li
                           key={n.id}
@@ -388,17 +398,36 @@ export function SocialHub() {
                           <div className="flex items-start gap-2.5">
                             <Avatar actor={actor} />
                             <div className="min-w-0 flex-1 space-y-1">
-                              <p
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (n.post_id) openPost(n.post_id);
+                                }}
+                                disabled={!postTarget}
+                                title={
+                                  postTarget
+                                    ? 'Otwórz post'
+                                    : undefined
+                                }
                                 className={[
-                                  'text-xs leading-relaxed',
-                                  n.read_at ? 'text-ink-muted' : 'text-ink',
+                                  'block w-full rounded-lg text-left transition',
+                                  postTarget
+                                    ? 'cursor-pointer hover:opacity-70'
+                                    : 'cursor-default',
                                 ].join(' ')}
                               >
-                                {describeNotification(n)}
-                              </p>
-                              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
-                                {timeAgo(n.created_at)}
-                              </p>
+                                <span
+                                  className={[
+                                    'block text-xs leading-relaxed',
+                                    n.read_at ? 'text-ink-muted' : 'text-ink',
+                                  ].join(' ')}
+                                >
+                                  {describeNotification(n)}
+                                </span>
+                                <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
+                                  {timeAgo(n.created_at)}
+                                </span>
+                              </button>
 
                               {n.type === 'friend_request' && actor && (
                                 <div className="flex gap-1.5 pt-0.5">

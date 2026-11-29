@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   AtSign,
   Award,
@@ -583,20 +584,29 @@ export default function ProfilePage() {
                   className="rounded-2xl border border-line bg-surface-2/40 p-3"
                 >
                   <div className="flex gap-3">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={post.image_data}
-                      alt={post.caption ?? 'Praca'}
-                      loading="lazy"
-                      decoding="async"
-                      className="h-20 w-20 shrink-0 rounded-xl border border-line/60 object-cover"
-                    />
+                    <Link
+                      href={`/p/${post.id}`}
+                      aria-label="Otwórz post"
+                      className="shrink-0 transition hover:opacity-90"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={post.image_data}
+                        alt={post.caption ?? 'Praca'}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-20 w-20 rounded-xl border border-line/60 object-cover"
+                      />
+                    </Link>
 
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex items-center justify-between gap-2">
-                        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                        <Link
+                          href={`/p/${post.id}`}
+                          className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted transition hover:text-ink"
+                        >
                           {timeAgo(post.created_at)}
-                        </p>
+                        </Link>
                         {!isEditing && (
                           <div className="flex shrink-0 gap-1">
                             <button
@@ -666,11 +676,13 @@ export default function ProfilePage() {
                           </p>
                         </div>
                       ) : (
-                        <p className="line-clamp-3 break-words text-sm text-ink">
-                          {post.caption || (
-                            <span className="text-ink-muted">bez opisu</span>
-                          )}
-                        </p>
+                        <Link href={`/p/${post.id}`} className="block">
+                          <p className="line-clamp-3 break-words text-sm text-ink">
+                            {post.caption || (
+                              <span className="text-ink-muted">bez opisu</span>
+                            )}
+                          </p>
+                        </Link>
                       )}
                     </div>
                   </div>

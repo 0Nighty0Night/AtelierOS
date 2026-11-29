@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Heart, Loader2, MessageCircle, Send, X } from 'lucide-react';
+import { Heart, Loader2, MessageCircle, Send } from 'lucide-react';
 import { PostRecord, timeAgo } from '@/lib/community-client';
 import {
   PostComment,
@@ -18,13 +18,19 @@ function scoreColor(v: number): string {
   return '#22c55e';
 }
 
-export function PostCard({ post }: { post: PostRecord }) {
+export function PostCard({
+  post,
+  defaultCommentsOpen = false,
+}: {
+  post: PostRecord;
+  defaultCommentsOpen?: boolean;
+}) {
   const [liked, setLiked] = useState(post.liked_by_me ?? false);
   const [likeCount, setLikeCount] = useState(post.like_count ?? 0);
   const [likeBusy, setLikeBusy] = useState(false);
 
   const [commentCount, setCommentCount] = useState(post.comment_count ?? 0);
-  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(defaultCommentsOpen);
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
   const [commentsBusy, setCommentsBusy] = useState(false);
@@ -35,6 +41,22 @@ export function PostCard({ post }: { post: PostRecord }) {
   const hasReview =
     !!post.mentor_header ||
     (Array.isArray(post.mentor_scores) && post.mentor_scores.length > 0);
+
+  // Podstrona posta: komentarze widoczne od razu, bez klikania.
+  useEffect(() => {
+    if (!defaultCommentsOpen) return;
+    let cancelled = false;
+    setCommentsBusy(true);
+    loadPostComments(post.id).then((list) => {
+      if (cancelled) return;
+      setComments(list);
+      setCommentsLoaded(true);
+      setCommentsBusy(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id, defaultCommentsOpen]);
 
   async function handleLike() {
     if (likeBusy) return;
