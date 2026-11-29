@@ -19,7 +19,7 @@ import {
   subscribeProfileUpdated,
 } from '@/lib/profile-avatar';
 
-const VERSION = 'Alpha 1.1v';
+const VERSION = 'Alpha 1.2v';
 
 const items = [
   { href: '/stats', label: 'Statystyki', icon: BarChart3 },
