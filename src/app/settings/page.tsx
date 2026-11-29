@@ -20,6 +20,7 @@ type Provider = 'gemini' | 'groq';
 const GEMINI_MODELS = [
   { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash (domyślny)' },
   { id: 'gemini-3.8-pro', label: 'gemini-3.8-pro' },
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash' },
   { id: 'gemini-3-flash', label: 'gemini-3-flash' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
   { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (stare konta)' },
