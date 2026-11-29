@@ -56,7 +56,6 @@ export interface UserSearchResult {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
-  matched_on: 'name' | 'email';
 }
 
 function describeError(message: string): string {
@@ -75,7 +74,7 @@ function describeError(message: string): string {
   if (message.includes('permission denied for table posts')) {
     return (
       'Brak uprawnień do tabeli posts. Uruchom migrację ' +
-      'supabase/migrations/0004_mentor_reviews.pgsql w Supabase → SQL Editor. ' +
+      'supabase/migrations/0008_posts_owner_write.pgsql w Supabase → SQL Editor. ' +
       'Surowy błąd: ' +
       message
     );
@@ -83,7 +82,7 @@ function describeError(message: string): string {
   if (message.includes('permission denied for column')) {
     return (
       'Brak uprawnień do kolumny w tabeli posts. Uruchom migrację ' +
-      'supabase/migrations/0004_mentor_reviews.pgsql w Supabase → SQL Editor. ' +
+      'supabase/migrations/0008_posts_owner_write.pgsql w Supabase → SQL Editor. ' +
       'Surowy błąd: ' +
       message
     );
@@ -249,6 +248,69 @@ export async function loadMyLastPost(): Promise<PostRecord | null> {
     return (data.posts?.[0] ?? null) as PostRecord | null;
   } catch {
     return null;
+  }
+}
+
+export async function loadMyPosts(): Promise<PostRecord[]> {
+  try {
+    const res = await fetch('/api/posts?mine=1&limit=100');
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.posts ?? []) as PostRecord[];
+  } catch {
+    return [];
+  }
+}
+
+export async function updatePostCaption(
+  id: string,
+  caption: string
+): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Nie jesteś zalogowany.');
+
+  const trimmed = caption.trim();
+  const { data, error } = await supabase
+    .from('posts')
+    .update({ caption: trimmed ? trimmed : null })
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .select('id');
+
+  if (error) throw new Error(describeError(error.message));
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Nie zapisano zmian — baza odrzuciła update (0 wierszy). ' +
+        'Uruchom migrację supabase/migrations/0008_posts_owner_write.pgsql ' +
+        'i odśwież stronę.'
+    );
+  }
+}
+
+export async function deletePost(id: string): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Nie jesteś zalogowany.');
+
+  const { data, error } = await supabase
+    .from('posts')
+    .delete()
+    .eq('id', id)
+    .eq('user_id', user.id)
+    .select('id');
+
+  if (error) throw new Error(describeError(error.message));
+  if (!data || data.length === 0) {
+    throw new Error(
+      'Nie usunięto posta — baza odrzuciła delete (0 wierszy). ' +
+        'Uruchom migrację supabase/migrations/0008_posts_owner_write.pgsql ' +
+        'i odśwież stronę.'
+    );
   }
 }
 

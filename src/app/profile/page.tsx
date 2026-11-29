@@ -10,6 +10,7 @@ import {
   Loader2,
   Pencil,
   Target,
+  Trash2,
   X,
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
@@ -24,6 +25,13 @@ import { useSession } from '@/components/session-provider';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { Skill } from '@/lib/types';
 import { emitProfileUpdated } from '@/lib/profile-avatar';
+import {
+  PostRecord,
+  deletePost,
+  loadMyPosts,
+  timeAgo,
+  updatePostCaption,
+} from '@/lib/community-client';
 
 const MAX_AVATAR_WIDTH = 400;
 const MAX_BANNER_WIDTH = 1400;
@@ -82,6 +90,14 @@ export default function ProfilePage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [myPosts, setMyPosts] = useState<PostRecord[]>([]);
+  const [postsLoading, setPostsLoading] = useState(true);
+  const [editingPostId, setEditingPostId] = useState<string | null>(null);
+  const [draftCaption, setDraftCaption] = useState('');
+  const [savingPostId, setSavingPostId] = useState<string | null>(null);
+  const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
+  const [postsError, setPostsError] = useState<string | null>(null);
+
   const avatarInput = useRef<HTMLInputElement>(null);
   const bannerInput = useRef<HTMLInputElement>(null);
 
@@ -95,8 +111,15 @@ export default function ProfilePage() {
     }
   }
 
+  async function refreshPosts() {
+    const posts = await loadMyPosts();
+    setMyPosts(posts);
+    setPostsLoading(false);
+  }
+
   useEffect(() => {
     refreshProfile().finally(() => setLoaded(true));
+    refreshPosts();
   }, []);
 
   function startEdit() {
@@ -156,6 +179,63 @@ export default function ProfilePage() {
       setError(e instanceof Error ? e.message : 'Nie udało się zapisać.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  function startEditPost(post: PostRecord) {
+    setPostsError(null);
+    setEditingPostId(post.id);
+    setDraftCaption(post.caption ?? '');
+  }
+
+  function cancelEditPost() {
+    setEditingPostId(null);
+    setDraftCaption('');
+    setPostsError(null);
+  }
+
+  async function savePostCaption(id: string) {
+    setSavingPostId(id);
+    setPostsError(null);
+    try {
+      await updatePostCaption(id, draftCaption);
+      const trimmed = draftCaption.trim();
+      setMyPosts((prev) =>
+        prev.map((p) =>
+          p.id === id ? { ...p, caption: trimmed ? trimmed : null } : p
+        )
+      );
+      setEditingPostId(null);
+      setDraftCaption('');
+    } catch (e) {
+      setPostsError(
+        e instanceof Error ? e.message : 'Nie udało się zapisać opisu.'
+      );
+    } finally {
+      setSavingPostId(null);
+    }
+  }
+
+  async function removePost(id: string) {
+    if (
+      !confirm(
+        'Usunąć ten post? Zniknie ze społeczności i z Twojego profilu. Tej operacji nie da się cofnąć.'
+      )
+    ) {
+      return;
+    }
+    setDeletingPostId(id);
+    setPostsError(null);
+    try {
+      await deletePost(id);
+      setMyPosts((prev) => prev.filter((p) => p.id !== id));
+      if (editingPostId === id) cancelEditPost();
+    } catch (e) {
+      setPostsError(
+        e instanceof Error ? e.message : 'Nie udało się usunąć posta.'
+      );
+    } finally {
+      setDeletingPostId(null);
     }
   }
 
@@ -457,6 +537,148 @@ export default function ProfilePage() {
             <StatBar key={s.key} label={s.label} value={s.value} />
           ))}
         </div>
+      </section>
+
+      {/* Twoje posty — publikacje w społeczności */}
+      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="mb-6 flex items-baseline justify-between">
+          <h2 className="font-serif text-2xl text-ink">Twoje posty</h2>
+          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+            {postsLoading
+              ? 'wczytuję…'
+              : `${myPosts.length} ${
+                  myPosts.length === 1 ? 'publikacja' : 'publikacji'
+                }`}
+          </span>
+        </div>
+
+        {postsError && (
+          <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
+            <strong className="text-accent">Błąd:</strong> {postsError}
+          </div>
+        )}
+
+        {postsLoading ? (
+          <p className="text-sm text-ink-muted">Ładowanie postów…</p>
+        ) : myPosts.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-line bg-surface/40 px-6 py-10 text-center">
+            <p className="font-serif text-lg text-ink">Nic jeszcze nie ma</p>
+            <p className="mt-1 text-sm text-ink-muted">
+              Dodaj pracę w zakładce{' '}
+              <span className="text-ink">Społeczność</span>, żeby pojawiła się
+              tutaj.
+            </p>
+          </div>
+        ) : (
+          <ul className="space-y-2">
+            {myPosts.map((post) => {
+              const isEditing = editingPostId === post.id;
+              const isSaving = savingPostId === post.id;
+              const isDeleting = deletingPostId === post.id;
+              const busy = isSaving || isDeleting;
+
+              return (
+                <li
+                  key={post.id}
+                  className="rounded-2xl border border-line bg-surface-2/40 p-3"
+                >
+                  <div className="flex gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={post.image_data}
+                      alt={post.caption ?? 'Praca'}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-20 w-20 shrink-0 rounded-xl border border-line/60 object-cover"
+                    />
+
+                    <div className="min-w-0 flex-1 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                          {timeAgo(post.created_at)}
+                        </p>
+                        {!isEditing && (
+                          <div className="flex shrink-0 gap-1">
+                            <button
+                              type="button"
+                              onClick={() => startEditPost(post)}
+                              disabled={busy}
+                              aria-label="Edytuj opis posta"
+                              title="Edytuj opis"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/70 text-ink-muted transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
+                            >
+                              <Pencil size={13} strokeWidth={1.75} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => removePost(post.id)}
+                              disabled={busy}
+                              aria-label="Usuń post"
+                              title="Usuń post"
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/70 text-ink-muted transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:opacity-40"
+                            >
+                              {isDeleting ? (
+                                <Loader2 size={13} className="animate-spin" />
+                              ) : (
+                                <Trash2 size={13} strokeWidth={1.75} />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      {isEditing ? (
+                        <div className="space-y-2">
+                          <textarea
+                            value={draftCaption}
+                            onChange={(e) => setDraftCaption(e.target.value)}
+                            rows={3}
+                            maxLength={500}
+                            placeholder="Opis pracy (opcjonalny)…"
+                            className="w-full resize-none rounded-xl border border-line bg-surface/80 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => savePostCaption(post.id)}
+                              disabled={isSaving}
+                              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                            >
+                              {isSaving ? (
+                                <Loader2 size={12} className="animate-spin" />
+                              ) : (
+                                <Check size={12} strokeWidth={2.5} />
+                              )}
+                              {isSaving ? 'Zapisuję…' : 'Zapisz'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={cancelEditPost}
+                              disabled={isSaving}
+                              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                            >
+                              <X size={12} strokeWidth={2} />
+                              Anuluj
+                            </button>
+                          </div>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
+                            zdjęcie i ocena mentora pozostają bez zmian
+                          </p>
+                        </div>
+                      ) : (
+                        <p className="line-clamp-3 break-words text-sm text-ink">
+                          {post.caption || (
+                            <span className="text-ink-muted">bez opisu</span>
+                          )}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
     </div>
   );
