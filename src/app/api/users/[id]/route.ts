@@ -28,10 +28,11 @@ export async function GET(
 
   const admin = createServiceClient();
 
+  // Świadomie NIE pobieramy `email` — publiczny profil nie może go ujawniać.
   const { data: profile, error } = await admin
     .from('profiles')
     .select(
-      'id, display_name, bio, avatar_url, banner_url, skills, streak_count, streak_last_date, email'
+      'id, display_name, bio, avatar_url, banner_url, skills, streak_count, streak_last_date'
     )
     .eq('id', id)
     .maybeSingle();
@@ -52,11 +53,37 @@ export async function GET(
     .order('created_at', { ascending: false })
     .limit(50);
 
-  const emailPrefix =
-    profile.email && typeof profile.email === 'string'
-      ? String(profile.email).split('@')[0]
-      : null;
-  const displayName = (profile.display_name as string | null) ?? emailPrefix;
+  const rows = posts ?? [];
+  const postIds = rows.map((p) => p.id as string);
+
+  const likeCounts = new Map<string, number>();
+  const commentCounts = new Map<string, number>();
+  const likedByMe = new Set<string>();
+
+  if (postIds.length > 0) {
+    const { data: likes } = await admin
+      .from('post_likes')
+      .select('post_id, user_id')
+      .in('post_id', postIds);
+
+    for (const like of likes ?? []) {
+      const pid = like.post_id as string;
+      likeCounts.set(pid, (likeCounts.get(pid) ?? 0) + 1);
+      if (like.user_id === user.id) likedByMe.add(pid);
+    }
+
+    const { data: comments } = await admin
+      .from('post_comments')
+      .select('post_id')
+      .in('post_id', postIds);
+
+    for (const comment of comments ?? []) {
+      const pid = comment.post_id as string;
+      commentCounts.set(pid, (commentCounts.get(pid) ?? 0) + 1);
+    }
+  }
+
+  const displayName = (profile.display_name as string | null) ?? null;
 
   const skills =
     Array.isArray(profile.skills) && profile.skills.length
@@ -74,8 +101,11 @@ export async function GET(
       streak_count: profile.streak_count ?? 0,
       streak_last_date: profile.streak_last_date ?? '',
     },
-    posts: (posts ?? []).map((p) => ({
+    posts: rows.map((p) => ({
       ...p,
+      like_count: likeCounts.get(p.id as string) ?? 0,
+      comment_count: commentCounts.get(p.id as string) ?? 0,
+      liked_by_me: likedByMe.has(p.id as string),
       author: {
         id: profile.id,
         display_name: displayName,

@@ -25,8 +25,13 @@ export interface PostRecord {
   mentor_header: string | null;
   mentor_scores: MentorScore[] | null;
   created_at: string;
+  like_count: number;
+  comment_count: number;
+  liked_by_me: boolean;
   author: PostAuthor;
 }
+
+export type FeedSort = 'new' | 'hot' | 'random';
 
 export interface FeedResult {
   posts: PostRecord[];
@@ -219,9 +224,11 @@ export async function updateGalleryReview(input: {
   }
 }
 
-export async function loadFeed(): Promise<FeedResult> {
+export async function loadFeed(sort: FeedSort = 'new'): Promise<FeedResult> {
   try {
-    const res = await fetch('/api/posts?limit=60');
+    const res = await fetch(
+      `/api/posts?sort=${encodeURIComponent(sort)}&limit=40`
+    );
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       const raw =
@@ -372,6 +379,9 @@ export async function createPost(input: {
     skills_before: (data.skills_before as Skill[]) ?? [],
     skills_after: (data.skills_after as Skill[]) ?? [],
     mentor_scores: (data.mentor_scores as MentorScore[] | null) ?? null,
+    like_count: 0,
+    comment_count: 0,
+    liked_by_me: false,
     author: { id: user.id, display_name: null, avatar_url: null },
   } as PostRecord;
 }

@@ -1,9 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Award, Flame, Pencil, Target } from 'lucide-react';
+import {
+  ArrowLeft,
+  Award,
+  Check,
+  Clock,
+  Flame,
+  Loader2,
+  MessageSquare,
+  Pencil,
+  Target,
+  UserPlus,
+  X,
+} from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { PostCard } from '@/components/post-card';
 import { getRank } from '@/lib/ranks';
@@ -13,6 +25,13 @@ import {
   PostRecord,
   PublicProfile,
 } from '@/lib/community-client';
+import {
+  FriendAction,
+  FriendRelation,
+  loadFriendRelation,
+  openChatWithUser,
+  sendFriendAction,
+} from '@/lib/social-client';
 import { useSession } from '@/components/session-provider';
 
 export default function PublicProfilePage() {
@@ -21,11 +40,16 @@ export default function PublicProfilePage() {
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [relation, setRelation] = useState<FriendRelation | null>(null);
+  const [relationBusy, setRelationBusy] = useState(false);
+  const [relationError, setRelationError] = useState<string | null>(null);
+
+  const profileId = params?.id;
 
   useEffect(() => {
-    if (!params?.id) return;
+    if (!profileId) return;
     let cancelled = false;
-    fetchPublicProfile(params.id).then((data) => {
+    fetchPublicProfile(profileId).then((data) => {
       if (cancelled) return;
       if (data) {
         setProfile(data.profile);
@@ -36,7 +60,35 @@ export default function PublicProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [params?.id]);
+  }, [profileId]);
+
+  const refreshRelation = useCallback(async () => {
+    if (!profileId) return;
+    const next = await loadFriendRelation(profileId);
+    setRelation(next);
+  }, [profileId]);
+
+  useEffect(() => {
+    if (!profileId || !user) return;
+    if (user.id === profileId) {
+      setRelation(null);
+      return;
+    }
+    refreshRelation();
+  }, [profileId, user?.id, refreshRelation]);
+
+  async function handleFriend(action: FriendAction) {
+    if (!profile) return;
+    setRelationBusy(true);
+    setRelationError(null);
+    const ok = await sendFriendAction(profile.id, action);
+    if (ok) {
+      await refreshRelation();
+    } else {
+      setRelationError('Nie udało się wykonać akcji. Spróbuj ponownie.');
+    }
+    setRelationBusy(false);
+  }
 
   if (!loaded) {
     return <div className="text-sm text-ink-muted">Ładowanie profilu…</div>;
@@ -82,6 +134,7 @@ export default function PublicProfilePage() {
 
   const initial = (profile.display_name?.[0] ?? '?').toUpperCase();
   const isOwn = user?.id === profile.id;
+  const relationState = relation?.state ?? 'none';
 
   return (
     <div className="space-y-8">
@@ -150,7 +203,8 @@ export default function PublicProfilePage() {
           <h2 className="truncate font-serif text-3xl font-medium tracking-tight text-ink">
             {profile.display_name ?? 'Artysta'}
           </h2>
-          {isOwn && (
+
+          {isOwn ? (
             <Link
               href="/profile"
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
@@ -158,8 +212,85 @@ export default function PublicProfilePage() {
               <Pencil size={14} strokeWidth={1.75} />
               Edytuj mój profil
             </Link>
+          ) : (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {relationState === 'friends' && (
+                <button
+                  type="button"
+                  onClick={() => openChatWithUser(profile.id)}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+                >
+                  <MessageSquare size={14} strokeWidth={2} />
+                  Napisz wiadomość
+                </button>
+              )}
+
+              {relationState === 'none' && (
+                <button
+                  type="button"
+                  onClick={() => handleFriend('request')}
+                  disabled={relationBusy}
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {relationBusy ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <UserPlus size={14} strokeWidth={2} />
+                  )}
+                  Zaproś do znajomych
+                </button>
+              )}
+
+              {relationState === 'pending_out' && (
+                <button
+                  type="button"
+                  onClick={() => handleFriend('remove')}
+                  disabled={relationBusy}
+                  title="Kliknij, aby wycofać zaproszenie"
+                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink-muted transition hover:bg-surface-2 disabled:opacity-40"
+                >
+                  {relationBusy ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Clock size={14} strokeWidth={2} />
+                  )}
+                  Zaproszenie wysłane
+                </button>
+              )}
+
+              {relationState === 'pending_in' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleFriend('accept')}
+                    disabled={relationBusy}
+                    className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                  >
+                    {relationBusy ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Check size={14} strokeWidth={2.5} />
+                    )}
+                    Akceptuj zaproszenie
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleFriend('decline')}
+                    disabled={relationBusy}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                  >
+                    <X size={14} strokeWidth={2} />
+                    Odrzuć
+                  </button>
+                </>
+              )}
+            </div>
           )}
         </div>
+
+        {relationError && (
+          <p className="mt-2 text-xs text-accent">{relationError}</p>
+        )}
       </section>
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">

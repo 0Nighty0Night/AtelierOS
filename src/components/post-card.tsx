@@ -1,7 +1,15 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
+import { Heart, Loader2, MessageCircle, Send, X } from 'lucide-react';
 import { PostRecord, timeAgo } from '@/lib/community-client';
+import {
+  PostComment,
+  addPostComment,
+  loadPostComments,
+  togglePostLike,
+} from '@/lib/social-client';
 
 function scoreColor(v: number): string {
   if (v <= 3) return '#e11d48';
@@ -11,10 +19,57 @@ function scoreColor(v: number): string {
 }
 
 export function PostCard({ post }: { post: PostRecord }) {
+  const [liked, setLiked] = useState(post.liked_by_me ?? false);
+  const [likeCount, setLikeCount] = useState(post.like_count ?? 0);
+  const [likeBusy, setLikeBusy] = useState(false);
+
+  const [commentCount, setCommentCount] = useState(post.comment_count ?? 0);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [comments, setComments] = useState<PostComment[]>([]);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentsBusy, setCommentsBusy] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [postBusy, setPostBusy] = useState(false);
+
   const initial = (post.author.display_name?.[0] ?? '?').toUpperCase();
   const hasReview =
     !!post.mentor_header ||
     (Array.isArray(post.mentor_scores) && post.mentor_scores.length > 0);
+
+  async function handleLike() {
+    if (likeBusy) return;
+    setLikeBusy(true);
+    const result = await togglePostLike(post.id);
+    if (result) {
+      setLiked(result.liked);
+      setLikeCount(result.count);
+    }
+    setLikeBusy(false);
+  }
+
+  async function openComments() {
+    const next = !commentsOpen;
+    setCommentsOpen(next);
+    if (!next || commentsLoaded || commentsBusy) return;
+    setCommentsBusy(true);
+    const list = await loadPostComments(post.id);
+    setComments(list);
+    setCommentsLoaded(true);
+    setCommentsBusy(false);
+  }
+
+  async function submitComment() {
+    const text = draft.trim();
+    if (!text || postBusy) return;
+    setPostBusy(true);
+    const created = await addPostComment(post.id, text);
+    if (created) {
+      setComments((prev) => [...prev, created]);
+      setCommentCount((prev) => prev + 1);
+      setDraft('');
+    }
+    setPostBusy(false);
+  }
 
   return (
     <article className="overflow-hidden rounded-3xl border border-line bg-surface/70 backdrop-blur-sm">
@@ -114,6 +169,121 @@ export function PostCard({ post }: { post: PostRecord }) {
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted/70">
             brak opinii mentora
           </p>
+        )}
+
+        <div className="flex items-center gap-2 border-t border-line/60 pt-3">
+          <button
+            type="button"
+            onClick={handleLike}
+            disabled={likeBusy}
+            aria-pressed={liked}
+            aria-label={liked ? 'Usuń polubienie' : 'Polub pracę'}
+            className={[
+              'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition disabled:opacity-50',
+              liked
+                ? 'border-accent/50 bg-accent/10 text-accent'
+                : 'border-line bg-surface-2/50 text-ink-muted hover:border-accent/40 hover:text-accent',
+            ].join(' ')}
+          >
+            <Heart
+              size={13}
+              strokeWidth={2}
+              fill={liked ? 'currentColor' : 'none'}
+            />
+            {likeCount}
+          </button>
+
+          <button
+            type="button"
+            onClick={openComments}
+            aria-expanded={commentsOpen}
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/50 px-3 py-1.5 text-xs text-ink-muted transition hover:border-primary/40 hover:text-ink"
+          >
+            <MessageCircle size={13} strokeWidth={2} />
+            {commentCount}
+          </button>
+        </div>
+
+        {commentsOpen && (
+          <div className="space-y-2 rounded-2xl border border-line bg-surface-2/30 p-3">
+            {commentsBusy && comments.length === 0 ? (
+              <p className="text-xs text-ink-muted">Ładowanie komentarzy…</p>
+            ) : comments.length === 0 ? (
+              <p className="text-xs text-ink-muted">
+                Brak komentarzy. Napisz pierwszy.
+              </p>
+            ) : (
+              <ul className="space-y-2">
+                {comments.map((c) => (
+                  <li key={c.id} className="flex items-start gap-2">
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full font-mono text-[9px] text-white"
+                      style={{
+                        background: c.author.avatar_url
+                          ? undefined
+                          : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                      }}
+                    >
+                      {c.author.avatar_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={c.author.avatar_url}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        (c.author.display_name?.[0] ?? '?').toUpperCase()
+                      )}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] text-ink-muted">
+                        <Link
+                          href={`/u/${c.user_id}`}
+                          className="font-medium text-ink hover:text-primary"
+                        >
+                          {c.author.display_name ?? 'Artysta'}
+                        </Link>{' '}
+                        · {timeAgo(c.created_at)}
+                      </p>
+                      <p className="whitespace-pre-wrap break-words text-sm text-ink">
+                        {c.content}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex items-end gap-2 pt-1">
+              <textarea
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    submitComment();
+                  }
+                }}
+                rows={1}
+                maxLength={500}
+                placeholder="Napisz komentarz…"
+                className="min-h-[36px] flex-1 resize-none rounded-xl border border-line bg-surface/80 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+              />
+              <button
+                type="button"
+                onClick={submitComment}
+                disabled={postBusy || !draft.trim()}
+                aria-label="Dodaj komentarz"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
+              >
+                {postBusy ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : (
+                  <Send size={13} strokeWidth={2} />
+                )}
+              </button>
+            </div>
+          </div>
         )}
       </div>
     </article>

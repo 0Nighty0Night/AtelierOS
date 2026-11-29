@@ -2,19 +2,27 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Search, X } from 'lucide-react';
+import { Flame, Plus, Search, Shuffle, Sparkles, X } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
 import {
+  FeedSort,
+  PostRecord,
   loadFeed,
   searchUsers,
-  PostRecord,
   UserSearchResult,
 } from '@/lib/community-client';
+
+const FEED_SORTS: { id: FeedSort; label: string; icon: typeof Flame }[] = [
+  { id: 'hot', label: 'Gorące', icon: Flame },
+  { id: 'new', label: 'Nowe', icon: Sparkles },
+  { id: 'random', label: 'Losowe', icon: Shuffle },
+];
 
 export default function CommunityPage() {
   const [feed, setFeed] = useState<PostRecord[]>([]);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sort, setSort] = useState<FeedSort>('new');
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserSearchResult[]>([]);
@@ -23,17 +31,17 @@ export default function CommunityPage() {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const result = await loadFeed();
+    setLoading(true);
+    loadFeed(sort).then((result) => {
       if (cancelled) return;
       setFeed(result.posts);
       setFeedError(result.error);
       setLoading(false);
-    })();
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sort]);
 
   useEffect(() => {
     if (!searchOpen) return;
@@ -88,10 +96,34 @@ export default function CommunityPage() {
           </div>
         </div>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Prace społeczności i ich wpływ na paski umiejętności. Wyszukaj
-          artystę po nazwie lub emailu.
+          Prace społeczności, ich ocena mentora oraz serduszka i komentarze.
+          Wyszukaj artystę po nazwie.
         </p>
       </header>
+
+      <div className="flex flex-wrap gap-2">
+        {FEED_SORTS.map((option) => {
+          const Icon = option.icon;
+          const active = sort === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setSort(option.id)}
+              aria-pressed={active}
+              className={[
+                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs transition',
+                active
+                  ? 'border-primary/60 bg-primary/10 text-primary'
+                  : 'border-line bg-surface-2/40 text-ink-muted hover:bg-surface-2/70 hover:text-ink',
+              ].join(' ')}
+            >
+              <Icon size={12} strokeWidth={2} />
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
 
       {searchOpen && (
         <div className="relative">
@@ -102,7 +134,7 @@ export default function CommunityPage() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nazwa lub email (min. 2 znaki)…"
+              placeholder="Nazwa artysty (min. 2 znaki)…"
               className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted/60"
             />
             <button
@@ -153,16 +185,9 @@ export default function CommunityPage() {
                               initial
                             )}
                           </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm text-ink">
-                              {r.display_name ?? 'Artysta'}
-                            </p>
-                            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
-                              {r.matched_on === 'email'
-                                ? 'dopasowanie po emailu'
-                                : 'dopasowanie po nazwie'}
-                            </p>
-                          </div>
+                          <p className="min-w-0 truncate text-sm text-ink">
+                            {r.display_name ?? 'Artysta'}
+                          </p>
                         </Link>
                       </li>
                     );

@@ -14,13 +14,14 @@ import {
   Users,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
+import { SocialHub } from '@/components/social-hub';
 import { useSession } from '@/components/session-provider';
 import {
   loadAvatarUrl,
   subscribeProfileUpdated,
 } from '@/lib/profile-avatar';
 
-const VERSION = 'Alpha 1.2v';
+const VERSION = 'Alpha 1.3v';
 
 const items = [
   { href: '/stats', label: 'Statystyki', icon: BarChart3 },
@@ -84,8 +85,9 @@ export function Nav() {
               </span>
             </Link>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <StatusBadge />
+              {user && <SocialHub />}
               {user ? (
                 <div className="flex items-center gap-1.5">
                   <Link

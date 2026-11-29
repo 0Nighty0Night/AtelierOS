@@ -1,0 +1,276 @@
+'use client';
+
+export type NotificationType =
+  | 'like'
+  | 'comment'
+  | 'friend_request'
+  | 'friend_accept'
+  | 'message';
+
+export interface SocialActor {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface SocialNotification {
+  id: string;
+  type: NotificationType;
+  post_id: string | null;
+  payload: Record<string, unknown> | null;
+  read_at: string | null;
+  created_at: string;
+  actor: SocialActor | null;
+}
+
+export interface SocialNotifications {
+  notifications: SocialNotification[];
+  unread: number;
+}
+
+export interface Conversation {
+  user: SocialActor;
+  lastMessage: string;
+  lastAt: string;
+  unread: number;
+}
+
+export interface DirectMessage {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  content: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export interface PostComment {
+  id: string;
+  post_id: string;
+  user_id: string;
+  content: string;
+  created_at: string;
+  author: SocialActor;
+}
+
+export type FriendRelationState =
+  | 'none'
+  | 'pending_out'
+  | 'pending_in'
+  | 'friends';
+
+export interface FriendRelation {
+  state: FriendRelationState;
+  friendshipId: string | null;
+}
+
+export interface FriendsOverview {
+  friends: SocialActor[];
+  incoming: SocialActor[];
+  outgoing: SocialActor[];
+}
+
+export type FriendAction = 'request' | 'accept' | 'decline' | 'remove';
+
+export const OPEN_CHAT_EVENT = 'atelier-os:open-chat';
+
+/**
+ * Otwiera panel czatu z poziomu dowolnej strony (np. przycisku
+ * "Napisz wiadomość" na profilu). Nasłuchuje `SocialHub` w nawigacji.
+ */
+export function openChatWithUser(userId?: string): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(
+    new CustomEvent(OPEN_CHAT_EVENT, { detail: { userId } })
+  );
+}
+
+// --- POWIADOMIENIA -------------------------------------------------------
+
+export async function loadNotifications(): Promise<SocialNotifications> {
+  try {
+    const res = await fetch('/api/notifications');
+    if (!res.ok) return { notifications: [], unread: 0 };
+    const data = await res.json();
+    return {
+      notifications: (data.notifications ?? []) as SocialNotification[],
+      unread: typeof data.unread === 'number' ? data.unread : 0,
+    };
+  } catch {
+    return { notifications: [], unread: 0 };
+  }
+}
+
+export async function markAllNotificationsRead(): Promise<void> {
+  try {
+    await fetch('/api/notifications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'mark_all_read' }),
+    });
+  } catch {}
+}
+
+// --- ZNAJOMI ------------------------------------------------------------
+
+export async function loadFriendRelation(
+  userId: string
+): Promise<FriendRelation | null> {
+  try {
+    const res = await fetch(
+      `/api/friends?user_id=${encodeURIComponent(userId)}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const state = data?.state;
+    if (
+      state === 'none' ||
+      state === 'pending_out' ||
+      state === 'pending_in' ||
+      state === 'friends'
+    ) {
+      return { state, friendshipId: data?.friendshipId ?? null };
+    }
+    return { state: 'none', friendshipId: null };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadFriendsOverview(): Promise<FriendsOverview> {
+  try {
+    const res = await fetch('/api/friends');
+    if (!res.ok) return { friends: [], incoming: [], outgoing: [] };
+    const data = await res.json();
+    return {
+      friends: (data.friends ?? []) as SocialActor[],
+      incoming: (data.incoming ?? []) as SocialActor[],
+      outgoing: (data.outgoing ?? []) as SocialActor[],
+    };
+  } catch {
+    return { friends: [], incoming: [], outgoing: [] };
+  }
+}
+
+export async function sendFriendAction(
+  targetId: string,
+  action: FriendAction
+): Promise<boolean> {
+  try {
+    const res = await fetch('/api/friends', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetId, action }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+// --- WIADOMOŚCI ---------------------------------------------------------
+
+export async function loadConversations(): Promise<Conversation[]> {
+  try {
+    const res = await fetch('/api/messages');
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.conversations ?? []) as Conversation[];
+  } catch {
+    return [];
+  }
+}
+
+export async function loadThread(userId: string): Promise<{
+  messages: DirectMessage[];
+  user: SocialActor | null;
+} | null> {
+  try {
+    const res = await fetch(
+      `/api/messages?with=${encodeURIComponent(userId)}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      messages: (data.messages ?? []) as DirectMessage[],
+      user: (data.user ?? null) as SocialActor | null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function sendMessage(
+  to: string,
+  content: string
+): Promise<DirectMessage | null> {
+  try {
+    const res = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, content }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.message ?? null) as DirectMessage | null;
+  } catch {
+    return null;
+  }
+}
+
+// --- POLUBIENIA I KOMENTARZE -------------------------------------------
+
+export async function togglePostLike(
+  postId: string
+): Promise<{ liked: boolean; count: number } | null> {
+  try {
+    const res = await fetch(
+      `/api/posts/${encodeURIComponent(postId)}/like`,
+      { method: 'POST' }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      liked: !!data.liked,
+      count: typeof data.count === 'number' ? data.count : 0,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function loadPostComments(
+  postId: string
+): Promise<PostComment[]> {
+  try {
+    const res = await fetch(
+      `/api/posts/${encodeURIComponent(postId)}/comments`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.comments ?? []) as PostComment[];
+  } catch {
+    return [];
+  }
+}
+
+export async function addPostComment(
+  postId: string,
+  content: string
+): Promise<PostComment | null> {
+  try {
+    const res = await fetch(
+      `/api/posts/${encodeURIComponent(postId)}/comments`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.comment ?? null) as PostComment | null;
+  } catch {
+    return null;
+  }
+}

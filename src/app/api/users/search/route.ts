@@ -10,7 +10,6 @@ interface SearchResult {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
-  matched_on: 'name' | 'email';
 }
 
 export async function GET(req: Request) {
@@ -25,50 +24,36 @@ export async function GET(req: Request) {
 
   const url = new URL(req.url);
   const q = (url.searchParams.get('q') ?? '').trim();
-  if (q.length < 2) {
+
+  // Wyszukiwanie wyłącznie po nazwie. Zapytania wyglądające jak adres e-mail
+  // (zawierające "@") są odrzucane — nie da się sondować bazy adresami.
+  if (q.length < 2 || q.includes('@')) {
     return NextResponse.json({ results: [] });
   }
 
   const admin = createServiceClient();
   const pattern = `%${q}%`;
 
-  const [byName, byEmail] = await Promise.all([
-    admin
-      .from('profiles')
-      .select('id, display_name, avatar_url, email')
-      .ilike('display_name', pattern)
-      .limit(20),
-    admin
-      .from('profiles')
-      .select('id, display_name, avatar_url, email')
-      .ilike('email', pattern)
-      .limit(20),
-  ]);
+  const { data, error } = await admin
+    .from('profiles')
+    .select('id, display_name, avatar_url')
+    .ilike('display_name', pattern)
+    .limit(20);
 
-  const map = new Map<string, SearchResult>();
-
-  function addRow(
-    p: {
-      id: string;
-      display_name: string | null;
-      avatar_url: string | null;
-      email: string | null;
-    },
-    matched_on: 'name' | 'email'
-  ) {
-    if (map.has(p.id)) return;
-    const emailPrefix = p.email ? String(p.email).split('@')[0] : null;
-    map.set(p.id, {
-      id: p.id,
-      display_name: p.display_name ?? emailPrefix,
-      avatar_url: p.avatar_url,
-      matched_on,
-    });
+  if (error) {
+    console.error('[users/search] error:', error.message);
+    return NextResponse.json({ results: [] });
   }
 
-  for (const p of byName.data ?? []) addRow(p as never, 'name');
-  for (const p of byEmail.data ?? []) addRow(p as never, 'email');
+  const results: SearchResult[] = (data ?? [])
+    .filter(
+      (p) => typeof p.display_name === 'string' && p.display_name.trim() !== ''
+    )
+    .map((p) => ({
+      id: p.id as string,
+      display_name: (p.display_name as string | null) ?? null,
+      avatar_url: (p.avatar_url as string | null) ?? null,
+    }));
 
-  const results = Array.from(map.values()).slice(0, 20);
   return NextResponse.json({ results });
 }
