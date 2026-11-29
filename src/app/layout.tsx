@@ -1,15 +1,29 @@
 import type { Metadata } from 'next';
-import { Geist, Geist_Mono } from 'next/font/google';
+import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
+import { ThemeProvider } from '@/components/theme-provider';
+import { DEFAULT_THEME_ID, THEME_STORAGE_KEY, THEME_TOKENS } from '@/lib/themes';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
-const geistMono = Geist_Mono({ variable: '--font-geist-mono', subsets: ['latin'] });
+const geistMono = Geist_Mono({
+  variable: '--font-geist-mono',
+  subsets: ['latin'],
+});
+const cormorant = Cormorant_Garamond({
+  variable: '--font-cormorant',
+  subsets: ['latin'],
+  weight: ['300', '400', '500', '600', '700'],
+});
 
 export const metadata: Metadata = {
-  title: 'ATELIER OS',
+  title: 'Atelier OS',
   description: 'Centrum rozwoju artystycznego',
 };
+
+const themeScript = `(function(){try{var T=${JSON.stringify(
+  THEME_TOKENS
+)};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var id=s&&T[s]?s:'${DEFAULT_THEME_ID}';var t=T[id];var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -17,12 +31,27 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="pl">
+    <html lang="pl" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-zinc-950 text-zinc-100 min-h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} min-h-screen`}
       >
-        <Nav />
-        <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-10 opacity-[0.22]"
+          style={{
+            background:
+              'radial-gradient(1000px 600px at 90% -10%, var(--c-primary), transparent 60%), radial-gradient(800px 500px at -10% 110%, var(--c-accent), transparent 55%)',
+          }}
+        />
+        <ThemeProvider>
+          <Nav />
+          <main className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:py-14">
+            {children}
+          </main>
+        </ThemeProvider>
       </body>
     </html>
   );
