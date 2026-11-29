@@ -15,6 +15,10 @@ export interface ClientProfile {
   streak_last_date: string;
   mentor_status: 'online' | 'standby' | 'offline';
   activation_date: string | null;
+  display_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  banner_url: string | null;
 }
 
 export async function loadProfile(): Promise<ClientProfile | null> {
@@ -27,7 +31,7 @@ export async function loadProfile(): Promise<ClientProfile | null> {
   const { data, error } = await supabase
     .from('profiles')
     .select(
-      'skills, theme_id, custom_theme, gemini_model, streak_count, streak_last_date, mentor_status, activation_date'
+      'skills, theme_id, custom_theme, gemini_model, streak_count, streak_last_date, mentor_status, activation_date, display_name, bio, avatar_url, banner_url'
     )
     .eq('id', user.id)
     .maybeSingle();
@@ -49,7 +53,31 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     mentor_status:
       (data.mentor_status as ClientProfile['mentor_status']) ?? 'offline',
     activation_date: data.activation_date ?? null,
+    display_name: data.display_name ?? null,
+    bio: data.bio ?? null,
+    avatar_url: data.avatar_url ?? null,
+    banner_url: data.banner_url ?? null,
   };
+}
+
+export interface ProfileFieldsPatch {
+  display_name?: string | null;
+  bio?: string | null;
+  avatar_url?: string | null;
+  banner_url?: string | null;
+}
+
+export async function updateProfileFieldsInDb(
+  patch: ProfileFieldsPatch
+): Promise<void> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return;
+  await supabase
+    .from('profiles')
+    .upsert({ id: user.id, ...patch }, { onConflict: 'id' });
 }
 
 export async function loadSkillsFromDb(): Promise<Skill[]> {

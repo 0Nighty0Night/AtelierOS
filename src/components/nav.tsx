@@ -9,6 +9,7 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  User,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { useSession } from '@/components/session-provider';
@@ -19,6 +20,7 @@ const items = [
   { href: '/stats', label: 'Statystyki', icon: BarChart3 },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/gallery', label: 'Galeria', icon: ImageIcon },
+  { href: '/profile', label: 'Profil', icon: User },
   { href: '/settings', label: 'Ustawienia', icon: Settings },
 ];
 
@@ -56,16 +58,18 @@ export function Nav() {
               <StatusBadge />
               {user ? (
                 <div className="flex items-center gap-1.5">
-                  <span
-                    className="flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-white"
+                  <Link
+                    href="/profile"
+                    className="flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-white transition hover:opacity-90"
                     style={{
                       background:
                         'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
                     }}
                     title={user.email}
+                    aria-label="Profil"
                   >
                     {initial}
-                  </span>
+                  </Link>
                   <button
                     onClick={signOut}
                     aria-label="Wyloguj"
@@ -93,7 +97,7 @@ export function Nav() {
           className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <div className="mx-auto flex max-w-md items-center justify-around gap-0.5 px-2 py-2">
+          <div className="mx-auto flex max-w-md items-center justify-around gap-0 px-1 py-2">
             {items.map((it) => {
               const active = path?.startsWith(it.href);
               const Icon = it.icon;
@@ -102,7 +106,7 @@ export function Nav() {
                   key={it.href}
                   href={it.href}
                   aria-current={active ? 'page' : undefined}
-                  className="group flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-1.5 text-[11px] font-medium"
+                  className="group flex flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[10px] font-medium sm:text-[11px]"
                 >
                   <span
                     className={[
