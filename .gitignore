@@ -30,3 +30,4 @@ build/
 coverage/
 test-results/
 playwright-report/
+.aider*
