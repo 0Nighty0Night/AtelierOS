@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT } from '@/lib/defaults';
-import { ChatMessage } from '@/lib/types';
+import { ChatMessage, Skill } from '@/lib/types';
 
 export const runtime = 'nodejs';
 
@@ -10,12 +10,53 @@ interface GeminiPart {
   inlineData?: { mimeType: string; data: string };
 }
 
+function sanitizeSkills(input: unknown): Skill[] {
+  if (!Array.isArray(input)) return [];
+  return input
+    .filter(
+      (s): s is Skill =>
+        !!s &&
+        typeof s === 'object' &&
+        typeof (s as Skill).label === 'string' &&
+        typeof (s as Skill).value === 'number'
+    )
+    .map((s) => ({
+      key: s.key,
+      label: s.label,
+      value: Math.max(0, Math.min(100, Math.round(s.value))),
+    }));
+}
+
+function buildSystemInstruction(skills: Skill[]): string {
+  if (skills.length === 0) return SYSTEM_PROMPT;
+
+  const lines = skills
+    .map((s) => `${s.label}: ${s.value} / 100`)
+    .join('\n');
+
+  return `${SYSTEM_PROMPT}
+
+---
+
+## AKTUALNE WARTOŚCI PASKÓW UMIEJĘTNOŚCI — STAN FAKTYCZNY
+
+To są PRAWDZIWE, aktualne wartości pasków widoczne teraz na stronie głównej aplikacji użytkownika:
+
+${lines}
+
+ZASADA: powyższe wartości to JEDYNE źródło prawdy o stanie pasków.
+- Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości (NIE zmieniaj, NIE zaokrąglaj, NIE kopiuj z przykładów).
+- Gdy emitujesz blok "skill-update" (aktualizacja) – wychodź od tych wartości i stosuj zasady delty z promptu (+3..+5 za progres, -1..-3 za regres).
+- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0; nie wymyślaj liczb "na start".`;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const messages: ChatMessage[] = Array.isArray(body?.messages)
       ? body.messages
       : [];
+    const skills = sanitizeSkills(body?.skills);
 
     if (messages.length === 0) {
       return NextResponse.json(
@@ -68,7 +109,7 @@ export async function POST(req: NextRequest) {
       model,
       contents,
       config: {
-        systemInstruction: SYSTEM_PROMPT,
+        systemInstruction: buildSystemInstruction(skills),
         temperature: 0.8,
       },
     });

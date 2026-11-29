@@ -6,7 +6,7 @@ import { ImagePlus, Send, Sparkles, X } from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
 import { splitSkillBlocks } from '@/lib/markdown';
-import { applySkillUpdateFromRaw } from '@/lib/skills';
+import { applySkillUpdateFromRaw, loadSkills } from '@/lib/skills';
 import { bumpStreak } from '@/lib/streak';
 
 const SUGGESTIONS = [
@@ -184,7 +184,7 @@ function ChatInner() {
           'x-gemini-model':
             localStorage.getItem('atelier-os:model') ?? 'gemini-2.5-flash',
         },
-        body: JSON.stringify({ messages: next }),
+        body: JSON.stringify({ messages: next, skills: loadSkills() }),
       });
 
       const data = await res.json();
