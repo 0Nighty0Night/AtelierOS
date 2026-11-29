@@ -1,5 +1,8 @@
--- ATELIER OS — Supabase schema
--- Wklej całość w Supabase → SQL Editor → Run.
+-- ATELIER OS - Supabase schema
+-- Wklej całość w Supabase -> SQL Editor -> Run.
+-- UWAGA: część instrukcji (ROW LEVEL SECURITY, CREATE POLICY, klauzule
+-- "using ... with check", jsonb, GRANT kolumnowe, referencja auth.users)
+-- nie jest rozumiana przez generyczne lintery SQL - to normalne dla Supabase.
 
 -- Profiles (1:1 z auth.users)
 create table if not exists public.profiles (
@@ -35,15 +38,18 @@ create policy "profiles insert own" on public.profiles
 
 -- Column-level grant: ukrywamy zaszyfrowany klucz przed rolą authenticated
 revoke all on public.profiles from authenticated;
+
 grant select (
   id, display_name, gemini_model, theme_id, custom_theme, custom_tokens,
   skills, streak_count, streak_last_date, mentor_status, activation_date,
   created_at, updated_at
 ) on public.profiles to authenticated;
+
 grant insert (
   id, display_name, gemini_model, theme_id, custom_theme, custom_tokens,
   skills, streak_count, streak_last_date, mentor_status, activation_date
 ) on public.profiles to authenticated;
+
 grant update (
   display_name, gemini_model, theme_id, custom_theme, custom_tokens,
   skills, streak_count, streak_last_date, mentor_status, activation_date
