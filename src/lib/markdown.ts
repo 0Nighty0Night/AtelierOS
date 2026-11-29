@@ -1,23 +1,32 @@
 export type MarkdownBlock =
   | { type: 'md'; body: string }
   | { type: 'skill'; body: string }
-  | { type: 'skill-update'; body: string };
+  | { type: 'skill-update'; body: string }
+  | { type: 'review'; index: number; body: string };
 
-const SKILL_BLOCK_RE = /```(skill-update|skill)\s*\n([\s\S]*?)```/g;
+const BLOCK_RE = /```(?:(review)\s+(\d+)|(skill-update|skill))\s*\n([\s\S]*?)```/g;
 
 export function splitSkillBlocks(content: string): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
   let last = 0;
   let match: RegExpExecArray | null;
 
-  SKILL_BLOCK_RE.lastIndex = 0;
-  while ((match = SKILL_BLOCK_RE.exec(content)) !== null) {
+  BLOCK_RE.lastIndex = 0;
+  while ((match = BLOCK_RE.exec(content)) !== null) {
     if (match.index > last) {
       blocks.push({ type: 'md', body: content.slice(last, match.index) });
     }
-    const type = match[1] === 'skill-update' ? 'skill-update' : 'skill';
-    blocks.push({ type, body: match[2] });
-    last = SKILL_BLOCK_RE.lastIndex;
+    if (match[1] === 'review') {
+      blocks.push({
+        type: 'review',
+        index: Number.parseInt(match[2] ?? '0', 10),
+        body: match[4],
+      });
+    } else {
+      const type = match[3] === 'skill-update' ? 'skill-update' : 'skill';
+      blocks.push({ type, body: match[4] });
+    }
+    last = BLOCK_RE.lastIndex;
   }
 
   if (last < content.length) {
@@ -50,4 +59,33 @@ export function parseSkillLines(raw: string): ParsedSkill[] {
       return { label, value };
     })
     .filter((it) => it.label.length > 0);
+}
+
+export interface ParsedReview {
+  header: string;
+  scores: Array<{ label: string; value: number }>;
+}
+
+export function parseReviewBody(body: string): ParsedReview {
+  const lines = body
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) return { header: '', scores: [] };
+
+  const header = lines[0].replace(/^#+\s*/, '').trim();
+
+  const scores: Array<{ label: string; value: number }> = [];
+  for (let i = 1; i < lines.length; i++) {
+    const parts = lines[i].split('|').map((s) => s.trim());
+    if (parts.length < 2) continue;
+    const label = parts[0].replace(/^[*-]\s*/, '').trim();
+    if (!label) continue;
+    const num = Number.parseInt(parts[1].replace(/[^\d-]/g, ''), 10);
+    if (!Number.isFinite(num)) continue;
+    scores.push({ label, value: Math.max(0, Math.min(10, num)) });
+  }
+
+  return { header, scores };
 }

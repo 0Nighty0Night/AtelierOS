@@ -15,13 +15,18 @@ import {
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
 import { GalleryPicker, GallerySelection } from '@/components/gallery-picker';
-import { splitSkillBlocks } from '@/lib/markdown';
+import { parseReviewBody, splitSkillBlocks } from '@/lib/markdown';
 import { createClient } from '@/lib/supabase/client';
 import {
   applySkillUpdateToDb,
   bumpStreakInDb,
   loadSkillsFromDb,
 } from '@/lib/profile-client';
+import {
+  fileToResizedDataUrl,
+  saveGalleryImage,
+  updateGalleryReview,
+} from '@/lib/community-client';
 import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
@@ -33,30 +38,21 @@ const SUGGESTIONS = [
   'Aktualizacja statystyk',
 ];
 
-const UPDATE_STATS_PROMPT = 'Aktualizacja statystyk';
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
 
 type Attachment =
   | { kind: 'file'; file: File; previewUrl: string; mimeType: string }
-  | { kind: 'gallery'; dataUrl: string; previewUrl: string; mimeType: string };
+  | {
+      kind: 'gallery';
+      galleryId: string;
+      dataUrl: string;
+      previewUrl: string;
+      mimeType: string;
+    };
 
 interface SendOptions {
   autoGallery?: boolean;
-}
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = String(reader.result);
-      const comma = result.indexOf(',');
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.onerror = () =>
-      reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
-    reader.readAsDataURL(file);
-  });
 }
 
 function dataUrlToBase64(
@@ -72,26 +68,37 @@ function isUpdateStatsCommand(raw: string | null | undefined): boolean {
   return raw.trim().toLowerCase().includes('aktualizacja statystyk');
 }
 
-async function loadLatestGalleryImages(limit: number): Promise<ChatImage[]> {
+interface GalleryLoadResult {
+  images: ChatImage[];
+  galleryIds: Array<string | null>;
+}
+
+async function loadLatestGalleryImages(
+  limit: number
+): Promise<GalleryLoadResult> {
   const supabase = createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return [];
+  if (!user) return { images: [], galleryIds: [] };
 
   const { data } = await supabase
     .from('gallery_items')
-    .select('data_url')
+    .select('id, data_url')
     .eq('user_id', user.id)
     .order('created_at', { ascending: false })
     .limit(limit);
 
-  const out: ChatImage[] = [];
+  const images: ChatImage[] = [];
+  const galleryIds: Array<string | null> = [];
   for (const row of data ?? []) {
     const parsed = dataUrlToBase64(row.data_url as string);
-    if (parsed) out.push(parsed);
+    if (parsed) {
+      images.push(parsed);
+      galleryIds.push(row.id as string);
+    }
   }
-  return out;
+  return { images, galleryIds };
 }
 
 async function loadMessagesFromDb(): Promise<ChatMessage[]> {
@@ -138,11 +145,30 @@ async function clearChatInDb(): Promise<void> {
   await supabase.from('chat_messages').delete().eq('user_id', user.id);
 }
 
-async function applySkillUpdatesFromAssistant(content: string): Promise<void> {
+interface ReviewSlot {
+  index: number;
+  galleryId: string | null;
+}
+
+async function applyAssistantBlocks(
+  content: string,
+  slots: ReviewSlot[]
+): Promise<void> {
   const blocks = splitSkillBlocks(content);
   for (const block of blocks) {
     if (block.type === 'skill-update') {
       await applySkillUpdateToDb(block.body);
+    }
+    if (block.type === 'review') {
+      const parsed = parseReviewBody(block.body);
+      const slot = slots.find((s) => s.index === block.index);
+      if (slot?.galleryId) {
+        await updateGalleryReview({
+          id: slot.galleryId,
+          header: parsed.header,
+          scores: parsed.scores,
+        });
+      }
     }
   }
 }
@@ -342,6 +368,7 @@ function ChatInner() {
       if (!parsed) continue;
       next.push({
         kind: 'gallery',
+        galleryId: it.id,
         dataUrl: it.dataUrl,
         previewUrl: it.dataUrl,
         mimeType: parsed.mimeType,
@@ -378,15 +405,28 @@ function ChatInner() {
 
     try {
       const images: ChatImage[] = [];
-      for (const a of pending) {
+      const slots: ReviewSlot[] = [];
+
+      for (let i = 0; i < pending.length; i++) {
+        const a = pending[i];
         if (a.kind === 'file') {
-          images.push({
-            mimeType: a.mimeType,
-            dataBase64: await fileToBase64(a.file),
+          const dataUrl = await fileToResizedDataUrl(a.file, 1400, 0.85);
+          const parsed = dataUrlToBase64(dataUrl);
+          if (!parsed) continue;
+          images.push(parsed);
+          slots.push({ index: images.length - 1, galleryId: null });
+          const saved = await saveGalleryImage({
+            name: a.file.name,
+            dataUrl,
           });
-        } else {
+          if (saved) {
+            slots[slots.length - 1].galleryId = saved.id;
+          }
+        } else if (a.kind === 'gallery') {
           const parsed = dataUrlToBase64(a.dataUrl);
-          if (parsed) images.push(parsed);
+          if (!parsed) continue;
+          images.push(parsed);
+          slots.push({ index: images.length - 1, galleryId: a.galleryId });
         }
       }
 
@@ -394,17 +434,23 @@ function ChatInner() {
         setNotice('Dołączam ostatnie prace z galerii do oceny…');
         const auto = await loadLatestGalleryImages(MAX_IMAGES);
         if (closingRef.current) return;
-        if (auto.length === 0) {
-          setNotice('Brak prac w galerii — oceniam tylko na podstawie pasków.');
+        if (auto.images.length === 0) {
+          setNotice(
+            'Brak prac w galerii — oceniam tylko na podstawie pasków.'
+          );
         } else {
-          images.push(...auto);
+          auto.images.forEach((img, idx) => {
+            images.push(img);
+            slots.push({
+              index: images.length - 1,
+              galleryId: auto.galleryIds[idx] ?? null,
+            });
+          });
         }
       }
 
       if (closingRef.current) return;
 
-      // Streak podbijamy tylko przy jawnym załączniku użytkownika
-      // (auto-load z galerii to re-review, nie nowa praca).
       if (pending.length > 0) bumpStreakInDb();
 
       const userMsg: ChatMessage = {
@@ -445,7 +491,7 @@ function ChatInner() {
         content: assistantText,
       };
 
-      await applySkillUpdatesFromAssistant(assistantText);
+      await applyAssistantBlocks(assistantText, slots);
       await insertMessageToDb(assistantMsg);
 
       if (closingRef.current) return;

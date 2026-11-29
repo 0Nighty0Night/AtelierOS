@@ -1,10 +1,19 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Check, KeyRound, Palette, Wand2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  KeyRound,
+  Palette,
+  RotateCcw,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
+import { DEFAULT_SKILLS } from '@/lib/defaults';
 
 export default function SettingsPage() {
   const { theme, themes, custom, setTheme, updateCustom } = useTheme();
@@ -17,6 +26,7 @@ export default function SettingsPage() {
   const [savingKey, setSavingKey] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState<string | null>(null);
 
   async function refreshHasKey() {
     try {
@@ -115,6 +125,86 @@ export default function SettingsPage() {
       flash('Model zapisany');
     }
     setSavingModel(false);
+  }
+
+  async function resetProgress() {
+    if (
+      !confirm(
+        'Wyzerować paski umiejętności do 0? Tej operacji nie da się cofnąć.'
+      )
+    ) {
+      return;
+    }
+    setResetBusy('progress');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ skills: DEFAULT_SKILLS })
+        .eq('id', user.id);
+      if (error) throw new Error(error.message);
+      flash('Paski wyzerowane');
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Błąd');
+    } finally {
+      setResetBusy(null);
+    }
+  }
+
+  async function resetStreak() {
+    if (!confirm('Wyzerować serię dni? Tej operacji nie da się cofnąć.')) {
+      return;
+    }
+    setResetBusy('streak');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ streak_count: 0, streak_last_date: '' })
+        .eq('id', user.id);
+      if (error) throw new Error(error.message);
+      flash('Seria wyzerowana');
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Błąd');
+    } finally {
+      setResetBusy(null);
+    }
+  }
+
+  async function clearGallery() {
+    if (
+      !confirm(
+        'Usunąć WSZYSTKIE zdjęcia z galerii? Posty pozostaną, ale stare zdjęcia znikną z biblioteki. Tej operacji nie da się cofnąć.'
+      )
+    ) {
+      return;
+    }
+    setResetBusy('gallery');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('gallery_items')
+        .delete()
+        .eq('user_id', user.id);
+      if (error) throw new Error(error.message);
+      flash('Galeria wyczyszczona');
+    } catch (e) {
+      flash(e instanceof Error ? e.message : 'Błąd');
+    } finally {
+      setResetBusy(null);
+    }
   }
 
   const customActive = theme.id === CUSTOM_THEME_ID;
@@ -391,6 +481,89 @@ export default function SettingsPage() {
             })}
           </div>
         </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <AlertTriangle size={16} className="text-accent" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">Reset / czyszczenie</h2>
+        </div>
+        <p className="text-sm text-ink-muted">
+          Operacje nieodwracalne. Profil konta zostaje — zerowane są tylko dane.
+        </p>
+
+        <div className="space-y-2">
+          <button
+            onClick={resetProgress}
+            disabled={resetBusy === 'progress'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <RotateCcw
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'progress'
+                  ? 'Resetuję paski…'
+                  : 'Zeruj paski umiejętności'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Wszystkie 6 pasków wraca do 0. Profil i galeria zostają.
+              </p>
+            </div>
+          </button>
+
+          <button
+            onClick={resetStreak}
+            disabled={resetBusy === 'streak'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <RotateCcw
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'streak'
+                  ? 'Resetuję serię…'
+                  : 'Zeruj serię dni'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Seria dni wraca do 0. Następne rysowanie zacznie nową serię od
+                dnia 1.
+              </p>
+            </div>
+          </button>
+
+          <button
+            onClick={clearGallery}
+            disabled={resetBusy === 'gallery'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <Trash2
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'gallery'
+                  ? 'Czyszczę galerię…'
+                  : 'Wyczyść całą galerię'}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                Usuwa wszystkie zdjęcia z galerii. Opublikowane posty zostają.
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {statusMsg && (
+          <p className="text-xs text-primary">{statusMsg}</p>
+        )}
       </section>
     </div>
   );

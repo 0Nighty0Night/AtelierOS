@@ -26,7 +26,7 @@ export async function GET(req: Request) {
   let query = admin
     .from('posts')
     .select(
-      'id, user_id, caption, image_data, skills_before, skills_after, created_at'
+      'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at'
     )
     .order('created_at', { ascending: false })
     .limit(limit);

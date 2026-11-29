@@ -2,8 +2,9 @@
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { splitSkillBlocks } from '@/lib/markdown';
+import { splitSkillBlocks, parseReviewBody } from '@/lib/markdown';
 import { SkillBars } from '@/components/skill-bars';
+import { ReviewCard } from '@/components/review-card';
 
 export function MarkdownContent({ content }: { content: string }) {
   const blocks = splitSkillBlocks(content);
@@ -18,15 +19,20 @@ export function MarkdownContent({ content }: { content: string }) {
 
   return (
     <>
-      {blocks.map((block, i) =>
-        block.type === 'md' ? (
-          <ReactMarkdown key={i} remarkPlugins={[remarkGfm]}>
-            {block.body}
-          </ReactMarkdown>
-        ) : (
-          <SkillBars key={i} raw={block.body} />
-        )
-      )}
+      {blocks.map((block, i) => {
+        if (block.type === 'md') {
+          return (
+            <ReactMarkdown key={i} remarkPlugins={[remarkGfm]}>
+              {block.body}
+            </ReactMarkdown>
+          );
+        }
+        if (block.type === 'review') {
+          const parsed = parseReviewBody(block.body);
+          return <ReviewCard key={i} review={parsed} />;
+        }
+        return <SkillBars key={i} raw={block.body} />;
+      })}
     </>
   );
 }

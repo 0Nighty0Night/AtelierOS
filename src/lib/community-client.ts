@@ -10,6 +10,11 @@ export interface PostAuthor {
   avatar_url: string | null;
 }
 
+export interface MentorScore {
+  label: string;
+  value: number;
+}
+
 export interface PostRecord {
   id: string;
   user_id: string;
@@ -17,6 +22,8 @@ export interface PostRecord {
   image_data: string;
   skills_before: Skill[];
   skills_after: Skill[];
+  mentor_header: string | null;
+  mentor_scores: MentorScore[] | null;
   created_at: string;
   author: PostAuthor;
 }
@@ -59,7 +66,7 @@ function describeError(message: string): string {
   ) {
     return (
       'Brak tabeli w bazie Supabase. Uruchom migrację z pliku ' +
-      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor ' +
+      'supabase/migrations/0004_mentor_reviews.pgsql w Supabase → SQL Editor ' +
       '(cała zawartość, jedno Run), potem odśwież stronę. ' +
       'Surowy błąd: ' +
       message
@@ -68,7 +75,7 @@ function describeError(message: string): string {
   if (message.includes('permission denied for table posts')) {
     return (
       'Brak uprawnień do tabeli posts. Uruchom migrację ' +
-      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor. ' +
+      'supabase/migrations/0004_mentor_reviews.pgsql w Supabase → SQL Editor. ' +
       'Surowy błąd: ' +
       message
     );
@@ -76,7 +83,7 @@ function describeError(message: string): string {
   if (message.includes('permission denied for column')) {
     return (
       'Brak uprawnień do kolumny w tabeli posts. Uruchom migrację ' +
-      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor. ' +
+      'supabase/migrations/0004_mentor_reviews.pgsql w Supabase → SQL Editor. ' +
       'Surowy błąd: ' +
       message
     );
@@ -168,6 +175,51 @@ export function fileToResizedDataUrl(
   });
 }
 
+export async function saveGalleryImage(input: {
+  name: string;
+  dataUrl: string;
+}): Promise<{ id: string } | null> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data, error } = await supabase
+    .from('gallery_items')
+    .insert({
+      user_id: user.id,
+      name: input.name,
+      data_url: input.dataUrl,
+    })
+    .select('id')
+    .single();
+
+  if (error || !data) {
+    console.error('[gallery] saveGalleryImage error:', error?.message);
+    return null;
+  }
+  return { id: data.id as string };
+}
+
+export async function updateGalleryReview(input: {
+  id: string;
+  header: string;
+  scores: MentorScore[];
+}): Promise<void> {
+  const supabase = createClient();
+  const { error } = await supabase
+    .from('gallery_items')
+    .update({
+      mentor_header: input.header || null,
+      mentor_scores: input.scores.length > 0 ? input.scores : null,
+    })
+    .eq('id', input.id);
+  if (error) {
+    console.error('[gallery] updateGalleryReview error:', error.message);
+  }
+}
+
 export async function loadFeed(): Promise<FeedResult> {
   try {
     const res = await fetch('/api/posts?limit=60');
@@ -223,6 +275,8 @@ export async function getLastPostSkills(): Promise<Skill[]> {
 export async function createPost(input: {
   caption: string;
   imageDataUrl: string;
+  mentorHeader: string | null;
+  mentorScores: MentorScore[] | null;
   skillsBefore: Skill[];
   skillsAfter: Skill[];
 }): Promise<PostRecord> {
@@ -240,9 +294,11 @@ export async function createPost(input: {
       image_data: input.imageDataUrl,
       skills_before: input.skillsBefore,
       skills_after: input.skillsAfter,
+      mentor_header: input.mentorHeader,
+      mentor_scores: input.mentorScores,
     })
     .select(
-      'id, user_id, caption, image_data, skills_before, skills_after, created_at'
+      'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at'
     )
     .single();
 
@@ -253,6 +309,7 @@ export async function createPost(input: {
     ...data,
     skills_before: (data.skills_before as Skill[]) ?? [],
     skills_after: (data.skills_after as Skill[]) ?? [],
+    mentor_scores: (data.mentor_scores as MentorScore[] | null) ?? null,
     author: { id: user.id, display_name: null, avatar_url: null },
   } as PostRecord;
 }

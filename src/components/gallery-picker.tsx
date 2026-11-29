@@ -8,11 +8,16 @@ interface GalleryItem {
   id: string;
   name: string;
   data_url: string;
+  mentor_header: string | null;
+  mentor_scores: Array<{ label: string; value: number }> | null;
 }
 
 export interface GallerySelection {
-  dataUrl: string;
+  id: string;
   name: string;
+  dataUrl: string;
+  mentorHeader: string | null;
+  mentorScores: Array<{ label: string; value: number }> | null;
 }
 
 export function GalleryPicker({
@@ -42,7 +47,7 @@ export function GalleryPicker({
       }
       const { data: rows } = await supabase
         .from('gallery_items')
-        .select('id, name, data_url')
+        .select('id, name, data_url, mentor_header, mentor_scores')
         .eq('user_id', data.user.id)
         .order('created_at', { ascending: false })
         .limit(60);
@@ -63,7 +68,15 @@ export function GalleryPicker({
 
   function confirm() {
     const chosen = items.filter((i) => selected.includes(i.id));
-    onSelect(chosen.map((i) => ({ dataUrl: i.data_url, name: i.name })));
+    onSelect(
+      chosen.map((i) => ({
+        id: i.id,
+        name: i.name,
+        dataUrl: i.data_url,
+        mentorHeader: i.mentor_header,
+        mentorScores: i.mentor_scores,
+      }))
+    );
     onClose();
   }
 
@@ -96,12 +109,14 @@ export function GalleryPicker({
             </div>
           ) : items.length === 0 ? (
             <p className="py-12 text-center text-sm text-ink-muted">
-              Brak prac w galerii. Dodaj pierwszą w zakładce Galeria.
+              Brak prac w galerii. Wyślij zdjęcie do mentora w zakładce Chat —
+              trafi tutaj automatycznie.
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {items.map((it) => {
                 const isSel = selected.includes(it.id);
+                const hasReview = !!it.mentor_header;
                 return (
                   <button
                     key={it.id}
@@ -122,6 +137,11 @@ export function GalleryPicker({
                       decoding="async"
                       className="h-full w-full object-cover"
                     />
+                    {hasReview && (
+                      <span className="absolute left-1 top-1 rounded-full bg-canvas/85 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-primary backdrop-blur-sm">
+                        ✓ mentor
+                      </span>
+                    )}
                     {isSel && (
                       <span className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-white">
                         <Check size={14} strokeWidth={3} />

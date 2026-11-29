@@ -1,11 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { PostRecord, computeDeltas, timeAgo } from '@/lib/community-client';
+import { PostRecord, timeAgo } from '@/lib/community-client';
+
+function scoreColor(v: number): string {
+  if (v <= 3) return '#e11d48';
+  if (v <= 6) return '#f59e0b';
+  if (v <= 8) return '#84cc16';
+  return '#22c55e';
+}
 
 export function PostCard({ post }: { post: PostRecord }) {
-  const deltas = computeDeltas(post.skills_before, post.skills_after);
   const initial = (post.author.display_name?.[0] ?? '?').toUpperCase();
+  const hasReview =
+    !!post.mentor_header ||
+    (Array.isArray(post.mentor_scores) && post.mentor_scores.length > 0);
 
   return (
     <article className="overflow-hidden rounded-3xl border border-line bg-surface/70 backdrop-blur-sm">
@@ -49,6 +58,8 @@ export function PostCard({ post }: { post: PostRecord }) {
         <img
           src={post.image_data}
           alt={post.caption ?? 'Praca'}
+          loading="lazy"
+          decoding="async"
           className="mx-auto max-h-[80vh] w-full object-contain"
         />
       </div>
@@ -60,27 +71,48 @@ export function PostCard({ post }: { post: PostRecord }) {
           </p>
         )}
 
-        {deltas.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5">
-            {deltas.map((d) => (
-              <span
-                key={d.key}
-                className={[
-                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px]',
-                  d.delta > 0
-                    ? 'bg-emerald-500/10 text-emerald-500'
-                    : 'bg-rose-500/10 text-rose-500',
-                ].join(' ')}
-                title={`${d.label}: ${d.from} → ${d.to}`}
-              >
-                {d.delta > 0 ? '+' : ''}
-                {d.delta} {d.label}
-              </span>
-            ))}
+        {hasReview ? (
+          <div className="rounded-2xl border border-line bg-surface-2/40 p-3">
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+              Opinia mentora · ocena pracy
+            </p>
+
+            {post.mentor_header && (
+              <p className="mt-1.5 text-sm italic leading-snug text-ink">
+                „{post.mentor_header}"
+              </p>
+            )}
+
+            {post.mentor_scores && post.mentor_scores.length > 0 && (
+              <div className="mt-3 space-y-1.5">
+                {post.mentor_scores.map((s) => {
+                  const pct = (s.value / 10) * 100;
+                  return (
+                    <div key={s.label} className="space-y-0.5">
+                      <div className="flex items-baseline justify-between text-xs">
+                        <span className="truncate text-ink-muted">
+                          {s.label}
+                        </span>
+                        <span className="font-mono text-ink">{s.value}/10</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${pct}%`,
+                            background: scoreColor(s.value),
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         ) : (
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted/70">
-            brak zmian w paskach
+            brak opinii mentora
           </p>
         )}
       </div>

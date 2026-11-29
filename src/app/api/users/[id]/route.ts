@@ -46,7 +46,7 @@ export async function GET(
   const { data: posts } = await admin
     .from('posts')
     .select(
-      'id, user_id, caption, image_data, skills_before, skills_after, created_at'
+      'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at'
     )
     .eq('user_id', id)
     .order('created_at', { ascending: false })

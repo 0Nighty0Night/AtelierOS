@@ -1,72 +1,43 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Camera, Check, Loader2, X } from 'lucide-react';
-import { StatBar } from '@/components/stat-bar';
-import { DEFAULT_SKILLS } from '@/lib/defaults';
-import { loadSkillsFromDb } from '@/lib/profile-client';
-import { Skill } from '@/lib/types';
+import { ArrowLeft, Check, ImagePlus, Loader2, X } from 'lucide-react';
 import {
-  computeDeltas,
-  createPost,
-  fileToResizedDataUrl,
-  getLastPostSkills,
-} from '@/lib/community-client';
+  GalleryPicker,
+  GallerySelection,
+} from '@/components/gallery-picker';
+import { createPost, getLastPostSkills } from '@/lib/community-client';
+import { loadSkillsFromDb } from '@/lib/profile-client';
 
 export default function NewPostPage() {
   const router = useRouter();
-  const fileRef = useRef<HTMLInputElement>(null);
-
-  const [imageDataUrl, setImageDataUrl] = useState<string | null>(null);
+  const [picked, setPicked] = useState<GallerySelection | null>(null);
   const [caption, setCaption] = useState('');
-  const [skillsBefore, setSkillsBefore] = useState<Skill[]>(DEFAULT_SKILLS);
-  const [skillsAfter, setSkillsAfter] = useState<Skill[]>(DEFAULT_SKILLS);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    (async () => {
-      const [before, after] = await Promise.all([
-        getLastPostSkills(),
-        loadSkillsFromDb(),
-      ]);
-      setSkillsBefore(before);
-      setSkillsAfter(after);
-    })();
-  }, []);
-
-  async function pick(files: FileList | null) {
-    if (!files || !files.length) return;
-    const file = files[0];
-    if (!file.type.startsWith('image/')) {
-      setError('Wybierz plik obrazu.');
-      return;
-    }
-    setError(null);
-    try {
-      const dataUrl = await fileToResizedDataUrl(file, 1400);
-      setImageDataUrl(dataUrl);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się wczytać.');
-    }
-    if (fileRef.current) fileRef.current.value = '';
-  }
-
   async function save() {
-    if (!imageDataUrl) {
-      setError('Dodaj zdjęcie pracy.');
+    if (!picked) {
+      setError('Wybierz zdjęcie z galerii.');
       return;
     }
     setSaving(true);
     setError(null);
     try {
+      const [before, after] = await Promise.all([
+        getLastPostSkills(),
+        loadSkillsFromDb(),
+      ]);
       await createPost({
         caption: caption.trim(),
-        imageDataUrl,
-        skillsBefore,
-        skillsAfter,
+        imageDataUrl: picked.dataUrl,
+        mentorHeader: picked.mentorHeader,
+        mentorScores: picked.mentorScores,
+        skillsBefore: before,
+        skillsAfter: after,
       });
       router.push('/community');
     } catch (e) {
@@ -74,8 +45,6 @@ export default function NewPostPage() {
       setSaving(false);
     }
   }
-
-  const deltas = computeDeltas(skillsBefore, skillsAfter);
 
   return (
     <div className="mx-auto max-w-xl space-y-8">
@@ -98,47 +67,49 @@ export default function NewPostPage() {
       </header>
 
       <section className="space-y-3">
-        {imageDataUrl ? (
-          <div className="relative overflow-hidden rounded-2xl border border-line bg-canvas">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imageDataUrl}
-              alt="Podgląd pracy"
-              className="mx-auto max-h-[70vh] w-full object-contain"
-            />
-            <button
-              type="button"
-              onClick={() => setImageDataUrl(null)}
-              aria-label="Usuń zdjęcie"
-              className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas/90 text-ink-muted backdrop-blur-sm transition hover:text-ink"
-            >
-              <X size={14} strokeWidth={2} />
-            </button>
+        {picked ? (
+          <div className="overflow-hidden rounded-2xl border border-line bg-canvas">
+            <div className="relative">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={picked.dataUrl}
+                alt="Podgląd pracy"
+                className="mx-auto max-h-[70vh] w-full object-contain"
+              />
+              <button
+                type="button"
+                onClick={() => setPicked(null)}
+                aria-label="Usuń zdjęcie"
+                className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas/90 text-ink-muted backdrop-blur-sm transition hover:text-ink"
+              >
+                <X size={14} strokeWidth={2} />
+              </button>
+            </div>
+            {picked.mentorHeader && (
+              <div className="border-t border-line bg-surface-2/40 p-3">
+                <p className="text-xs italic text-ink">
+                  „{picked.mentorHeader}"
+                </p>
+              </div>
+            )}
           </div>
         ) : (
           <button
             type="button"
-            onClick={() => fileRef.current?.click()}
+            onClick={() => setPickerOpen(true)}
             className="flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-12 text-center transition hover:bg-surface/70"
           >
             <span className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
-              <Camera size={18} className="text-ink-muted" strokeWidth={1.5} />
+              <ImagePlus size={18} className="text-ink-muted" strokeWidth={1.5} />
             </span>
             <span className="font-serif text-lg text-ink">
-              Dodaj zdjęcie pracy
+              Wybierz zdjęcie z galerii
             </span>
             <span className="text-xs text-ink-muted">
-              JPG / PNG, dowolny rozmiar (kompresujemy do 1400px).
+              Zdjęcia trafiają do galerii automatycznie, gdy wyślesz je mentorowi w czacie.
             </span>
           </button>
         )}
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          hidden
-          onChange={(e) => pick(e.target.files)}
-        />
       </section>
 
       <label className="block space-y-2">
@@ -155,44 +126,23 @@ export default function NewPostPage() {
         />
       </label>
 
-      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-xl text-ink">
-            Jak ta praca wpłynęła na paski?
-          </h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            auto
-          </span>
-        </div>
-
-        {deltas.length === 0 ? (
-          <p className="text-sm text-ink-muted">
-            Brak zmian od ostatniej pracy. Paski bez ruchu.
-          </p>
-        ) : (
-          <div className="space-y-4">
-            {deltas.map((d) => (
-              <div key={d.key} className="space-y-1">
-                <StatBar label={d.label} value={d.to} />
-                <p
-                  className={[
-                    'font-mono text-[11px]',
-                    d.delta > 0 ? 'text-emerald-500' : 'text-rose-500',
-                  ].join(' ')}
-                >
-                  {d.delta > 0 ? '+' : ''}
-                  {d.delta} (z {d.from} na {d.to})
-                </p>
-              </div>
-            ))}
+      {picked && (
+        <section className="space-y-2 rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-lg text-ink">
+              Co zobaczą inni?
+            </h2>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              z galerii
+            </span>
           </div>
-        )}
-
-        <p className="text-[11px] text-ink-muted/70">
-          Wartości liczone są względem poprzedniej pracy. Pierwszy post startuje
-          od bazy zerowej.
-        </p>
-      </section>
+          <p className="text-sm text-ink-muted">
+            {picked.mentorHeader
+              ? 'Zdjęcie + nagłówek mentora + 6 ocen 1/10.'
+              : 'Zdjęcie bez opinii mentora. Wyślij je najpierw w czacie, żeby dołączyć ocenę.'}
+          </p>
+        </section>
+      )}
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs text-ink">
@@ -210,7 +160,7 @@ export default function NewPostPage() {
         <button
           type="button"
           onClick={save}
-          disabled={saving || !imageDataUrl}
+          disabled={saving || !picked}
           className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
         >
           {saving ? (
@@ -221,6 +171,13 @@ export default function NewPostPage() {
           {saving ? 'Publikuję…' : 'Opublikuj'}
         </button>
       </div>
+
+      <GalleryPicker
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        onSelect={(items) => setPicked(items[0] ?? null)}
+        maxSelect={1}
+      />
     </div>
   );
 }

@@ -1,20 +1,19 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Loader2, Trash2, Upload } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Loader2, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
-import { fileToResizedDataUrl } from '@/lib/community-client';
 
 interface Work {
   id: string;
   name: string;
   data_url: string;
+  mentor_header: string | null;
+  mentor_scores: Array<{ label: string; value: number }> | null;
   created_at: string;
 }
 
 const PAGE_SIZE = 24;
-const MAX_IMAGE_WIDTH = 1400;
-const IMAGE_QUALITY = 0.82;
 
 function GalleryImage({ src, alt }: { src: string; alt: string }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
@@ -64,9 +63,7 @@ export default function GalleryPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
-  const [uploadingCount, setUploadingCount] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const loadPage = useCallback(
     async (id: string, from: number, append: boolean) => {
@@ -74,7 +71,9 @@ export default function GalleryPage() {
       const to = from + PAGE_SIZE - 1;
       const { data, error: err } = await supabase
         .from('gallery_items')
-        .select('id, name, data_url, created_at')
+        .select(
+          'id, name, data_url, mentor_header, mentor_scores, created_at'
+        )
         .eq('user_id', id)
         .order('created_at', { ascending: false })
         .range(from, to);
@@ -115,85 +114,27 @@ export default function GalleryPage() {
     setLoadingMore(false);
   }
 
-  async function onFiles(files: FileList | null) {
-    if (!files || !userId) return;
-    setError(null);
-    const supabase = createClient();
-
-    for (const file of Array.from(files)) {
-      if (!file.type.startsWith('image/')) continue;
-      setUploadingCount((c) => c + 1);
-      try {
-        const dataUrl = await fileToResizedDataUrl(
-          file,
-          MAX_IMAGE_WIDTH,
-          IMAGE_QUALITY
-        );
-        const { data, error: err } = await supabase
-          .from('gallery_items')
-          .insert({ user_id: userId, name: file.name, data_url: dataUrl })
-          .select('id, name, data_url, created_at')
-          .single();
-        if (err) {
-          setError(err.message);
-          continue;
-        }
-        if (data) setWorks((prev) => [data as Work, ...prev]);
-      } catch (e) {
-        setError(
-          e instanceof Error ? e.message : 'Nie udało się dodać zdjęcia'
-        );
-      } finally {
-        setUploadingCount((c) => c - 1);
-      }
-    }
-    if (fileRef.current) fileRef.current.value = '';
-  }
-
   async function remove(id: string) {
     const supabase = createClient();
     await supabase.from('gallery_items').delete().eq('id', id);
     setWorks((prev) => prev.filter((w) => w.id !== id));
   }
 
-  const isUploading = uploadingCount > 0;
-  const isEmpty = works.length === 0 && !isUploading;
+  const isEmpty = works.length === 0;
 
   return (
     <div className="space-y-10">
-      <header className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
-        <div className="space-y-3">
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-            Moduł · 03
-          </p>
-          <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            Galeria prac
-          </h1>
-          <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-            Twoje szkice i ilustracje zsynchronizowane z Twoim kontem.
-          </p>
-        </div>
-
-        <button
-          onClick={() => fileRef.current?.click()}
-          disabled={isUploading}
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-        >
-          {isUploading ? (
-            <Loader2 size={14} className="animate-spin" />
-          ) : (
-            <Upload size={14} strokeWidth={2} />
-          )}
-          {isUploading ? `Wgrywam (${uploadingCount})…` : 'Dodaj pracę'}
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          multiple
-          hidden
-          onChange={(e) => onFiles(e.target.files)}
-        />
+      <header className="space-y-3">
+        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
+          Moduł · 03
+        </p>
+        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+          Galeria prac
+        </h1>
+        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
+          Zdjęcia trafiają tu automatycznie, gdy wyślesz je mentorowi w czacie.
+          Każda praca ma opinię mentora i oceny 1/10 w 6 kategoriach.
+        </p>
       </header>
 
       {error && (
@@ -212,49 +153,35 @@ export default function GalleryPage() {
           ))}
         </div>
       ) : isEmpty ? (
-        <button
-          onClick={() => fileRef.current?.click()}
-          className="group flex w-full flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center transition hover:bg-surface/70"
-        >
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2 transition group-hover:bg-primary/20">
-            <Upload
-              size={18}
-              className="text-ink-muted transition group-hover:text-primary"
-              strokeWidth={1.5}
-            />
-          </div>
-          <div className="space-y-1">
-            <p className="font-serif text-xl text-ink">Puste płótno</p>
-            <p className="text-sm text-ink-muted">
-              Kliknij, aby dodać pierwszą pracę.
-            </p>
-          </div>
-        </button>
+        <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
+          <p className="font-serif text-xl text-ink">Pusta galeria</p>
+          <p className="mt-1 text-sm text-ink-muted">
+            Wyślij pierwsze zdjęcie do mentora w zakładce Chat — pojawi się tu
+            automatycznie.
+          </p>
+        </div>
       ) : (
         <>
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-            {Array.from({ length: uploadingCount }).map((_, i) => (
-              <div
-                key={`uploading-${i}`}
-                className="flex aspect-square items-center justify-center rounded-2xl border border-line bg-surface"
-              >
-                <Loader2
-                  size={18}
-                  className="animate-spin text-ink-muted"
-                  strokeWidth={1.5}
-                />
-              </div>
-            ))}
             {works.map((w) => (
               <div
                 key={w.id}
                 className="group relative overflow-hidden rounded-2xl border border-line bg-surface"
               >
                 <GalleryImage src={w.data_url} alt={w.name} />
-                <div className="flex items-center justify-between gap-2 border-t border-line bg-surface px-3 py-2">
-                  <span className="truncate text-xs text-ink-muted">
+                <div className="space-y-1 border-t border-line bg-surface px-3 py-2">
+                  <span className="block truncate text-xs text-ink-muted">
                     {w.name}
                   </span>
+                  {w.mentor_header ? (
+                    <span className="block truncate text-[10px] italic text-ink-muted/80">
+                      „{w.mentor_header}"
+                    </span>
+                  ) : (
+                    <span className="block text-[10px] uppercase tracking-[0.15em] text-ink-muted/60">
+                      bez opinii mentora
+                    </span>
+                  )}
                 </div>
                 <button
                   onClick={() => remove(w.id)}
