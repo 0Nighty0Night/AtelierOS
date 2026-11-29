@@ -27,7 +27,7 @@ import { emitProfileUpdated } from '@/lib/profile-avatar';
 
 const MAX_AVATAR_WIDTH = 400;
 const MAX_BANNER_WIDTH = 1400;
-const MAX_INPUT_SIZE = 8 * 1024 * 1024;
+const MAX_INPUT_SIZE = 20 * 1024 * 1024;
 
 function fileToResizedDataUrl(
   file: File,
@@ -36,7 +36,7 @@ function fileToResizedDataUrl(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (file.size > MAX_INPUT_SIZE) {
-      reject(new Error('Plik jest za duży (max 8 MB przed kompresją).'));
+      reject(new Error('Plik jest za duży (max 20 MB przed kompresją).'));
       return;
     }
     const reader = new FileReader();
