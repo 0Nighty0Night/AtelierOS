@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-const DEFAULT_GROQ_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
+const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b';
 
 interface GeminiPart {
   text?: string;

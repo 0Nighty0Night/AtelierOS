@@ -28,12 +28,16 @@ const GEMINI_MODELS = [
 
 const GROQ_MODELS = [
   {
-    id: 'meta-llama/llama-4-scout-17b-16e-instruct',
-    label: 'Llama 4 Scout 17B (szybki, multimodalny)',
+    id: 'qwen/qwen3.8-27b',
+    label: 'Qwen 3.8 27B (domyślny, multimodalny)',
   },
   {
-    id: 'meta-llama/llama-4-maverick-17b-128e-instruct',
-    label: 'Llama 4 Maverick 17B×128E (mocniejszy, multimodalny)',
+    id: 'qwen/qwen3.6-27b',
+    label: 'Qwen 3.6 27B (multimodalny)',
+  },
+  {
+    id: 'meta-models/muse-spark-open',
+    label: 'Muse Spark Open (multimodalny)',
   },
 ];
 
@@ -42,9 +46,7 @@ export default function SettingsPage() {
 
   const [provider, setProvider] = useState<Provider>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-3.8-flash');
-  const [groqModel, setGroqModel] = useState(
-    'meta-llama/llama-4-scout-17b-16e-instruct'
-  );
+  const [groqModel, setGroqModel] = useState('qwen/qwen3.8-27b');
 
   const [apiKey, setApiKey] = useState('');
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
@@ -354,7 +356,7 @@ export default function SettingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-serif text-lg text-ink">Groq · Llama 4</div>
+                <div className="font-serif text-lg text-ink">Groq · Qwen</div>
                 <div className="mt-0.5 text-xs text-ink-muted">
                   Alternatywa. Bardzo szybki, wspiera obrazy.
                 </div>
@@ -478,9 +480,9 @@ export default function SettingsPage() {
             </ol>
             <p className="mt-2">
               Darmowy plan Groq daje dzienny limit requestów i tokenów —
-              wystarczy do codziennych sesji z mentorem. Modele Llama 4 Scout i
-              Maverick obsługują obrazy, więc mentor może oceniać Twoje prace
-              tak samo jak przy Gemini.
+              wystarczy do codziennych sesji z mentorem. Modele Qwen i Muse
+              Spark obsługują obrazy, więc mentor może oceniać Twoje prace tak
+              samo jak przy Gemini.
             </p>
           </div>
         )}
@@ -508,8 +510,8 @@ export default function SettingsPage() {
           )}
           {provider === 'groq' && (
             <p className="text-[11px] text-ink-muted/70">
-              Wszystkie modele Llama 4 obsługują obrazy. Scout jest szybszy i
-              tańszy, Maverick dokładniejszy.
+              Wszystkie modele Groq obsługują obrazy. Qwen 3.8 to domyślny,
+              Qwen 3.6 i Muse Spark Open to alternatywy.
             </p>
           )}
         </label>
