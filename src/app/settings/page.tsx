@@ -18,7 +18,7 @@ import { DEFAULT_SKILLS } from '@/lib/defaults';
 export default function SettingsPage() {
   const { theme, themes, custom, setTheme, updateCustom } = useTheme();
 
-  const [model, setModel] = useState('gemini-2.5-flash');
+  const [model, setModel] = useState('gemini-3.8-flash');
   const [apiKey, setApiKey] = useState('');
   const [hasKey, setHasKey] = useState(false);
   const [keyError, setKeyError] = useState<string | null>(null);
@@ -308,10 +308,17 @@ export default function SettingsPage() {
             onChange={(e) => setModel(e.target.value)}
             className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none focus:border-primary/60"
           >
-            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+            <option value="gemini-3.8-pro">gemini-3.8-pro</option>
+            <option value="gemini-3-flash">gemini-3-flash</option>
             <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash (stare konta)</option>
             <option value="gemini-2.0-flash">gemini-2.0-flash</option>
           </select>
+          <p className="text-[11px] text-ink-muted/70">
+            <code>gemini-2.5-flash</code> nie działa dla nowych kont Google.
+            Jeśli widzisz błąd 404 — wybierz <code>gemini-3.8-flash</code>.
+          </p>
         </label>
 
         <div className="flex flex-wrap gap-2">
@@ -561,9 +568,7 @@ export default function SettingsPage() {
           </button>
         </div>
 
-        {statusMsg && (
-          <p className="text-xs text-primary">{statusMsg}</p>
-        )}
+        {statusMsg && <p className="text-xs text-primary">{statusMsg}</p>}
       </section>
     </div>
   );

@@ -15,6 +15,36 @@ interface Work {
 
 const PAGE_SIZE = 24;
 
+function translateError(message: string): string {
+  if (message.includes('column gallery_items.mentor_header does not exist')) {
+    return (
+      'Baza nie ma jeszcze kolumny mentor_header. Uruchom migrację ' +
+      'supabase/migrations/0005_model_and_reviews_fix.pgsql w Supabase → ' +
+      'SQL Editor → New query → Run. Surowy błąd: ' +
+      message
+    );
+  }
+  if (
+    message.includes('Could not find the table') ||
+    message.includes('schema cache')
+  ) {
+    return (
+      'Brak tabeli w bazie Supabase. Uruchom migrację ' +
+      'supabase/migrations/0005_model_and_reviews_fix.pgsql w Supabase → SQL Editor. ' +
+      'Surowy błąd: ' +
+      message
+    );
+  }
+  if (message.includes('permission denied')) {
+    return (
+      'Brak uprawnień w bazie. Uruchom migrację ' +
+      'supabase/migrations/0001_init.pgsql w Supabase → SQL Editor. Surowy błąd: ' +
+      message
+    );
+  }
+  return message;
+}
+
 function GalleryImage({ src, alt }: { src: string; alt: string }) {
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
@@ -79,7 +109,7 @@ export default function GalleryPage() {
         .range(from, to);
 
       if (err) {
-        setError(err.message);
+        setError(translateError(err.message));
         return;
       }
 

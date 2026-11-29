@@ -4,7 +4,6 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ImagePlus,
-  Images,
   Moon,
   Play,
   Power,
@@ -14,7 +13,6 @@ import {
 } from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
-import { GalleryPicker, GallerySelection } from '@/components/gallery-picker';
 import { parseReviewBody, splitSkillBlocks } from '@/lib/markdown';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -35,24 +33,15 @@ const SUGGESTIONS = [
   'Daj zadanie na dziś',
   'Przegląd WIP',
   'Pomysł na postać',
-  'Aktualizacja statystyk',
 ];
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
 
-type Attachment =
-  | { kind: 'file'; file: File; previewUrl: string; mimeType: string }
-  | {
-      kind: 'gallery';
-      galleryId: string;
-      dataUrl: string;
-      previewUrl: string;
-      mimeType: string;
-    };
-
-interface SendOptions {
-  autoGallery?: boolean;
+interface Attachment {
+  file: File;
+  previewUrl: string;
+  mimeType: string;
 }
 
 function dataUrlToBase64(
@@ -61,44 +50,6 @@ function dataUrlToBase64(
   const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
   if (!match) return null;
   return { mimeType: match[1], dataBase64: match[2] };
-}
-
-function isUpdateStatsCommand(raw: string | null | undefined): boolean {
-  if (!raw) return false;
-  return raw.trim().toLowerCase().includes('aktualizacja statystyk');
-}
-
-interface GalleryLoadResult {
-  images: ChatImage[];
-  galleryIds: Array<string | null>;
-}
-
-async function loadLatestGalleryImages(
-  limit: number
-): Promise<GalleryLoadResult> {
-  const supabase = createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { images: [], galleryIds: [] };
-
-  const { data } = await supabase
-    .from('gallery_items')
-    .select('id, data_url')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-
-  const images: ChatImage[] = [];
-  const galleryIds: Array<string | null> = [];
-  for (const row of data ?? []) {
-    const parsed = dataUrlToBase64(row.data_url as string);
-    if (parsed) {
-      images.push(parsed);
-      galleryIds.push(row.id as string);
-    }
-  }
-  return { images, galleryIds };
 }
 
 async function loadMessagesFromDb(): Promise<ChatMessage[]> {
@@ -270,7 +221,6 @@ function ChatInner() {
   const [loading, setLoading] = useState(false);
   const [playingAnimation, setPlayingAnimation] = useState(false);
   const [playingOffAnimation, setPlayingOffAnimation] = useState(false);
-  const [galleryOpen, setGalleryOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialSentRef = useRef(false);
@@ -320,9 +270,7 @@ function ChatInner() {
     setMessages([]);
     setInput('');
     setAttachments((prev) => {
-      prev.forEach((a) => {
-        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
-      });
+      prev.forEach((a) => URL.revokeObjectURL(a.previewUrl));
       return [];
     });
     setNotice(null);
@@ -344,7 +292,6 @@ function ChatInner() {
         continue;
       }
       next.push({
-        kind: 'file',
         file,
         previewUrl: URL.createObjectURL(file),
         mimeType: file.type,
@@ -353,52 +300,25 @@ function ChatInner() {
     setAttachments((prev) => {
       const combined = [...prev, ...next].slice(0, MAX_IMAGES);
       const removed = [...prev, ...next].slice(MAX_IMAGES);
-      removed.forEach((a) => {
-        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
-      });
+      removed.forEach((a) => URL.revokeObjectURL(a.previewUrl));
       return combined;
     });
     if (fileInputRef.current) fileInputRef.current.value = '';
-  }
-
-  function onGallerySelect(items: GallerySelection[]) {
-    const next: Attachment[] = [];
-    for (const it of items) {
-      const parsed = dataUrlToBase64(it.dataUrl);
-      if (!parsed) continue;
-      next.push({
-        kind: 'gallery',
-        galleryId: it.id,
-        dataUrl: it.dataUrl,
-        previewUrl: it.dataUrl,
-        mimeType: parsed.mimeType,
-      });
-    }
-    if (next.length === 0) return;
-    setAttachments((prev) => {
-      const combined = [...prev, ...next].slice(0, MAX_IMAGES);
-      const removed = [...prev, ...next].slice(MAX_IMAGES);
-      removed.forEach((a) => {
-        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
-      });
-      return combined;
-    });
   }
 
   function removeAttachment(index: number) {
     setAttachments((prev) => {
       const copy = [...prev];
       const [removed] = copy.splice(index, 1);
-      if (removed?.kind === 'file') URL.revokeObjectURL(removed.previewUrl);
+      if (removed) URL.revokeObjectURL(removed.previewUrl);
       return copy;
     });
   }
 
-  async function send(override?: string, opts?: SendOptions) {
+  async function send(override?: string) {
     if (status !== 'online' || closingRef.current) return;
     const text = (override ?? input).trim();
-    const hasPending = attachments.length > 0;
-    if ((!text && !hasPending && !opts?.autoGallery) || loading) return;
+    if ((!text && attachments.length === 0) || loading) return;
 
     setLoading(true);
     const pending = attachments;
@@ -409,43 +329,17 @@ function ChatInner() {
 
       for (let i = 0; i < pending.length; i++) {
         const a = pending[i];
-        if (a.kind === 'file') {
-          const dataUrl = await fileToResizedDataUrl(a.file, 1400, 0.85);
-          const parsed = dataUrlToBase64(dataUrl);
-          if (!parsed) continue;
-          images.push(parsed);
-          slots.push({ index: images.length - 1, galleryId: null });
-          const saved = await saveGalleryImage({
-            name: a.file.name,
-            dataUrl,
-          });
-          if (saved) {
-            slots[slots.length - 1].galleryId = saved.id;
-          }
-        } else if (a.kind === 'gallery') {
-          const parsed = dataUrlToBase64(a.dataUrl);
-          if (!parsed) continue;
-          images.push(parsed);
-          slots.push({ index: images.length - 1, galleryId: a.galleryId });
-        }
-      }
-
-      if (opts?.autoGallery && images.length === 0) {
-        setNotice('Dołączam ostatnie prace z galerii do oceny…');
-        const auto = await loadLatestGalleryImages(MAX_IMAGES);
-        if (closingRef.current) return;
-        if (auto.images.length === 0) {
-          setNotice(
-            'Brak prac w galerii — oceniam tylko na podstawie pasków.'
-          );
-        } else {
-          auto.images.forEach((img, idx) => {
-            images.push(img);
-            slots.push({
-              index: images.length - 1,
-              galleryId: auto.galleryIds[idx] ?? null,
-            });
-          });
+        const dataUrl = await fileToResizedDataUrl(a.file, 1400, 0.85);
+        const parsed = dataUrlToBase64(dataUrl);
+        if (!parsed) continue;
+        images.push(parsed);
+        slots.push({ index: images.length - 1, galleryId: null });
+        const saved = await saveGalleryImage({
+          name: a.file.name,
+          dataUrl,
+        });
+        if (saved) {
+          slots[slots.length - 1].galleryId = saved.id;
         }
       }
 
@@ -455,7 +349,7 @@ function ChatInner() {
 
       const userMsg: ChatMessage = {
         role: 'user',
-        content: text || (images.length > 0 ? '(ocena prac z galerii)' : ''),
+        content: text,
         images: images.length > 0 ? images : undefined,
       };
 
@@ -464,9 +358,7 @@ function ChatInner() {
       setMessages(next);
       setInput('');
       setAttachments([]);
-      pending.forEach((a) => {
-        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
-      });
+      pending.forEach((a) => URL.revokeObjectURL(a.previewUrl));
 
       await insertMessageToDb(userMsg);
 
@@ -511,22 +403,13 @@ function ChatInner() {
     }
   }
 
-  function sendSuggestion(s: string) {
-    if (isUpdateStatsCommand(s)) {
-      send(s, { autoGallery: true });
-    } else {
-      send(s);
-    }
-  }
-
   useEffect(() => {
     if (initialSentRef.current) return;
     if (!initialPrompt) return;
     if (!activated) return;
     initialSentRef.current = true;
-    const autoGallery = isUpdateStatsCommand(initialPrompt);
     router.replace('/chat');
-    send(initialPrompt, { autoGallery });
+    send(initialPrompt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialPrompt, activated]);
 
@@ -552,13 +435,6 @@ function ChatInner() {
         <DeactivationAnimation onComplete={handleOffAnimationComplete} />
       )}
 
-      <GalleryPicker
-        open={galleryOpen}
-        onClose={() => setGalleryOpen(false)}
-        onSelect={onGallerySelect}
-        maxSelect={MAX_IMAGES - attachments.length}
-      />
-
       <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
         <header className="space-y-3">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -581,8 +457,8 @@ function ChatInner() {
           )}
 
           <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
-            Twoje centrum artystyczne. Poproś o zadanie, opisz WIP albo
-            poszukaj pomysłu na kolejną pracę.
+            Twoje centrum artystyczne. Wyślij zdjęcie pracy — mentor oceni ją w
+            skali 1-10 i automatycznie zaktualizuje paski umiejętności.
           </p>
         </header>
 
@@ -606,14 +482,14 @@ function ChatInner() {
                 <p className="text-sm text-ink-muted">
                   {isPaused
                     ? 'Kliknij WZNÓW, aby wrócić do sesji.'
-                    : 'Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.'}
+                    : 'Wyślij zdjęcie pracy albo napisz własne pytanie.'}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s}
-                    onClick={() => sendSuggestion(s)}
+                    onClick={() => send(s)}
                     disabled={blocked}
                     className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -723,21 +599,11 @@ function ChatInner() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={blocked}
-              aria-label="Dołącz zdjęcie z urządzenia"
-              title="Dołącz zdjęcie z urządzenia"
+              aria-label="Dołącz zdjęcie pracy"
+              title="Dołącz zdjęcie pracy"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ImagePlus size={16} strokeWidth={1.75} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setGalleryOpen(true)}
-              disabled={blocked || attachments.length >= MAX_IMAGES}
-              aria-label="Wybierz z galerii"
-              title="Wybierz z galerii"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Images size={16} strokeWidth={1.75} />
             </button>
 
             <textarea

@@ -9,7 +9,6 @@ import {
   Lightbulb,
   Sparkles,
   Target,
-  TrendingUp,
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
@@ -43,12 +42,6 @@ const QUICK_ACTIONS = [
     prompt: 'Pomysł na postać',
     icon: Lightbulb,
   },
-  {
-    id: 'update',
-    label: 'Aktualizacja statystyk',
-    prompt: 'Aktualizacja statystyk',
-    icon: TrendingUp,
-  },
 ] as const;
 
 interface LastChange {
@@ -76,15 +69,11 @@ export default function StatsPage() {
     });
   }
 
-  // Świeże dane z bazy przy wejściu na stronę (np. po powrocie z /chat,
-  // gdzie mentor zapisał skill-update do Supabase).
   useEffect(() => {
     refreshProfile();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  // Odświeżenie, gdy użytkownik wraca do karty / okna (np. zmienił tab
-  // i wrócił — wtedy też chcemy świeże wartości z bazy).
   useEffect(() => {
     if (!user) return;
     const onFocus = () => {
@@ -174,7 +163,7 @@ export default function StatsPage() {
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
           Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor
-          AI — po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
+          AI — automatycznie po każdym wysłanym zdjęciu pracy.
         </p>
       </header>
 
@@ -253,17 +242,10 @@ export default function StatsPage() {
             <StatBar key={s.key} label={s.label} value={s.value} />
           ))}
         </div>
-        <div className="mt-6 flex flex-col items-start justify-between gap-3 border-t border-line/60 pt-4 sm:flex-row sm:items-center">
+        <div className="mt-6 border-t border-line/60 pt-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">
-            paski ustawia mentor AI · skala 0–100 względem wybranego stylu
+            paski ustawia mentor AI · automatycznie po każdym zdjęciu pracy
           </p>
-          <button
-            onClick={() => runQuickAction('Aktualizacja statystyk')}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
-          >
-            <TrendingUp size={14} strokeWidth={2} />
-            Poproś o aktualizację
-          </button>
         </div>
       </section>
 
@@ -274,7 +256,7 @@ export default function StatsPage() {
             mentor · on demand
           </span>
         </div>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {QUICK_ACTIONS.map((action) => {
             const Icon = action.icon;
             return (
