@@ -4,9 +4,11 @@ import { StatBar } from '@/components/stat-bar';
 
 describe('StatBar', () => {
   it('wyświetla nazwę i wartość', () => {
-    render(<StatBar label="Anatomia" value={42} />);
+    const { container } = render(<StatBar label="Anatomia" value={42} />);
     expect(screen.getByText('Anatomia')).toBeInTheDocument();
-    expect(screen.getByText('42 / 100')).toBeInTheDocument();
+    const valueEl = container.querySelector('span.font-mono') as HTMLSpanElement | null;
+    expect(valueEl).not.toBeNull();
+    expect(valueEl!.textContent?.replace(/\s+/g, ' ').trim()).toBe('42 / 100');
   });
 
   it('animuje pasek do podanej wartości', async () => {
