@@ -3,13 +3,37 @@ import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT } from '@/lib/defaults';
 import { ChatMessage, Skill } from '@/lib/types';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { loadServerProfile } from '@/lib/profile-server';
+import { loadServerProfile, ServerProfile } from '@/lib/profile-server';
 
 export const runtime = 'nodejs';
+
+const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+const DEFAULT_GROQ_MODEL = 'meta-llama/llama-4-scout-17b-16e-instruct';
 
 interface GeminiPart {
   text?: string;
   inlineData?: { mimeType: string; data: string };
+}
+
+interface GroqContentPartText {
+  type: 'text';
+  text: string;
+}
+interface GroqContentPartImage {
+  type: 'image_url';
+  image_url: { url: string };
+}
+type GroqContentPart = GroqContentPartText | GroqContentPartImage;
+
+interface GroqMessage {
+  role: 'system' | 'user' | 'assistant';
+  content: string | GroqContentPart[];
+}
+
+interface GroqResponse {
+  choices?: Array<{ message?: { content?: string } }>;
+  error?: { message?: string };
 }
 
 function sanitizeSkills(input: unknown): Skill[] {
@@ -46,8 +70,149 @@ ${lines}
 
 ZASADA: powyższe wartości to JEDYNE źródło prawdy o stanie pasków.
 - Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości.
-- Gdy emitujesz blok "skill-update" (aktualizacja) – wychodź od tych wartości i stosuj zasady delty z promptu (+3..+5 za progres, -1..-3 za regres).
+- Gdy emitujesz blok "skill-update" (aktualizacja) – wychodź od tych wartości i stosuj zasady delty z promptu (+1..+5 za progres, -2..-5 za regres).
 - Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0.`;
+}
+
+async function callGemini(
+  profile: ServerProfile,
+  messages: ChatMessage[],
+  skills: Skill[]
+): Promise<{ text: string; error: null } | { text: null; error: string }> {
+  const apiKey = profile.gemini_api_key || process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return {
+      text: null,
+      error:
+        'Brak klucza Gemini. Dodaj go w Ustawieniach (provider Gemini).',
+    };
+  }
+
+  const model = profile.gemini_model || DEFAULT_GEMINI_MODEL;
+  const ai = new GoogleGenAI({ apiKey });
+
+  const contents = messages.map((m) => {
+    const parts: GeminiPart[] = [];
+
+    if (m.role === 'assistant') {
+      parts.push({ text: m.content });
+    } else {
+      if (Array.isArray(m.images) && m.images.length > 0) {
+        for (const img of m.images) {
+          if (!img?.mimeType || !img?.dataBase64) continue;
+          parts.push({
+            inlineData: { mimeType: img.mimeType, data: img.dataBase64 },
+          });
+        }
+      }
+      parts.push({ text: m.content || '(załącznik bez opisu)' });
+    }
+
+    return {
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts,
+    };
+  });
+
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents,
+      config: {
+        systemInstruction: buildSystemInstruction(skills),
+        temperature: 0.8,
+      },
+    });
+    return { text: response.text ?? '', error: null };
+  } catch (e) {
+    return {
+      text: null,
+      error: e instanceof Error ? e.message : 'Nieznany błąd Gemini',
+    };
+  }
+}
+
+async function callGroq(
+  profile: ServerProfile,
+  messages: ChatMessage[],
+  skills: Skill[]
+): Promise<{ text: string; error: null } | { text: null; error: string }> {
+  const apiKey = profile.groq_api_key;
+  if (!apiKey) {
+    return {
+      text: null,
+      error: 'Brak klucza Groq. Dodaj go w Ustawieniach (provider Groq).',
+    };
+  }
+
+  const model = profile.groq_model || DEFAULT_GROQ_MODEL;
+
+  const groqMessages: GroqMessage[] = [
+    { role: 'system', content: buildSystemInstruction(skills) },
+  ];
+
+  for (const m of messages) {
+    if (m.role === 'assistant') {
+      groqMessages.push({ role: 'assistant', content: m.content });
+      continue;
+    }
+
+    const hasImages = Array.isArray(m.images) && m.images.length > 0;
+    if (!hasImages) {
+      groqMessages.push({ role: 'user', content: m.content });
+      continue;
+    }
+
+    const parts: GroqContentPart[] = [];
+    if (m.content) {
+      parts.push({ type: 'text', text: m.content });
+    }
+    for (const img of m.images ?? []) {
+      if (!img?.mimeType || !img?.dataBase64) continue;
+      parts.push({
+        type: 'image_url',
+        image_url: {
+          url: `data:${img.mimeType};base64,${img.dataBase64}`,
+        },
+      });
+    }
+    if (parts.length === 0) {
+      groqMessages.push({ role: 'user', content: '(załącznik bez opisu)' });
+    } else {
+      groqMessages.push({ role: 'user', content: parts });
+    }
+  }
+
+  try {
+    const res = await fetch(GROQ_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages: groqMessages,
+        temperature: 0.8,
+      }),
+    });
+
+    const data = (await res.json().catch(() => ({}))) as GroqResponse;
+
+    if (!res.ok) {
+      const msg =
+        data?.error?.message ?? `Groq HTTP ${res.status} ${res.statusText}`;
+      return { text: null, error: msg };
+    }
+
+    const text = data?.choices?.[0]?.message?.content ?? '';
+    return { text, error: null };
+  } catch (e) {
+    return {
+      text: null,
+      error: e instanceof Error ? e.message : 'Nieznany błąd Groq',
+    };
+  }
 }
 
 export async function POST(req: NextRequest) {
@@ -62,15 +227,6 @@ export async function POST(req: NextRequest) {
     }
 
     const profile = await loadServerProfile(user.id);
-    const apiKey = profile.gemini_api_key || process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json(
-        { error: 'Brak klucza Gemini. Dodaj go w Ustawieniach.' },
-        { status: 400 }
-      );
-    }
-
-    const model = profile.gemini_model || 'gemini-2.5-flash';
 
     const body = await req.json();
     const messages: ChatMessage[] = Array.isArray(body?.messages)
@@ -82,42 +238,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Brak wiadomości.' }, { status: 400 });
     }
 
-    const ai = new GoogleGenAI({ apiKey });
+    const result =
+      profile.ai_provider === 'groq'
+        ? await callGroq(profile, messages, skills)
+        : await callGemini(profile, messages, skills);
 
-    const contents = messages.map((m) => {
-      const parts: GeminiPart[] = [];
+    if (result.error !== null) {
+      return NextResponse.json({ error: result.error }, { status: 500 });
+    }
 
-      if (m.role === 'assistant') {
-        parts.push({ text: m.content });
-      } else {
-        if (Array.isArray(m.images) && m.images.length > 0) {
-          for (const img of m.images) {
-            if (!img?.mimeType || !img?.dataBase64) continue;
-            parts.push({
-              inlineData: { mimeType: img.mimeType, data: img.dataBase64 },
-            });
-          }
-        }
-        parts.push({ text: m.content || '(załącznik bez opisu)' });
-      }
-
-      return {
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts,
-      };
-    });
-
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction: buildSystemInstruction(skills),
-        temperature: 0.8,
-      },
-    });
-
-    const text = response.text ?? '';
-    return NextResponse.json({ text });
+    return NextResponse.json({ text: result.text });
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : 'Nieznany błąd';
     return NextResponse.json({ error: message }, { status: 500 });

@@ -15,12 +15,41 @@ import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 
+type Provider = 'gemini' | 'groq';
+
+const GEMINI_MODELS = [
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash (domyślny)' },
+  { id: 'gemini-3.8-pro', label: 'gemini-3.8-pro' },
+  { id: 'gemini-3-flash', label: 'gemini-3-flash' },
+  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (stare konta)' },
+  { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
+];
+
+const GROQ_MODELS = [
+  {
+    id: 'meta-llama/llama-4-scout-17b-16e-instruct',
+    label: 'Llama 4 Scout 17B (szybki, multimodalny)',
+  },
+  {
+    id: 'meta-llama/llama-4-maverick-17b-128e-instruct',
+    label: 'Llama 4 Maverick 17B×128E (mocniejszy, multimodalny)',
+  },
+];
+
 export default function SettingsPage() {
   const { theme, themes, custom, setTheme, updateCustom } = useTheme();
 
-  const [model, setModel] = useState('gemini-3.8-flash');
+  const [provider, setProvider] = useState<Provider>('gemini');
+  const [geminiModel, setGeminiModel] = useState('gemini-3.8-flash');
+  const [groqModel, setGroqModel] = useState(
+    'meta-llama/llama-4-scout-17b-16e-instruct'
+  );
+
   const [apiKey, setApiKey] = useState('');
-  const [hasKey, setHasKey] = useState(false);
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const [hasGroqKey, setHasGroqKey] = useState(false);
+
   const [keyError, setKeyError] = useState<string | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
@@ -28,7 +57,7 @@ export default function SettingsPage() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState<string | null>(null);
 
-  async function refreshHasKey() {
+  async function refreshKeys() {
     try {
       const res = await fetch('/api/profile/gemini-key');
       if (!res.ok) {
@@ -38,7 +67,11 @@ export default function SettingsPage() {
       }
       setKeyError(null);
       const data = await res.json();
-      setHasKey(!!data?.hasKey);
+      setHasGeminiKey(!!data?.gemini);
+      setHasGroqKey(!!data?.groq);
+      if (data?.provider === 'groq' || data?.provider === 'gemini') {
+        setProvider(data.provider);
+      }
     } catch {}
   }
 
@@ -48,7 +81,7 @@ export default function SettingsPage() {
       if (!data.user) return;
       const { data: prof, error } = await supabase
         .from('profiles')
-        .select('gemini_model')
+        .select('gemini_model, groq_model, ai_provider')
         .eq('id', data.user.id)
         .maybeSingle();
       if (error) {
@@ -58,26 +91,56 @@ export default function SettingsPage() {
         ) {
           setKeyError(
             'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
-              'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, ' +
-              'potem select pg_notify pgrst reload schema i odśwież stronę.'
+              'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor.'
           );
         } else if (error.message.includes('permission denied')) {
           setKeyError(
             'Brak uprawnień do tabeli profiles. Uruchom migrację ' +
-              'z supabase/migrations/0002_profile_visual.pgsql (cała zawartość, ' +
-              'jedno Run) w Supabase → SQL Editor.'
+              'z supabase/migrations/0002_profile_visual.pgsql.'
+          );
+        } else if (
+          error.message.includes('groq') &&
+          error.message.includes('does not exist')
+        ) {
+          setKeyError(
+            'Brak kolumn Groq w tabeli profiles. Uruchom migrację ' +
+              'z supabase/migrations/0006_groq.pgsql.'
           );
         }
-      } else if (prof?.gemini_model) {
-        setModel(prof.gemini_model);
+      } else if (prof) {
+        if (prof.gemini_model) setGeminiModel(prof.gemini_model);
+        if (prof.groq_model) setGroqModel(prof.groq_model);
+        if (prof.ai_provider === 'groq') setProvider('groq');
       }
     });
-    refreshHasKey();
+    refreshKeys();
   }, []);
 
   function flash(msg: string) {
     setStatusMsg(msg);
     setTimeout(() => setStatusMsg(null), 2400);
+  }
+
+  async function selectProvider(next: Provider) {
+    if (next === provider) return;
+    setProvider(next);
+    setApiKey('');
+    setKeyError(null);
+    setStatusMsg(null);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase
+      .from('profiles')
+      .upsert({ id: user.id, ai_provider: next }, { onConflict: 'id' })
+      .select('id');
+    flash(
+      next === 'groq'
+        ? 'Provider zmieniony na Groq'
+        : 'Provider zmieniony na Gemini'
+    );
   }
 
   async function saveKey() {
@@ -87,7 +150,7 @@ export default function SettingsPage() {
       const res = await fetch('/api/profile/gemini-key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey }),
+        body: JSON.stringify({ provider, apiKey }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -95,7 +158,7 @@ export default function SettingsPage() {
       }
       const trimmed = apiKey.trim();
       setApiKey('');
-      await refreshHasKey();
+      await refreshKeys();
       flash(trimmed ? 'Klucz zapisany ✓' : 'Klucz usunięty');
     } catch (e) {
       setKeyError(e instanceof Error ? e.message : 'Błąd');
@@ -115,9 +178,13 @@ export default function SettingsPage() {
       setSavingModel(false);
       return;
     }
+    const patch =
+      provider === 'groq'
+        ? { groq_model: groqModel }
+        : { gemini_model: geminiModel };
     const { error } = await supabase
       .from('profiles')
-      .upsert({ id: user.id, gemini_model: model }, { onConflict: 'id' })
+      .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
       .select('id');
     if (error) {
       setKeyError(error.message);
@@ -208,6 +275,11 @@ export default function SettingsPage() {
   }
 
   const customActive = theme.id === CUSTOM_THEME_ID;
+  const hasCurrentKey = provider === 'groq' ? hasGroqKey : hasGeminiKey;
+  const currentModels = provider === 'groq' ? GROQ_MODELS : GEMINI_MODELS;
+  const currentModel = provider === 'groq' ? groqModel : geminiModel;
+  const setCurrentModel = provider === 'groq' ? setGroqModel : setGeminiModel;
+  const providerLabel = provider === 'groq' ? 'Groq' : 'Gemini';
 
   return (
     <div className="space-y-10">
@@ -219,7 +291,7 @@ export default function SettingsPage() {
           Ustawienia
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Motyw, model Gemini i klucz API. Wszystko synchronizuje się z Twoim
+          Motyw, provider AI i klucz API. Wszystko synchronizuje się z Twoim
           kontem.
         </p>
       </header>
@@ -227,21 +299,94 @@ export default function SettingsPage() {
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">Gemini API</h2>
+          <h2 className="font-serif text-2xl text-ink">Provider AI</h2>
         </div>
         <p className="text-sm text-ink-muted">
-          Klucz jest szyfrowany (AES-256-GCM) po stronie serwera i nigdy nie
-          trafia do przeglądarki innego urządzenia.
+          Wybierz silnik mentora. Klucz jest szyfrowany (AES-256-GCM) po stronie
+          serwera i nigdy nie trafia do przeglądarki innego urządzenia.
         </p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            onClick={() => selectProvider('gemini')}
+            aria-pressed={provider === 'gemini'}
+            className={[
+              'rounded-2xl border p-4 text-left transition',
+              provider === 'gemini'
+                ? 'border-primary/60 bg-surface-2/80 ring-1 ring-primary/30'
+                : 'border-line bg-surface-2/40 hover:border-primary/30 hover:bg-surface-2/70',
+            ].join(' ')}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-serif text-lg text-ink">Google Gemini</div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Domyślny. Wymaga klucza z AI Studio.
+                </div>
+              </div>
+              {provider === 'gemini' && (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  hasGeminiKey ? 'bg-emerald-500' : 'bg-zinc-500'
+                }`}
+              />
+              <span className="text-[11px] text-ink-muted">
+                {hasGeminiKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
+              </span>
+            </div>
+          </button>
+
+          <button
+            onClick={() => selectProvider('groq')}
+            aria-pressed={provider === 'groq'}
+            className={[
+              'rounded-2xl border p-4 text-left transition',
+              provider === 'groq'
+                ? 'border-primary/60 bg-surface-2/80 ring-1 ring-primary/30'
+                : 'border-line bg-surface-2/40 hover:border-primary/30 hover:bg-surface-2/70',
+            ].join(' ')}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-serif text-lg text-ink">Groq · Llama 4</div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  Alternatywa. Bardzo szybki, wspiera obrazy.
+                </div>
+              </div>
+              {provider === 'groq' && (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  hasGroqKey ? 'bg-emerald-500' : 'bg-zinc-500'
+                }`}
+              />
+              <span className="text-[11px] text-ink-muted">
+                {hasGroqKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
+              </span>
+            </div>
+          </button>
+        </div>
 
         <div className="flex items-center gap-2 text-xs">
           <span
             className={`inline-block h-2 w-2 rounded-full ${
-              hasKey ? 'bg-emerald-500' : 'bg-zinc-500'
+              hasCurrentKey ? 'bg-emerald-500' : 'bg-zinc-500'
             }`}
           />
           <span className="text-ink-muted">
-            {hasKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
+            {providerLabel}:{' '}
+            {hasCurrentKey ? 'klucz skonfigurowany' : 'brak klucza'}
           </span>
         </div>
 
@@ -254,13 +399,19 @@ export default function SettingsPage() {
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Klucz API
+            Klucz API ({providerLabel})
           </span>
           <input
             type="password"
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder={hasKey ? 'Wklej nowy klucz, aby zastąpić' : 'AIza…'}
+            placeholder={
+              hasCurrentKey
+                ? 'Wklej nowy klucz, aby zastąpić'
+                : provider === 'groq'
+                ? 'gsk_…'
+                : 'AIza…'
+            }
             className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
           />
         </label>
@@ -270,10 +421,12 @@ export default function SettingsPage() {
           onClick={() => setShowInstructions((v) => !v)}
           className="text-xs text-primary hover:underline"
         >
-          {showInstructions ? 'Ukryj instrukcję' : 'Jak zdobyć klucz Gemini API?'}
+          {showInstructions
+            ? 'Ukryj instrukcję'
+            : `Jak zdobyć klucz ${providerLabel} API?`}
         </button>
 
-        {showInstructions && (
+        {showInstructions && provider === 'gemini' && (
           <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
             <ol className="list-decimal space-y-1 pl-4">
               <li>
@@ -292,33 +445,73 @@ export default function SettingsPage() {
               <li>Skopiuj klucz (zwykle zaczyna się od <code>AIza</code>).</li>
               <li>Wklej go powyżej i zapisz.</li>
             </ol>
+          </div>
+        )}
+
+        {showInstructions && provider === 'groq' && (
+          <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
+            <ol className="list-decimal space-y-1 pl-4">
+              <li>
+                Otwórz{' '}
+                <a
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline underline-offset-2"
+                >
+                  console.groq.com/keys
+                </a>
+              </li>
+              <li>
+                Zaloguj się przez <strong>Google</strong>, <strong>GitHub</strong>{' '}
+                albo <strong>email</strong>.
+              </li>
+              <li>
+                Kliknij <strong>Create API Key</strong> (nazwa dowolna, np.
+                „Atelier OS").
+              </li>
+              <li>
+                Skopiuj klucz — zaczyna się od <code>gsk_…</code>. Pokazuje się
+                tylko raz.
+              </li>
+              <li>Wklej go powyżej i zapisz.</li>
+            </ol>
             <p className="mt-2">
-              Darmowy plan Gemini wystarczy do codziennych sesji. Jeśli klucz
-              wycieknie — skasuj go w AI Studio i utwórz nowy.
+              Darmowy plan Groq daje dzienny limit requestów i tokenów —
+              wystarczy do codziennych sesji z mentorem. Modele Llama 4 Scout i
+              Maverick obsługują obrazy, więc mentor może oceniać Twoje prace
+              tak samo jak przy Gemini.
             </p>
           </div>
         )}
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Model
+            Model ({providerLabel})
           </span>
           <select
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
+            value={currentModel}
+            onChange={(e) => setCurrentModel(e.target.value)}
             className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none focus:border-primary/60"
           >
-            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
-            <option value="gemini-3.8-pro">gemini-3.8-pro</option>
-            <option value="gemini-3-flash">gemini-3-flash</option>
-            <option value="gemini-2.5-pro">gemini-2.5-pro</option>
-            <option value="gemini-2.5-flash">gemini-2.5-flash (stare konta)</option>
-            <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+            {currentModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
           </select>
-          <p className="text-[11px] text-ink-muted/70">
-            <code>gemini-2.5-flash</code> nie działa dla nowych kont Google.
-            Jeśli widzisz błąd 404 — wybierz <code>gemini-3.8-flash</code>.
-          </p>
+          {provider === 'gemini' && (
+            <p className="text-[11px] text-ink-muted/70">
+              <code>gemini-2.5-flash</code> nie działa dla nowych kont Google.
+              Jeśli widzisz błąd 404 — wybierz <code>gemini-3.8-flash</code>.
+            </p>
+          )}
+          {provider === 'groq' && (
+            <p className="text-[11px] text-ink-muted/70">
+              Wszystkie modele Llama 4 obsługują obrazy. Scout jest szybszy i
+              tańszy, Maverick dokładniejszy.
+            </p>
+          )}
         </label>
 
         <div className="flex flex-wrap gap-2">
