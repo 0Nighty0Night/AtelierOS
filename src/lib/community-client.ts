@@ -1,0 +1,210 @@
+'use client';
+
+import { createClient } from '@/lib/supabase/client';
+import { Skill } from '@/lib/types';
+import { DEFAULT_SKILLS } from './defaults';
+
+export interface PostAuthor {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+}
+
+export interface PostRecord {
+  id: string;
+  user_id: string;
+  caption: string | null;
+  image_data: string;
+  skills_before: Skill[];
+  skills_after: Skill[];
+  created_at: string;
+  author: PostAuthor;
+}
+
+export interface PublicProfile {
+  id: string;
+  display_name: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  banner_url: string | null;
+  skills: Skill[];
+  streak_count: number;
+  streak_last_date: string;
+}
+
+export interface SkillDelta {
+  key: string;
+  label: string;
+  from: number;
+  to: number;
+  delta: number;
+}
+
+export interface UserSearchResult {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  matched_on: 'name' | 'email';
+}
+
+export function computeDeltas(before: Skill[], after: Skill[]): SkillDelta[] {
+  const out: SkillDelta[] = [];
+  for (const a of after) {
+    const b = before.find((x) => x.key === a.key);
+    const from = b?.value ?? 0;
+    if (a.value !== from) {
+      out.push({
+        key: a.key,
+        label: a.label,
+        from,
+        to: a.value,
+        delta: a.value - from,
+      });
+    }
+  }
+  return out;
+}
+
+export function sumDelta(deltas: SkillDelta[]): number {
+  return deltas.reduce((acc, d) => acc + d.delta, 0);
+}
+
+export function timeAgo(iso: string): string {
+  const ms = Date.now() - new Date(iso).getTime();
+  const s = Math.floor(ms / 1000);
+  if (s < 60) return 'teraz';
+  const m = Math.floor(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return `${h} h`;
+  const d = Math.floor(h / 24);
+  if (d < 7) return `${d} d`;
+  return new Date(iso).toLocaleDateString('pl-PL');
+}
+
+const MAX_INPUT_SIZE = 12 * 1024 * 1024;
+
+export function fileToResizedDataUrl(
+  file: File,
+  maxWidth = 1400,
+  quality = 0.85
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (file.size > MAX_INPUT_SIZE) {
+      reject(new Error('Plik za duży (max 12 MB przed kompresją).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () =>
+      reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Nieprawidłowy plik obrazu'));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas nie jest wspierany w tej przeglądarce'));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function loadFeed(): Promise<PostRecord[]> {
+  const res = await fetch('/api/posts?limit=60');
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data.posts ?? []) as PostRecord[];
+}
+
+export async function loadMyLastPost(): Promise<PostRecord | null> {
+  const res = await fetch('/api/posts?mine=1&limit=1');
+  if (!res.ok) return null;
+  const data = await res.json();
+  return (data.posts?.[0] ?? null) as PostRecord | null;
+}
+
+export async function getLastPostSkills(): Promise<Skill[]> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return DEFAULT_SKILLS;
+
+  const { data } = await supabase
+    .from('posts')
+    .select('skills_after')
+    .eq('user_id', user.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!data) return DEFAULT_SKILLS;
+  const skills = data.skills_after as Skill[] | null;
+  return Array.isArray(skills) && skills.length ? skills : DEFAULT_SKILLS;
+}
+
+export async function createPost(input: {
+  caption: string;
+  imageDataUrl: string;
+  skillsBefore: Skill[];
+  skillsAfter: Skill[];
+}): Promise<PostRecord> {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Nie jesteś zalogowany.');
+
+  const { data, error } = await supabase
+    .from('posts')
+    .insert({
+      user_id: user.id,
+      caption: input.caption || null,
+      image_data: input.imageDataUrl,
+      skills_before: input.skillsBefore,
+      skills_after: input.skillsAfter,
+    })
+    .select(
+      'id, user_id, caption, image_data, skills_before, skills_after, created_at'
+    )
+    .single();
+
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('Nie udało się dodać posta.');
+
+  return {
+    ...data,
+    skills_before: (data.skills_before as Skill[]) ?? [],
+    skills_after: (data.skills_after as Skill[]) ?? [],
+    author: { id: user.id, display_name: null, avatar_url: null },
+  } as PostRecord;
+}
+
+export async function searchUsers(q: string): Promise<UserSearchResult[]> {
+  if (!q.trim()) return [];
+  const res = await fetch(`/api/users/search?q=${encodeURIComponent(q.trim())}`);
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data.results ?? []) as UserSearchResult[];
+}
+
+export async function fetchPublicProfile(id: string): Promise<{
+  profile: PublicProfile;
+  posts: PostRecord[];
+} | null> {
+  const res = await fetch(`/api/users/${encodeURIComponent(id)}`);
+  if (!res.ok) return null;
+  return res.json();
+}

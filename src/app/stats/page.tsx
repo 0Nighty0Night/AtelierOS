@@ -13,10 +13,16 @@ import {
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
+import { loadSkills } from '@/lib/skills';
 import { getRank } from '@/lib/ranks';
-import { getStreakStatus } from '@/lib/streak';
+import { getStreakStatus, loadStreak, StreakState } from '@/lib/streak';
 import { Skill } from '@/lib/types';
-import { loadProfile } from '@/lib/profile-client';
+import { useSession } from '@/components/session-provider';
+import {
+  computeDeltas,
+  loadMyLastPost,
+  SkillDelta,
+} from '@/lib/community-client';
 
 const QUICK_ACTIONS = [
   {
@@ -45,23 +51,52 @@ const QUICK_ACTIONS = [
   },
 ] as const;
 
-interface StreakView {
-  count: number;
-  lastDate: string;
+interface LastChange {
+  sum: number;
+  items: SkillDelta[];
 }
 
 export default function StatsPage() {
   const router = useRouter();
+  const { user } = useSession();
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
-  const [streak, setStreak] = useState<StreakView>({ count: 0, lastDate: '' });
+  const [streak, setStreak] = useState<StreakState>({
+    count: 0,
+    lastDate: '',
+  });
+  const [lastChange, setLastChange] = useState<LastChange | null>(null);
 
   useEffect(() => {
-    loadProfile().then((p) => {
-      if (!p) return;
-      setSkills(p.skills);
-      setStreak({ count: p.streak_count, lastDate: p.streak_last_date });
-    });
+    setSkills(loadSkills());
+    setStreak(loadStreak());
   }, []);
+
+  useEffect(() => {
+    if (!user) {
+      setLastChange(null);
+      return;
+    }
+    let cancelled = false;
+    loadMyLastPost().then((post) => {
+      if (cancelled) return;
+      if (!post) {
+        setLastChange(null);
+        return;
+      }
+      const items = computeDeltas(post.skills_before, post.skills_after);
+      if (!items.length) {
+        setLastChange(null);
+        return;
+      }
+      setLastChange({
+        sum: items.reduce((acc, d) => acc + d.delta, 0),
+        items,
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   function runQuickAction(prompt: string) {
     router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
@@ -88,6 +123,15 @@ export default function StatsPage() {
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
 
+  const lastChangeTitle = lastChange
+    ? lastChange.items
+        .map(
+          (d) =>
+            `${d.label} ${d.delta > 0 ? '+' : ''}${d.delta} (${d.from}→${d.to})`
+        )
+        .join(' · ')
+    : '';
+
   return (
     <div className="space-y-10">
       <header className="space-y-3">
@@ -98,8 +142,8 @@ export default function StatsPage() {
           Diagnostyka umiejętności
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor AI —
-          po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
+          Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor
+          AI — po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
         </p>
       </header>
 
@@ -117,6 +161,22 @@ export default function StatsPage() {
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
             Średnia
+            {lastChange && (
+              <span
+                className={[
+                  'ml-1 inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10px] leading-none',
+                  lastChange.sum > 0
+                    ? 'bg-emerald-500/15 text-emerald-500'
+                    : lastChange.sum < 0
+                    ? 'bg-rose-500/15 text-rose-500'
+                    : 'bg-surface-2 text-ink-muted',
+                ].join(' ')}
+                title={lastChangeTitle || 'ostatnia praca'}
+              >
+                {lastChange.sum > 0 ? '+' : ''}
+                {lastChange.sum}
+              </span>
+            )}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span

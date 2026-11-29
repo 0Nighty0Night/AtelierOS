@@ -11,6 +11,7 @@ import {
   MessageSquare,
   Settings,
   User,
+  Users,
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { useSession } from '@/components/session-provider';
@@ -23,6 +24,7 @@ const VERSION = 'Alpha 1.2v';
 
 const items = [
   { href: '/stats', label: 'Statystyki', icon: BarChart3 },
+  { href: '/community', label: 'Społeczność', icon: Users },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/gallery', label: 'Galeria', icon: ImageIcon },
   { href: '/profile', label: 'Profil', icon: User },
@@ -135,7 +137,7 @@ export function Nav() {
           className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <div className="mx-auto flex max-w-md items-center justify-around gap-0 px-1 py-2">
+          <div className="mx-auto flex max-w-lg items-center justify-around gap-0 px-1 py-2">
             {items.map((it) => {
               const active = path?.startsWith(it.href);
               const Icon = it.icon;
@@ -144,11 +146,11 @@ export function Nav() {
                   key={it.href}
                   href={it.href}
                   aria-current={active ? 'page' : undefined}
-                  className="group flex flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[10px] font-medium sm:text-[11px]"
+                  className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[9px] font-medium sm:text-[11px]"
                 >
                   <span
                     className={[
-                      'flex h-9 w-9 items-center justify-center rounded-full transition-all',
+                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all',
                       active
                         ? 'text-white shadow-lg'
                         : 'text-ink-muted group-hover:bg-surface-2/60 group-hover:text-ink',
@@ -167,11 +169,12 @@ export function Nav() {
                     <Icon size={18} strokeWidth={active ? 2 : 1.75} />
                   </span>
                   <span
-                    className={
+                    className={[
+                      'max-w-full truncate',
                       active
                         ? 'text-ink'
-                        : 'text-ink-muted transition-colors group-hover:text-ink'
-                    }
+                        : 'text-ink-muted transition-colors group-hover:text-ink',
+                    ].join(' ')}
                   >
                     {it.label}
                   </span>
