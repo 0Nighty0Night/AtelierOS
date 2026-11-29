@@ -6,6 +6,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { StatusProvider } from '@/components/status-provider';
 import { StatusDim } from '@/components/status-dim';
 import { SessionProvider } from '@/components/session-provider';
+import { AuthGate } from '@/components/auth-gate';
 import {
   CUSTOM_THEME_ID,
   CUSTOM_TOKENS_KEY,
@@ -61,7 +62,7 @@ export default function RootLayout({
               <StatusDim />
               <Nav />
               <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
-                {children}
+                <AuthGate>{children}</AuthGate>
               </main>
             </StatusProvider>
           </ThemeProvider>

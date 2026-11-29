@@ -6,9 +6,8 @@ export async function updateSession(request: NextRequest) {
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   if (!url || !key) {
-    // Middleware nie crashuje całej apki — po prostu przepuszcza request.
     console.error(
-      '[atelier-os] Brak NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY. ' +
+      '[atelier-os][middleware] Brak NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY. ' +
         'Sprawdź .env.local i zrestartuj `bun run dev`.'
     );
     return NextResponse.next({ request });

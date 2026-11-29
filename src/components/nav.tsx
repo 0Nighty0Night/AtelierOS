@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import {
   BarChart3,
   Image as ImageIcon,
+  LogIn,
   LogOut,
   MessageSquare,
   Settings,
@@ -53,7 +54,7 @@ export function Nav() {
 
             <div className="flex items-center gap-2">
               <StatusBadge />
-              {user && (
+              {user ? (
                 <div className="flex items-center gap-1.5">
                   <span
                     className="flex h-8 w-8 items-center justify-center rounded-full font-mono text-xs text-white"
@@ -73,6 +74,14 @@ export function Nav() {
                     <LogOut size={14} strokeWidth={1.75} />
                   </button>
                 </div>
+              ) : (
+                <Link
+                  href="/login"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+                >
+                  <LogIn size={12} strokeWidth={2} />
+                  <span>Zaloguj się</span>
+                </Link>
               )}
             </div>
           </div>
