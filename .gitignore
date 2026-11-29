@@ -21,13 +21,18 @@ build/
 # local
 .DS_Store
 .vite/
+.turbo/
+.supabase/
+.eslintcache
 
 # editor
 .vscode/
 .idea/
+.claude/
 
 # tests
 coverage/
 test-results/
 playwright-report/
+playwright/.cache/
 .aider*
