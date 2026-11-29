@@ -13,9 +13,8 @@ import {
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
-import { loadSkills } from '@/lib/skills';
 import { getRank } from '@/lib/ranks';
-import { getStreakStatus, loadStreak, StreakState } from '@/lib/streak';
+import { getStreakStatus, StreakState } from '@/lib/streak';
 import { Skill } from '@/lib/types';
 import { useSession } from '@/components/session-provider';
 import {
@@ -23,6 +22,7 @@ import {
   loadMyLastPost,
   SkillDelta,
 } from '@/lib/community-client';
+import { loadProfile } from '@/lib/profile-client';
 
 const QUICK_ACTIONS = [
   {
@@ -66,10 +66,41 @@ export default function StatsPage() {
   });
   const [lastChange, setLastChange] = useState<LastChange | null>(null);
 
+  async function refreshProfile() {
+    const p = await loadProfile();
+    if (!p) return;
+    setSkills(p.skills.length ? p.skills : DEFAULT_SKILLS);
+    setStreak({
+      count: p.streak_count,
+      lastDate: p.streak_last_date,
+    });
+  }
+
+  // Świeże dane z bazy przy wejściu na stronę (np. po powrocie z /chat,
+  // gdzie mentor zapisał skill-update do Supabase).
   useEffect(() => {
-    setSkills(loadSkills());
-    setStreak(loadStreak());
-  }, []);
+    refreshProfile();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  // Odświeżenie, gdy użytkownik wraca do karty / okna (np. zmienił tab
+  // i wrócił — wtedy też chcemy świeże wartości z bazy).
+  useEffect(() => {
+    if (!user) return;
+    const onFocus = () => {
+      refreshProfile();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshProfile();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
 
   useEffect(() => {
     if (!user) {
