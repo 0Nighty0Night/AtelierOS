@@ -34,7 +34,7 @@ const SUGGESTIONS = [
 ];
 
 const MAX_IMAGES = 3;
-const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
+const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
 
 type Attachment =
   | { kind: 'file'; file: File; previewUrl: string; mimeType: string }
@@ -282,7 +282,7 @@ function ChatInner() {
         continue;
       }
       if (file.size > MAX_IMAGE_SIZE) {
-        setNotice('Pomijam plik: przekracza 6 MB.');
+        setNotice('Pomijam plik: przekracza 20 MB.');
         continue;
       }
       next.push({

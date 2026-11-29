@@ -82,7 +82,7 @@ export function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString('pl-PL');
 }
 
-const MAX_INPUT_SIZE = 12 * 1024 * 1024;
+const MAX_INPUT_SIZE = 20 * 1024 * 1024;
 
 export function fileToResizedDataUrl(
   file: File,
@@ -91,7 +91,7 @@ export function fileToResizedDataUrl(
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (file.size > MAX_INPUT_SIZE) {
-      reject(new Error('Plik za duży (max 12 MB przed kompresją).'));
+      reject(new Error('Plik za duży (max 20 MB przed kompresją).'));
       return;
     }
     const reader = new FileReader();
