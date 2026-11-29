@@ -3,10 +3,21 @@ import { parseSkillLines } from './markdown';
 import { Skill, SkillKey } from './types';
 
 export const SKILLS_STORAGE_KEY = 'atelier-os:skills';
+export const SKILLS_VERSION_KEY = 'atelier-os:skills-version';
+export const SKILLS_VERSION = 2;
 
 export function loadSkills(): Skill[] {
   if (typeof window === 'undefined') return DEFAULT_SKILLS;
   try {
+    const storedVersion = localStorage.getItem(SKILLS_VERSION_KEY);
+    if (storedVersion !== String(SKILLS_VERSION)) {
+      localStorage.setItem(
+        SKILLS_STORAGE_KEY,
+        JSON.stringify(DEFAULT_SKILLS)
+      );
+      localStorage.setItem(SKILLS_VERSION_KEY, String(SKILLS_VERSION));
+      return DEFAULT_SKILLS;
+    }
     const raw = localStorage.getItem(SKILLS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
@@ -19,6 +30,7 @@ export function loadSkills(): Skill[] {
 export function saveSkills(skills: Skill[]): void {
   if (typeof window === 'undefined') return;
   localStorage.setItem(SKILLS_STORAGE_KEY, JSON.stringify(skills));
+  localStorage.setItem(SKILLS_VERSION_KEY, String(SKILLS_VERSION));
 }
 
 function normalizeLabel(label: string): string {

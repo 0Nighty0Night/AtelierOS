@@ -18,6 +18,7 @@ const SUGGESTIONS = [
 
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
+const CHAT_STORAGE_KEY = 'atelier-os:chat-history';
 
 interface Attachment {
   file: File;
@@ -39,6 +40,28 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+function loadMessages(): ChatMessage[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(CHAT_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+function saveMessages(messages: ChatMessage[]): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(messages));
+  } catch (e) {
+    // np. przekroczony limit localStorage — pomijamy zapis
+    console.warn('Nie udało się zapisać historii czatu', e);
+  }
+}
+
 function applySkillUpdatesFromAssistant(content: string): void {
   const blocks = splitSkillBlocks(content);
   for (const block of blocks) {
@@ -54,6 +77,7 @@ function ChatInner() {
   const initialPrompt = searchParams.get('prompt');
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [hydrated, setHydrated] = useState(false);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [notice, setNotice] = useState<string | null>(null);
@@ -61,6 +85,16 @@ function ChatInner() {
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialSentRef = useRef(false);
+
+  useEffect(() => {
+    setMessages(loadMessages());
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    saveMessages(messages);
+  }, [messages, hydrated]);
 
   useEffect(() => {
     scroller.current?.scrollTo({
