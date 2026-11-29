@@ -1,6 +1,7 @@
 -- ATELIER OS - Community
 -- Wklej CAŁOŚĆ w Supabase -> SQL Editor -> Run.
--- Potem osobno: select pg_notify('pgrst', 'reload schema');
+-- Na końcu jest select pg_notify(...) – przeładowuje cache PostgREST,
+-- więc jedno "Run" wystarczy (kolejne uruchomienia: Success, idempotentne).
 
 -- =========================================================================
 -- 1) email w profiles (dla wyszukiwania użytkowników)
@@ -54,3 +55,8 @@ grant select on table public.posts to anon;
 drop policy if exists "posts anon deny" on public.posts;
 create policy "posts anon deny" on public.posts
   for select to anon using (false);
+
+-- =========================================================================
+-- 3) Reload cache PostgREST
+-- =========================================================================
+select pg_notify('pgrst', 'reload schema');

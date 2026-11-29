@@ -13,6 +13,7 @@ import {
 
 export default function CommunityPage() {
   const [feed, setFeed] = useState<PostRecord[]>([]);
+  const [feedError, setFeedError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   const [query, setQuery] = useState('');
@@ -23,11 +24,11 @@ export default function CommunityPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const data = await loadFeed();
-      if (!cancelled) {
-        setFeed(data);
-        setLoading(false);
-      }
+      const result = await loadFeed();
+      if (cancelled) return;
+      setFeed(result.posts);
+      setFeedError(result.error);
+      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -173,7 +174,14 @@ export default function CommunityPage() {
         </div>
       )}
 
-      {loading ? (
+      {feedError ? (
+        <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm leading-relaxed text-ink">
+          <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
+            Błąd bazy danych
+          </p>
+          <p>{feedError}</p>
+        </div>
+      ) : loading ? (
         <div className="text-sm text-ink-muted">Ładowanie…</div>
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">

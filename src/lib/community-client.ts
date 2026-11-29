@@ -21,6 +21,11 @@ export interface PostRecord {
   author: PostAuthor;
 }
 
+export interface FeedResult {
+  posts: PostRecord[];
+  error: string | null;
+}
+
 export interface PublicProfile {
   id: string;
   display_name: string | null;
@@ -45,6 +50,48 @@ export interface UserSearchResult {
   display_name: string | null;
   avatar_url: string | null;
   matched_on: 'name' | 'email';
+}
+
+function describeError(message: string): string {
+  if (
+    message.includes('Could not find the table') ||
+    message.includes('schema cache')
+  ) {
+    return (
+      'Brak tabeli w bazie Supabase. Uruchom migrację z pliku ' +
+      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor ' +
+      '(cała zawartość, jedno Run), potem odśwież stronę. ' +
+      'Surowy błąd: ' +
+      message
+    );
+  }
+  if (message.includes('permission denied for table posts')) {
+    return (
+      'Brak uprawnień do tabeli posts. Uruchom migrację ' +
+      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor. ' +
+      'Surowy błąd: ' +
+      message
+    );
+  }
+  if (message.includes('permission denied for column')) {
+    return (
+      'Brak uprawnień do kolumny w tabeli posts. Uruchom migrację ' +
+      'supabase/migrations/0003_community.pgsql w Supabase → SQL Editor. ' +
+      'Surowy błąd: ' +
+      message
+    );
+  }
+  if (message.includes('permission denied')) {
+    return 'Brak uprawnień w bazie. Surowy błąd: ' + message;
+  }
+  if (message.includes('new row violates row-level security policy')) {
+    return (
+      'RLS blokuje zapis. Sprawdź polityki dla tabeli posts. ' +
+      'Surowy błąd: ' +
+      message
+    );
+  }
+  return message;
 }
 
 export function computeDeltas(before: Skill[], after: Skill[]): SkillDelta[] {
@@ -121,18 +168,36 @@ export function fileToResizedDataUrl(
   });
 }
 
-export async function loadFeed(): Promise<PostRecord[]> {
-  const res = await fetch('/api/posts?limit=60');
-  if (!res.ok) return [];
-  const data = await res.json();
-  return (data.posts ?? []) as PostRecord[];
+export async function loadFeed(): Promise<FeedResult> {
+  try {
+    const res = await fetch('/api/posts?limit=60');
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const raw =
+        typeof data?.error === 'string'
+          ? data.error
+          : `HTTP ${res.status} ${res.statusText}`;
+      return { posts: [], error: describeError(raw) };
+    }
+    const data = await res.json();
+    return { posts: (data.posts ?? []) as PostRecord[], error: null };
+  } catch (e) {
+    return {
+      posts: [],
+      error: e instanceof Error ? e.message : 'Błąd sieci',
+    };
+  }
 }
 
 export async function loadMyLastPost(): Promise<PostRecord | null> {
-  const res = await fetch('/api/posts?mine=1&limit=1');
-  if (!res.ok) return null;
-  const data = await res.json();
-  return (data.posts?.[0] ?? null) as PostRecord | null;
+  try {
+    const res = await fetch('/api/posts?mine=1&limit=1');
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data.posts?.[0] ?? null) as PostRecord | null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getLastPostSkills(): Promise<Skill[]> {
@@ -181,7 +246,7 @@ export async function createPost(input: {
     )
     .single();
 
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(describeError(error.message));
   if (!data) throw new Error('Nie udało się dodać posta.');
 
   return {
@@ -194,17 +259,27 @@ export async function createPost(input: {
 
 export async function searchUsers(q: string): Promise<UserSearchResult[]> {
   if (!q.trim()) return [];
-  const res = await fetch(`/api/users/search?q=${encodeURIComponent(q.trim())}`);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return (data.results ?? []) as UserSearchResult[];
+  try {
+    const res = await fetch(
+      `/api/users/search?q=${encodeURIComponent(q.trim())}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.results ?? []) as UserSearchResult[];
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchPublicProfile(id: string): Promise<{
   profile: PublicProfile;
   posts: PostRecord[];
 } | null> {
-  const res = await fetch(`/api/users/${encodeURIComponent(id)}`);
-  if (!res.ok) return null;
-  return res.json();
+  try {
+    const res = await fetch(`/api/users/${encodeURIComponent(id)}`);
+    if (!res.ok) return null;
+    return res.json();
+  } catch {
+    return null;
+  }
 }
