@@ -12,6 +12,7 @@ export default function SettingsPage() {
   const [model, setModel] = useState('gemini-2.5-flash');
   const [apiKey, setApiKey] = useState('');
   const [hasKey, setHasKey] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [showInstructions, setShowInstructions] = useState(false);
   const [savingKey, setSavingKey] = useState(false);
   const [savingModel, setSavingModel] = useState(false);
@@ -20,7 +21,12 @@ export default function SettingsPage() {
   async function refreshHasKey() {
     try {
       const res = await fetch('/api/profile/gemini-key');
-      if (!res.ok) return;
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.error) setKeyError(data.error);
+        return;
+      }
+      setKeyError(null);
       const data = await res.json();
       setHasKey(!!data?.hasKey);
     } catch {}
@@ -30,23 +36,37 @@ export default function SettingsPage() {
     const supabase = createClient();
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
-      const { data: prof } = await supabase
+      const { data: prof, error } = await supabase
         .from('profiles')
         .select('gemini_model')
         .eq('id', data.user.id)
         .maybeSingle();
-      if (prof?.gemini_model) setModel(prof.gemini_model);
+      if (error) {
+        if (
+          error.message.includes('Could not find the table') ||
+          error.message.includes('schema cache')
+        ) {
+          setKeyError(
+            'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
+              'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor, ' +
+              'potem "notify pgrst, \'reload schema\';" i odśwież stronę.'
+          );
+        }
+      } else if (prof?.gemini_model) {
+        setModel(prof.gemini_model);
+      }
     });
     refreshHasKey();
   }, []);
 
   function flash(msg: string) {
     setStatusMsg(msg);
-    setTimeout(() => setStatusMsg(null), 1800);
+    setTimeout(() => setStatusMsg(null), 2400);
   }
 
   async function saveKey() {
     setSavingKey(true);
+    setKeyError(null);
     try {
       const res = await fetch('/api/profile/gemini-key', {
         method: 'POST',
@@ -62,7 +82,7 @@ export default function SettingsPage() {
       await refreshHasKey();
       flash(trimmed ? 'Klucz zapisany ✓' : 'Klucz usunięty');
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Błąd');
+      setKeyError(e instanceof Error ? e.message : 'Błąd');
     } finally {
       setSavingKey(false);
     }
@@ -70,22 +90,21 @@ export default function SettingsPage() {
 
   async function saveModel() {
     setSavingModel(true);
+    setKeyError(null);
     const supabase = createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (user) {
-      const { error } = await supabase
-        .from('profiles')
-        .upsert(
-          { id: user.id, gemini_model: model },
-          { onConflict: 'id' }
-        );
-      if (error) {
-        flash(error.message);
-        setSavingModel(false);
-        return;
-      }
+    if (!user) {
+      setSavingModel(false);
+      return;
+    }
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({ id: user.id, gemini_model: model }, { onConflict: 'id' });
+    if (error) {
+      setKeyError(error.message);
+    } else {
       flash('Model zapisany');
     }
     setSavingModel(false);
@@ -128,6 +147,13 @@ export default function SettingsPage() {
             {hasKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
           </span>
         </div>
+
+        {keyError && (
+          <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
+            <strong className="text-accent">Błąd bazy danych:</strong>{' '}
+            {keyError}
+          </div>
+        )}
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
