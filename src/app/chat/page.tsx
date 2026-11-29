@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { ImagePlus, Send, Sparkles, X } from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
+import { splitSkillBlocks } from '@/lib/markdown';
+import { applySkillUpdateFromRaw } from '@/lib/skills';
 
 const SUGGESTIONS = [
   'Daj zadanie na dziś',
@@ -34,6 +36,15 @@ function fileToBase64(file: File): Promise<string> {
       reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
     reader.readAsDataURL(file);
   });
+}
+
+function applySkillUpdatesFromAssistant(content: string): void {
+  const blocks = splitSkillBlocks(content);
+  for (const block of blocks) {
+    if (block.type === 'skill-update') {
+      applySkillUpdateFromRaw(block.body);
+    }
+  }
 }
 
 function ChatInner() {
@@ -142,9 +153,12 @@ function ChatInner() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Błąd API');
 
+      const assistantText = data.text ?? '';
+      applySkillUpdatesFromAssistant(assistantText);
+
       setMessages([
         ...next,
-        { role: 'assistant', content: data.text ?? '' },
+        { role: 'assistant', content: assistantText },
       ]);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : 'Nieznany błąd';

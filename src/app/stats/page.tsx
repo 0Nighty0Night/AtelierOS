@@ -2,18 +2,11 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  Eye,
-  Lightbulb,
-  RotateCcw,
-  Sparkles,
-  TrendingUp,
-} from 'lucide-react';
+import { Eye, Lightbulb, Sparkles, TrendingUp } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
+import { loadSkills } from '@/lib/skills';
 import { Skill } from '@/lib/types';
-
-const STORAGE_KEY = 'atelier-os:skills';
 
 const QUICK_ACTIONS = [
   {
@@ -47,28 +40,8 @@ export default function StatsPage() {
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
 
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length) setSkills(parsed);
-      } catch {}
-    }
+    setSkills(loadSkills());
   }, []);
-
-  function update(key: string, value: number) {
-    const clamped = Math.max(0, Math.min(100, value));
-    const next = skills.map((s) =>
-      s.key === key ? { ...s, value: clamped } : s
-    );
-    setSkills(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  }
-
-  function reset() {
-    setSkills(DEFAULT_SKILLS);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_SKILLS));
-  }
 
   function runQuickAction(prompt: string) {
     router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
@@ -88,8 +61,8 @@ export default function StatsPage() {
           Diagnostyka umiejętności
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Twoja baza startowa w skali 0–100. Suwakiem możesz korygować oceny
-          ręcznie — każda zmiana zapisuje się automatycznie.
+          Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor
+          AI — po przeglądzie pracy albo na komendę „Aktualizacja statystyk".
         </p>
       </header>
 
@@ -132,20 +105,12 @@ export default function StatsPage() {
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="space-y-6">
           {skills.map((s) => (
-            <div key={s.key}>
-              <StatBar label={s.label} value={s.value} />
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={s.value}
-                onChange={(e) => update(s.key, Number(e.target.value))}
-                aria-label={s.label}
-                className="mt-3 w-full cursor-pointer accent-[var(--c-primary)]"
-              />
-            </div>
+            <StatBar key={s.key} label={s.label} value={s.value} />
           ))}
         </div>
+        <p className="mt-6 border-t border-line/60 pt-4 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">
+          paski ustawia mentor AI · skala 0–100 względem wybranego stylu
+        </p>
       </section>
 
       <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:flex-row sm:items-center sm:p-8">
@@ -171,11 +136,11 @@ export default function StatsPage() {
         </div>
 
         <button
-          onClick={reset}
-          className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 hover:text-primary"
+          onClick={() => runQuickAction('Aktualizacja statystyk')}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
         >
-          <RotateCcw size={14} strokeWidth={1.75} />
-          Reset do bazy startowej
+          <TrendingUp size={14} strokeWidth={2} />
+          Poproś mentora o aktualizację
         </button>
       </section>
     </div>

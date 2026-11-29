@@ -1,8 +1,9 @@
 export type MarkdownBlock =
   | { type: 'md'; body: string }
-  | { type: 'skill'; body: string };
+  | { type: 'skill'; body: string }
+  | { type: 'skill-update'; body: string };
 
-const SKILL_BLOCK_RE = /```skill\s*\n([\s\S]*?)```/g;
+const SKILL_BLOCK_RE = /```(skill-update|skill)\s*\n([\s\S]*?)```/g;
 
 export function splitSkillBlocks(content: string): MarkdownBlock[] {
   const blocks: MarkdownBlock[] = [];
@@ -14,7 +15,8 @@ export function splitSkillBlocks(content: string): MarkdownBlock[] {
     if (match.index > last) {
       blocks.push({ type: 'md', body: content.slice(last, match.index) });
     }
-    blocks.push({ type: 'skill', body: match[1] });
+    const type = match[1] === 'skill-update' ? 'skill-update' : 'skill';
+    blocks.push({ type, body: match[2] });
     last = SKILL_BLOCK_RE.lastIndex;
   }
 
@@ -22,7 +24,7 @@ export function splitSkillBlocks(content: string): MarkdownBlock[] {
     blocks.push({ type: 'md', body: content.slice(last) });
   }
 
-  return blocks.filter((b) => b.body.trim().length > 0 || b.type === 'skill');
+  return blocks.filter((b) => b.body.trim().length > 0 || b.type !== 'md');
 }
 
 export interface ParsedSkill {
@@ -38,7 +40,10 @@ export function parseSkillLines(raw: string): ParsedSkill[] {
     .map((line) => {
       const [labelRaw, valueRaw] = line.split('|').map((s) => s.trim());
       const label = (labelRaw || '').trim();
-      const numeric = Number.parseInt((valueRaw || '').replace(/[^\d-]/g, ''), 10);
+      const numeric = Number.parseInt(
+        (valueRaw || '').replace(/[^\d-]/g, ''),
+        10
+      );
       const value = Number.isFinite(numeric)
         ? Math.max(0, Math.min(100, numeric))
         : 0;

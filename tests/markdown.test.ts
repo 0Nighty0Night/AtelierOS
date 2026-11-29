@@ -14,6 +14,20 @@ describe('splitSkillBlocks', () => {
     expect(out.map((b) => b.type)).toEqual(['md', 'skill', 'md']);
     expect(out[1].body).toContain('Anatomia | 25');
   });
+
+  it('rozdziela blok skill-update od markdownu', () => {
+    const src = 'Wstęp\n\n```skill-update\nAnatomia | 32\n```\n\nKoniec';
+    const out = splitSkillBlocks(src);
+    expect(out.map((b) => b.type)).toEqual(['md', 'skill-update', 'md']);
+    expect(out[1].body).toContain('Anatomia | 32');
+  });
+
+  it('miesza skill i skill-update w jednej odpowiedzi', () => {
+    const src =
+      '```skill\nA | 10\n```\n\nopis\n\n```skill-update\nA | 15\n```';
+    const types = splitSkillBlocks(src).map((b) => b.type);
+    expect(types).toEqual(['skill', 'md', 'skill-update']);
+  });
 });
 
 describe('parseSkillLines', () => {

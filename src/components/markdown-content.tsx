@@ -19,12 +19,12 @@ export function MarkdownContent({ content }: { content: string }) {
   return (
     <>
       {blocks.map((block, i) =>
-        block.type === 'skill' ? (
-          <SkillBars key={i} raw={block.body} />
-        ) : (
+        block.type === 'md' ? (
           <ReactMarkdown key={i} remarkPlugins={[remarkGfm]}>
             {block.body}
           </ReactMarkdown>
+        ) : (
+          <SkillBars key={i} raw={block.body} />
         )
       )}
     </>
