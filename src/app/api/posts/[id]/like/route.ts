@@ -3,8 +3,16 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import {
+  GENERIC_ERROR,
+  invalidInputMessage,
+  logServerError,
+} from '@/lib/api-errors';
+import { uuidSchema } from '@/lib/schemas';
 
 export const runtime = 'nodejs';
+
+const UNIQUE_VIOLATION = '23505';
 
 export async function POST(
   _req: Request,
@@ -20,68 +28,126 @@ export async function POST(
   }
 
   const { id } = await ctx.params;
-  if (!id) {
-    return NextResponse.json({ error: 'Brak id posta.' }, { status: 400 });
+  if (!id || !uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: invalidInputMessage('id') },
+      { status: 400 }
+    );
   }
 
   const admin = createServiceClient();
 
-  const { data: post } = await admin
+  const { data: post, error: postError } = await admin
     .from('posts')
     .select('id, user_id')
     .eq('id', id)
     .maybeSingle();
 
-  if (!post) {
-    return NextResponse.json({ error: 'Nie ma takiego posta.' }, { status: 404 });
+  if (postError) {
+    logServerError('api/posts/[id]/like:POST', postError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
-  const { data: existing } = await admin
+  if (!post) {
+    return NextResponse.json(
+      { error: 'Nie ma takiego posta.' },
+      { status: 404 }
+    );
+  }
+
+  const { data: existing, error: existingError } = await admin
     .from('post_likes')
     .select('post_id')
     .eq('post_id', id)
     .eq('user_id', user.id)
     .maybeSingle();
 
+  if (existingError) {
+    logServerError('api/posts/[id]/like:POST', existingError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+  }
+
   let liked: boolean;
 
   if (existing) {
-    await admin
+    const { error } = await admin
       .from('post_likes')
       .delete()
       .eq('post_id', id)
       .eq('user_id', user.id);
-    // Wycofane polubienie = wycofane powiadomienie.
+
+    if (error) {
+      logServerError('api/posts/[id]/like:POST:delete', error);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    }
+
+    // Withdrawn like = withdrawn notification.
     if (post.user_id !== user.id) {
-      await admin
+      const { error: notifError } = await admin
         .from('notifications')
         .delete()
         .eq('user_id', post.user_id)
         .eq('actor_id', user.id)
         .eq('type', 'like')
         .eq('post_id', id);
+
+      if (notifError) {
+        // The like was already removed — a stale notification is cosmetic.
+        logServerError(
+          'api/posts/[id]/like:POST:notif-delete',
+          notifError
+        );
+      }
     }
+
     liked = false;
   } else {
-    await admin
+    const { error } = await admin
       .from('post_likes')
       .insert({ post_id: id, user_id: user.id });
 
-    if (post.user_id !== user.id) {
-      await admin.from('notifications').insert({
-        user_id: post.user_id,
-        actor_id: user.id,
-        type: 'like',
-        post_id: id,
-      });
+    // A double-click can land two inserts; the second one trips the unique
+    // constraint. That is a benign race — treat it as "already liked" instead
+    // of surfacing a 500 to the user.
+    const code = (error as { code?: string } | null)?.code;
+    const race = !!error && code === UNIQUE_VIOLATION;
+
+    if (error && !race) {
+      logServerError('api/posts/[id]/like:POST:insert', error);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
     }
+
+    if (!error && post.user_id !== user.id) {
+      const { error: notifError } = await admin
+        .from('notifications')
+        .insert({
+          user_id: post.user_id,
+          actor_id: user.id,
+          type: 'like',
+          post_id: id,
+        });
+
+      if (notifError) {
+        // Notification failure must not roll back a successful like.
+        logServerError(
+          'api/posts/[id]/like:POST:notif-insert',
+          notifError
+        );
+      }
+    }
+
     liked = true;
   }
 
-  const { count } = await admin
+  const { count, error: countError } = await admin
     .from('post_likes')
     .select('post_id', { count: 'exact', head: true })
     .eq('post_id', id);
+
+  if (countError) {
+    logServerError('api/posts/[id]/like:POST:count', countError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+  }
 
   return NextResponse.json({ liked, count: count ?? 0 });
 }
