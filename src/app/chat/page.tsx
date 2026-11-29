@@ -18,6 +18,7 @@ import { applySkillUpdateFromRaw, loadSkills } from '@/lib/skills';
 import { bumpStreak } from '@/lib/streak';
 import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
+import { DeactivationAnimation } from '@/components/deactivation-animation';
 
 const SUGGESTIONS = [
   'Daj zadanie na dziś',
@@ -131,8 +132,8 @@ function ActivationPanel({
   );
 }
 
-function MentorControls() {
-  const { status, setStatus, endDay } = useStatus();
+function MentorControls({ onOff }: { onOff: () => void }) {
+  const { status, setStatus } = useStatus();
   return (
     <div className="flex flex-wrap items-center gap-2">
       {status === 'standby' ? (
@@ -153,7 +154,7 @@ function MentorControls() {
         </button>
       )}
       <button
-        onClick={endDay}
+        onClick={onOff}
         className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink-muted transition hover:bg-surface-2 hover:text-ink"
       >
         <Power size={12} strokeWidth={2} />
@@ -167,7 +168,7 @@ function ChatInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const initialPrompt = searchParams.get('prompt');
-  const { status, activated, hydrated, activateToday } = useStatus();
+  const { status, activated, hydrated, activateToday, endDay } = useStatus();
 
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [chatHydrated, setChatHydrated] = useState(false);
@@ -176,9 +177,11 @@ function ChatInner() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [playingAnimation, setPlayingAnimation] = useState(false);
+  const [playingOffAnimation, setPlayingOffAnimation] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialSentRef = useRef(false);
+  const closingRef = useRef(false);
 
   useEffect(() => {
     setMessages(loadMessages());
@@ -204,6 +207,7 @@ function ChatInner() {
   }, [notice]);
 
   const isPaused = status !== 'online';
+  const blocked = isPaused || playingOffAnimation;
 
   const handleActivate = useCallback(() => {
     setPlayingAnimation(true);
@@ -211,8 +215,27 @@ function ChatInner() {
 
   const handleAnimationComplete = useCallback(() => {
     setPlayingAnimation(false);
+    closingRef.current = false;
     activateToday();
   }, [activateToday]);
+
+  const handleOff = useCallback(() => {
+    if (playingOffAnimation) return;
+    closingRef.current = true;
+    setPlayingOffAnimation(true);
+  }, [playingOffAnimation]);
+
+  const handleOffAnimationComplete = useCallback(() => {
+    setPlayingOffAnimation(false);
+    setMessages([]);
+    setInput('');
+    setAttachments((prev) => {
+      prev.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      return [];
+    });
+    setNotice(null);
+    endDay();
+  }, [endDay]);
 
   function onFiles(files: FileList | null) {
     if (!files) return;
@@ -251,7 +274,7 @@ function ChatInner() {
   }
 
   async function send(override?: string) {
-    if (status !== 'online') return;
+    if (status !== 'online' || closingRef.current) return;
     const text = (override ?? input).trim();
     if ((!text && attachments.length === 0) || loading) return;
 
@@ -265,6 +288,8 @@ function ChatInner() {
           dataBase64: await fileToBase64(a.file),
         }))
       );
+
+      if (closingRef.current) return;
 
       if (images.length > 0) bumpStreak();
 
@@ -293,14 +318,19 @@ function ChatInner() {
         body: JSON.stringify({ messages: next, skills: loadSkills() }),
       });
 
+      if (closingRef.current) return;
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? 'Błąd API');
+
+      if (closingRef.current) return;
 
       const assistantText = data.text ?? '';
       applySkillUpdatesFromAssistant(assistantText);
 
       setMessages([...next, { role: 'assistant', content: assistantText }]);
     } catch (e: unknown) {
+      if (closingRef.current) return;
       const msg = e instanceof Error ? e.message : 'Nieznany błąd';
       setMessages((prev) => [
         ...prev,
@@ -338,205 +368,214 @@ function ChatInner() {
   const empty = messages.length === 0 && !loading;
 
   return (
-    <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-2">
-            <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-              Moduł · 02
-            </p>
-            <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
-              Mentor
-            </h1>
+    <>
+      {playingOffAnimation && (
+        <DeactivationAnimation onComplete={handleOffAnimationComplete} />
+      )}
+
+      <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
+        <header className="space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-2">
+              <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
+                Moduł · 02
+              </p>
+              <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+                Mentor
+              </h1>
+            </div>
+            <MentorControls onOff={handleOff} />
           </div>
-          <MentorControls />
+
+          {status === 'standby' && (
+            <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-ink">
+              ⏸ Sesja wstrzymana — kliknij <strong>WZNÓW</strong> aby
+              kontynuować.
+            </div>
+          )}
+
+          <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
+            Twoje centrum artystyczne. Poproś o zadanie, opisz WIP albo
+            poszukaj pomysłu na kolejną pracę.
+          </p>
+        </header>
+
+        <div
+          ref={scroller}
+          className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-6"
+        >
+          {empty ? (
+            <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
+                <Sparkles
+                  size={20}
+                  className="text-primary"
+                  strokeWidth={1.5}
+                />
+              </div>
+              <div className="space-y-1">
+                <p className="font-serif text-2xl text-ink">
+                  {isPaused ? 'Sesja wstrzymana' : 'Gotów do pracy?'}
+                </p>
+                <p className="text-sm text-ink-muted">
+                  {isPaused
+                    ? 'Kliknij WZNÓW, aby wrócić do sesji.'
+                    : 'Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap justify-center gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => send(s)}
+                    disabled={blocked}
+                    className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              {messages.map((m, i) => (
+                <div
+                  key={i}
+                  className={
+                    m.role === 'user'
+                      ? 'flex justify-end'
+                      : 'flex justify-start'
+                  }
+                >
+                  {m.role === 'user' ? (
+                    <div className="max-w-[85%] rounded-2xl bg-surface-2 px-4 py-2.5 text-sm text-ink">
+                      {m.images && m.images.length > 0 && (
+                        <div className="mb-2 flex flex-wrap gap-1.5">
+                          {m.images.map((img, j) => (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              key={j}
+                              src={`data:${img.mimeType};base64,${img.dataBase64}`}
+                              alt={`Załącznik ${j + 1}`}
+                              className="h-24 w-24 rounded-lg border border-line/60 object-cover"
+                            />
+                          ))}
+                        </div>
+                      )}
+                      {m.content && (
+                        <div className="whitespace-pre-wrap">
+                          {m.content}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <div className="md max-w-[92%] rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line/60 sm:px-5 sm:py-4">
+                      <MarkdownContent content={m.content} />
+                    </div>
+                  )}
+                </div>
+              ))}
+
+              {loading && (
+                <div className="flex items-center gap-2 text-sm text-ink-muted">
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent [animation-delay:150ms]" />
+                  <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary [animation-delay:300ms]" />
+                  <span className="ml-2">pisze…</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {status === 'standby' && (
-          <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-ink">
-            ⏸ Sesja wstrzymana — kliknij <strong>WZNÓW</strong> aby kontynuować.
-          </div>
-        )}
-
-        <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
-          Twoje centrum artystyczne. Poproś o zadanie, opisz WIP albo poszukaj
-          pomysłu na kolejną pracę.
-        </p>
-      </header>
-
-      <div
-        ref={scroller}
-        className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-6"
-      >
-        {empty ? (
-          <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
-              <Sparkles
-                size={20}
-                className="text-primary"
-                strokeWidth={1.5}
-              />
-            </div>
-            <div className="space-y-1">
-              <p className="font-serif text-2xl text-ink">
-                {isPaused ? 'Sesja wstrzymana' : 'Gotów do pracy?'}
-              </p>
-              <p className="text-sm text-ink-muted">
-                {isPaused
-                  ? 'Kliknij WZNÓW, aby wrócić do sesji.'
-                  : 'Wybierz skrót, dołącz zdjęcie albo napisz własne pytanie.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  onClick={() => send(s)}
-                  disabled={isPaused}
-                  className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {s}
-                </button>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+          className="space-y-2 rounded-3xl border border-line bg-surface/70 p-2 backdrop-blur-sm transition-colors focus-within:border-primary/60"
+        >
+          {attachments.length > 0 && (
+            <div className="flex flex-wrap gap-2 px-1 pt-1">
+              {attachments.map((a, i) => (
+                <div key={i} className="group relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={a.previewUrl}
+                    alt={`Załącznik ${i + 1}`}
+                    className="h-16 w-16 rounded-lg border border-line object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removeAttachment(i)}
+                    aria-label="Usuń załącznik"
+                    className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
+                  >
+                    <X size={10} strokeWidth={2.5} />
+                  </button>
+                </div>
               ))}
             </div>
-          </div>
-        ) : (
-          <div className="space-y-5">
-            {messages.map((m, i) => (
-              <div
-                key={i}
-                className={
-                  m.role === 'user'
-                    ? 'flex justify-end'
-                    : 'flex justify-start'
+          )}
+
+          {notice && <p className="px-2 text-xs text-accent">{notice}</p>}
+
+          <div className="flex items-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple
+              hidden
+              onChange={(e) => onFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={blocked}
+              aria-label="Dołącz zdjęcie"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <ImagePlus size={16} strokeWidth={1.75} />
+            </button>
+
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
                 }
-              >
-                {m.role === 'user' ? (
-                  <div className="max-w-[85%] rounded-2xl bg-surface-2 px-4 py-2.5 text-sm text-ink">
-                    {m.images && m.images.length > 0 && (
-                      <div className="mb-2 flex flex-wrap gap-1.5">
-                        {m.images.map((img, j) => (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            key={j}
-                            src={`data:${img.mimeType};base64,${img.dataBase64}`}
-                            alt={`Załącznik ${j + 1}`}
-                            className="h-24 w-24 rounded-lg border border-line/60 object-cover"
-                          />
-                        ))}
-                      </div>
-                    )}
-                    {m.content && (
-                      <div className="whitespace-pre-wrap">{m.content}</div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="md max-w-[92%] rounded-2xl bg-surface px-4 py-3 text-sm text-ink ring-1 ring-line/60 sm:px-5 sm:py-4">
-                    <MarkdownContent content={m.content} />
-                  </div>
-                )}
-              </div>
-            ))}
-
-            {loading && (
-              <div className="flex items-center gap-2 text-sm text-ink-muted">
-                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
-                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent [animation-delay:150ms]" />
-                <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary [animation-delay:300ms]" />
-                <span className="ml-2">pisze…</span>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          send();
-        }}
-        className="space-y-2 rounded-3xl border border-line bg-surface/70 p-2 backdrop-blur-sm transition-colors focus-within:border-primary/60"
-      >
-        {attachments.length > 0 && (
-          <div className="flex flex-wrap gap-2 px-1 pt-1">
-            {attachments.map((a, i) => (
-              <div key={i} className="group relative">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={a.previewUrl}
-                  alt={`Załącznik ${i + 1}`}
-                  className="h-16 w-16 rounded-lg border border-line object-cover"
-                />
-                <button
-                  type="button"
-                  onClick={() => removeAttachment(i)}
-                  aria-label="Usuń załącznik"
-                  className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
-                >
-                  <X size={10} strokeWidth={2.5} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {notice && <p className="px-2 text-xs text-accent">{notice}</p>}
-
-        <div className="flex items-end gap-2">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple
-            hidden
-            onChange={(e) => onFiles(e.target.files)}
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={isPaused}
-            aria-label="Dołącz zdjęcie"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            <ImagePlus size={16} strokeWidth={1.75} />
-          </button>
-
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                send();
+              }}
+              rows={1}
+              disabled={blocked}
+              placeholder={
+                isPaused
+                  ? 'Sesja wstrzymana — kliknij WZNÓW'
+                  : attachments.length > 0
+                  ? 'Dodaj opis załącznika (opcjonalnie)…'
+                  : 'Napisz wiadomość…'
               }
-            }}
-            rows={1}
-            disabled={isPaused}
-            placeholder={
-              isPaused
-                ? 'Sesja wstrzymana — kliknij WZNÓW'
-                : attachments.length > 0
-                ? 'Dodaj opis załącznika (opcjonalnie)…'
-                : 'Napisz wiadomość…'
-            }
-            className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
-          />
+              className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
+            />
 
-          <button
-            type="submit"
-            disabled={
-              isPaused ||
-              loading ||
-              (!input.trim() && attachments.length === 0)
-            }
-            className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-          >
-            <Send size={14} strokeWidth={2} />
-            <span className="hidden sm:inline">Wyślij</span>
-          </button>
-        </div>
-      </form>
-    </div>
+            <button
+              type="submit"
+              disabled={
+                blocked ||
+                loading ||
+                (!input.trim() && attachments.length === 0)
+              }
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+            >
+              <Send size={14} strokeWidth={2} />
+              <span className="hidden sm:inline">Wyślij</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </>
   );
 }
 
