@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   ImagePlus,
+  Images,
   Moon,
   Play,
   Power,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { ChatImage, ChatMessage } from '@/lib/types';
 import { MarkdownContent } from '@/components/markdown-content';
+import { GalleryPicker, GallerySelection } from '@/components/gallery-picker';
 import { splitSkillBlocks } from '@/lib/markdown';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -34,11 +36,9 @@ const SUGGESTIONS = [
 const MAX_IMAGES = 3;
 const MAX_IMAGE_SIZE = 6 * 1024 * 1024;
 
-interface Attachment {
-  file: File;
-  previewUrl: string;
-  mimeType: string;
-}
+type Attachment =
+  | { kind: 'file'; file: File; previewUrl: string; mimeType: string }
+  | { kind: 'gallery'; dataUrl: string; previewUrl: string; mimeType: string };
 
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -52,6 +52,14 @@ function fileToBase64(file: File): Promise<string> {
       reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
     reader.readAsDataURL(file);
   });
+}
+
+function dataUrlToBase64(
+  dataUrl: string
+): { mimeType: string; dataBase64: string } | null {
+  const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!match) return null;
+  return { mimeType: match[1], dataBase64: match[2] };
 }
 
 async function loadMessagesFromDb(): Promise<ChatMessage[]> {
@@ -204,6 +212,7 @@ function ChatInner() {
   const [loading, setLoading] = useState(false);
   const [playingAnimation, setPlayingAnimation] = useState(false);
   const [playingOffAnimation, setPlayingOffAnimation] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const initialSentRef = useRef(false);
@@ -253,7 +262,9 @@ function ChatInner() {
     setMessages([]);
     setInput('');
     setAttachments((prev) => {
-      prev.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      prev.forEach((a) => {
+        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
+      });
       return [];
     });
     setNotice(null);
@@ -275,6 +286,7 @@ function ChatInner() {
         continue;
       }
       next.push({
+        kind: 'file',
         file,
         previewUrl: URL.createObjectURL(file),
         mimeType: file.type,
@@ -283,17 +295,42 @@ function ChatInner() {
     setAttachments((prev) => {
       const combined = [...prev, ...next].slice(0, MAX_IMAGES);
       const removed = [...prev, ...next].slice(MAX_IMAGES);
-      removed.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      removed.forEach((a) => {
+        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
+      });
       return combined;
     });
     if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function onGallerySelect(items: GallerySelection[]) {
+    const next: Attachment[] = [];
+    for (const it of items) {
+      const parsed = dataUrlToBase64(it.dataUrl);
+      if (!parsed) continue;
+      next.push({
+        kind: 'gallery',
+        dataUrl: it.dataUrl,
+        previewUrl: it.dataUrl,
+        mimeType: parsed.mimeType,
+      });
+    }
+    if (next.length === 0) return;
+    setAttachments((prev) => {
+      const combined = [...prev, ...next].slice(0, MAX_IMAGES);
+      const removed = [...prev, ...next].slice(MAX_IMAGES);
+      removed.forEach((a) => {
+        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
+      });
+      return combined;
+    });
   }
 
   function removeAttachment(index: number) {
     setAttachments((prev) => {
       const copy = [...prev];
       const [removed] = copy.splice(index, 1);
-      if (removed) URL.revokeObjectURL(removed.previewUrl);
+      if (removed?.kind === 'file') URL.revokeObjectURL(removed.previewUrl);
       return copy;
     });
   }
@@ -307,12 +344,18 @@ function ChatInner() {
     const pending = attachments;
 
     try {
-      const images: ChatImage[] = await Promise.all(
-        pending.map(async (a) => ({
-          mimeType: a.mimeType,
-          dataBase64: await fileToBase64(a.file),
-        }))
-      );
+      const images: ChatImage[] = [];
+      for (const a of pending) {
+        if (a.kind === 'file') {
+          images.push({
+            mimeType: a.mimeType,
+            dataBase64: await fileToBase64(a.file),
+          });
+        } else {
+          const parsed = dataUrlToBase64(a.dataUrl);
+          if (parsed) images.push(parsed);
+        }
+      }
 
       if (closingRef.current) return;
 
@@ -329,7 +372,9 @@ function ChatInner() {
       setMessages(next);
       setInput('');
       setAttachments([]);
-      pending.forEach((a) => URL.revokeObjectURL(a.previewUrl));
+      pending.forEach((a) => {
+        if (a.kind === 'file') URL.revokeObjectURL(a.previewUrl);
+      });
 
       await insertMessageToDb(userMsg);
 
@@ -405,6 +450,13 @@ function ChatInner() {
       {playingOffAnimation && (
         <DeactivationAnimation onComplete={handleOffAnimationComplete} />
       )}
+
+      <GalleryPicker
+        open={galleryOpen}
+        onClose={() => setGalleryOpen(false)}
+        onSelect={onGallerySelect}
+        maxSelect={MAX_IMAGES - attachments.length}
+      />
 
       <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
         <header className="space-y-3">
@@ -490,6 +542,8 @@ function ChatInner() {
                               key={j}
                               src={`data:${img.mimeType};base64,${img.dataBase64}`}
                               alt={`Załącznik ${j + 1}`}
+                              loading="lazy"
+                              decoding="async"
                               className="h-24 w-24 rounded-lg border border-line/60 object-cover"
                             />
                           ))}
@@ -536,6 +590,8 @@ function ChatInner() {
                   <img
                     src={a.previewUrl}
                     alt={`Załącznik ${i + 1}`}
+                    loading="lazy"
+                    decoding="async"
                     className="h-16 w-16 rounded-lg border border-line object-cover"
                   />
                   <button
@@ -566,10 +622,21 @@ function ChatInner() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={blocked}
-              aria-label="Dołącz zdjęcie"
+              aria-label="Dołącz zdjęcie z urządzenia"
+              title="Dołącz zdjęcie z urządzenia"
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ImagePlus size={16} strokeWidth={1.75} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setGalleryOpen(true)}
+              disabled={blocked || attachments.length >= MAX_IMAGES}
+              aria-label="Wybierz z galerii"
+              title="Wybierz z galerii"
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Images size={16} strokeWidth={1.75} />
             </button>
 
             <textarea
