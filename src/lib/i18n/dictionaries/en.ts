@@ -70,7 +70,7 @@ const en = {
   'status.offline': 'OFF',
 
   // ---- Settings ----
-  'settings.module': 'Module · 04',
+  'settings.module': 'Module · 06',
   'settings.title': 'Settings',
   'settings.subtitle':
     'Theme, AI provider, and API key. Everything syncs with your account.',
@@ -161,7 +161,7 @@ const en = {
     'Groq columns are missing from the profiles table. Run the migration from supabase/migrations/0006_groq.sql.',
 
   // ---- Chat ----
-  'chat.module': 'Module · 02',
+  'chat.module': 'Module · 03',
   'chat.title': 'Mentor',
   'chat.activationEyebrow': 'Day system · start',
   'chat.activationTitle': 'Ready for the day?',
@@ -220,7 +220,7 @@ const en = {
   'stats.lastWork': 'last work',
 
   // ---- Gallery ----
-  'gallery.module': 'Module · 03',
+  'gallery.module': 'Module · 04',
   'gallery.title': 'Art gallery',
   'gallery.subtitle':
     'Photos land here automatically when you send them to the mentor in chat. Each work has a mentor review and 1/10 scores in 6 categories.',
@@ -241,7 +241,7 @@ const en = {
   'galleryPicker.addCount': 'Add ({n})',
 
   // ---- Community ----
-  'community.module': 'Module · 06',
+  'community.module': 'Module · 02',
   'community.title': 'Community',
   'community.subtitle':
     'Community works, their mentor review, hearts and comments. Search for an artist by name.',

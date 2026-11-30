@@ -66,7 +66,7 @@ export const plDictionary: Dictionary = {
   'status.offline': 'OFF',
 
   // ---- Settings ----
-  'settings.module': 'Moduł · 04',
+  'settings.module': 'Moduł · 06',
   'settings.title': 'Ustawienia',
   'settings.subtitle':
     'Motyw, provider AI i klucz API. Wszystko synchronizuje się z Twoim kontem.',
@@ -157,7 +157,7 @@ export const plDictionary: Dictionary = {
     'Brak kolumn Groq w tabeli profiles. Uruchom migrację z supabase/migrations/0006_groq.sql.',
 
   // ---- Chat ----
-  'chat.module': 'Moduł · 02',
+  'chat.module': 'Moduł · 03',
   'chat.title': 'Mentor',
   'chat.activationEyebrow': 'System dnia · start',
   'chat.activationTitle': 'Gotów na dzień?',
@@ -217,7 +217,7 @@ export const plDictionary: Dictionary = {
   'stats.lastWork': 'ostatnia praca',
 
   // ---- Gallery ----
-  'gallery.module': 'Moduł · 03',
+  'gallery.module': 'Moduł · 04',
   'gallery.title': 'Galeria prac',
   'gallery.subtitle':
     'Zdjęcia trafiają tu automatycznie, gdy wyślesz je mentorowi w czacie. Każda praca ma opinię mentora i oceny 1/10 w 6 kategoriach.',
@@ -238,7 +238,7 @@ export const plDictionary: Dictionary = {
   'galleryPicker.addCount': 'Dodaj ({n})',
 
   // ---- Community ----
-  'community.module': 'Moduł · 06',
+  'community.module': 'Moduł · 02',
   'community.title': 'Społeczność',
   'community.subtitle':
     'Prace społeczności, ich ocena mentora oraz serduszka i komentarze. Wyszukaj artystę po nazwie.',

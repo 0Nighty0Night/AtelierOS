@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
@@ -518,19 +519,27 @@ export function SocialHub() {
                         setInput('');
                       }}
                       aria-label={t('a11y.backToList')}
-                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
                     >
                       <ChevronLeft size={15} strokeWidth={2} />
                     </button>
-                    <Avatar actor={activeUser} />
-                    <div className="min-w-0">
-                      <p className="truncate text-sm text-ink">
-                        {activeUser.display_name ?? t('common.artist')}
-                      </p>
-                      <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
-                        {t('social.conversation')}
-                      </p>
-                    </div>
+                    <Link
+                      href={`/u/${activeUser.id}`}
+                      onClick={() => setChatOpen(false)}
+                      aria-label={t('a11y.profile')}
+                      title={t('a11y.profile')}
+                      className="flex min-w-0 items-center gap-2 rounded-xl px-1 py-0.5 transition hover:bg-surface-2/60"
+                    >
+                      <Avatar actor={activeUser} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-ink">
+                          {activeUser.display_name ?? t('common.artist')}
+                        </p>
+                        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                          {t('social.conversation')}
+                        </p>
+                      </div>
+                    </Link>
                   </div>
                 ) : (
                   <div>
