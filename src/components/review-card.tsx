@@ -36,9 +36,13 @@ export function ReviewCard({ review }: { review: ReviewData }) {
             const pct = (s.value / 10) * 100;
             return (
               <div key={s.label} className="space-y-0.5">
-                <div className="flex items-baseline justify-between text-xs">
-                  <span className="truncate text-ink-muted">{s.label}</span>
-                  <span className="font-mono text-ink">{s.value}/10</span>
+                <div className="flex items-baseline justify-between gap-2 text-xs">
+                  <span className="min-w-0 break-words text-ink-muted">
+                    {s.label}
+                  </span>
+                  <span className="shrink-0 font-mono text-ink">
+                    {s.value}/10
+                  </span>
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-surface">
                   <div
