@@ -76,11 +76,11 @@ export async function GET(
       (primary.data as Record<string, unknown> | null) ?? null;
     let error = primary.error;
 
-    // Fallback: baza bez migracji 0009 — publiczny profil nadal działa,
+    // Fallback: baza bez migracji 0010 — publiczny profil nadal działa,
     // po prostu bez pól artystycznych (ProfileIdentity obsługuje undefined).
     if (error && isMissingColumnError(error.message)) {
       console.warn(
-        '[api/users/[id]] brak kolumn z migracji 0009, używam legacy SELECT.'
+        '[api/users/[id]] brak kolumn z migracji 0010, używam legacy SELECT.'
       );
       const fallback = await admin
         .from('profiles')

@@ -51,7 +51,7 @@ export interface PublicProfile {
   streak_count: number;
   streak_last_date: string;
   created_at?: string | null;
-  // Artistic identity & profile-page customization (migration 0009).
+  // Artistic identity & profile-page customization (migration 0010).
   tagline?: string | null;
   location?: string | null;
   website_url?: string | null;
@@ -457,7 +457,7 @@ export async function searchUsers(q: string): Promise<UserSearchResult[]> {
  * Public profile: fetches `{ profile }` from `/api/users/[id]` and posts via
  * the existing posts endpoint. The two are decoupled so the profile endpoint
  * only has to return the profile record (with the artistic fields from
- * migration 0009), while post enrichment (likes, comments, authors) stays
+ * migration 0010), while post enrichment (likes, comments, authors) stays
  * where it already lives — `/api/posts`.
  */
 export async function fetchPublicProfile(id: string): Promise<{

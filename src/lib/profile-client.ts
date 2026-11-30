@@ -24,7 +24,7 @@ export interface ClientProfile {
   avatar_url: string | null;
   banner_url: string | null;
   created_at: string | null;
-  // Artistic identity & profile-page customization (migration 0009).
+  // Artistic identity & profile-page customization (migration 0010).
   tagline: string | null;
   location: string | null;
   website_url: string | null;
@@ -46,7 +46,7 @@ export interface ClientProfile {
  *   - "Could not find the 'artstation_handle' column of 'profiles' in the schema cache"
  *   - "column profiles.artstation_handle does not exist"
  *   - "column \"artstation_handle\" of relation \"profiles\" does not exist"
- * Wszystkie te przypadki naprawia uruchomienie migracji 0009 + reload schema.
+ * Wszystkie te przypadki naprawia uruchomienie migracji 0010 + reload schema.
  */
 function isMissingColumnError(message: string): boolean {
   return (
@@ -103,13 +103,13 @@ function describeError(message: string): string {
   // WAŻNE: brak kolumny sprawdzamy PRZED brakiem tabeli. PostgREST pakuje oba
   // błędy w "schema cache", a kolejność sprawdzeń decyduje o tym, który hint
   // dostanie użytkownik. Wcześniej brak kolumny mylił się z brakiem tabeli
-  // i kierował do migracji 0001 zamiast 0009.
+  // i kierował do migracji 0001 zamiast 0010.
   if (isMissingColumnError(message)) {
     return (
       'Brak kolumny artystycznej w tabeli profiles. To najczęściej brak ' +
-      'migracji 0009 — wykonaj kolejno: ' +
+      'migracji 0010 — wykonaj kolejno: ' +
       '1) Supabase → SQL Editor → wklej całą zawartość ' +
-      '   supabase/migrations/0009_profile_artistic.sql → Run; ' +
+      '   supabase/migrations/0010_profile_artistic.sql → Run; ' +
       "2) w tym samym edytorze: select pg_notify('pgrst', 'reload schema'); " +
       '3) odśwież stronę i ponów zapis. Surowy błąd: ' +
       message
@@ -175,11 +175,11 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     (primary.data as Record<string, unknown> | null) ?? null;
   let error = primary.error;
 
-  // Fallback: baza bez migracji 0009 — próbujemy bez pól artystycznych,
+  // Fallback: baza bez migracji 0010 — próbujemy bez pól artystycznych,
   // żeby profil w ogóle się wyświetlił zamiast „Nie znaleziono profilu".
   if (error && isMissingColumnError(error.message)) {
     console.warn(
-      '[profile] loadProfile: brak kolumn z migracji 0009, używam legacy SELECT.'
+      '[profile] loadProfile: brak kolumn z migracji 0010, używam legacy SELECT.'
     );
     const fallback = await supabase
       .from('profiles')
@@ -247,7 +247,7 @@ export interface ProfileFieldsPatch {
   bio?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
-  // Artistic enrichment (migration 0009).
+  // Artistic enrichment (migration 0010).
   tagline?: string | null;
   location?: string | null;
   website_url?: string | null;
@@ -277,7 +277,7 @@ export async function updateProfileFieldsInDb(
 
   if (error) {
     // Dla zapisu NIE robimy fallbacku — maskowałby utratę danych
-    // artystycznych. Rzucamy jawny błąd z instrukcją migracji 0009.
+    // artystycznych. Rzucamy jawny błąd z instrukcją migracji 0010.
     throw new Error(describeError(error.message));
   }
 }

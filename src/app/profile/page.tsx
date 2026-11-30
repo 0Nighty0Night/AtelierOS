@@ -174,7 +174,7 @@ export default function ProfilePage() {
 
   if (!profile) {
     // User jest zalogowany, ale loadProfile zwrócił null — to nie „brak
-    // profilu", a realny błąd bazy (najczęściej brak migracji 0009 albo
+    // profilu", a realny błąd bazy (najczęściej brak migracji 0010 albo
     // brak wiersza w `public.profiles`). Dajemy konkretny hint zamiast
     // mylącego „Nie znaleziono profilu".
     return (
