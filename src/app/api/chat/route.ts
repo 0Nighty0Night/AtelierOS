@@ -64,14 +64,16 @@ function buildSystemInstruction(skills: Skill[]): string {
 
 ## AKTUALNE WARTOŚCI PASKÓW UMIEJĘTNOŚCI — STAN FAKTYCZNY
 
-To są PRAWDZIWE, aktualne wartości pasków widoczne teraz na stronie głównej aplikacji użytkownika:
+To są PRAWDZIWE, aktualne wartości pasków widoczne teraz na stronie głównej aplikacji użytkownika. Każdy pasek = % opanowania praktykowanego stylu (0 = brak, 50 = połowa drogi, 100 = mistrzostwo w tym stylu):
 
 ${lines}
 
-ZASADA: powyższe wartości to JEDYNE źródło prawdy o stanie pasków.
+ZASADA ABSOLUTNA — przeczytaj dwa razy:
+- Wartości powyżej to JEDYNE źródło prawdy o tym, GDZIE ARTYSTA JEST TERAZ. Nie są punktem wyjścia do dodawania punktów.
 - Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości.
-- Gdy emitujesz blok "skill-update" (aktualizacja) – wychodź od tych wartości i stosuj zasady delty z promptu (+1..+5 za progres, -2..-5 za regres).
-- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0.`;
+- Gdy emitujesz blok "skill-update" (aktualizacja) – TWOIM ZADANIEM JEST OCENIĆ ARTYSTĘ NA NOWO na podstawie tej konkretnej pracy i wpisać BEZWZGLĘDNY % opanowania każdej kategorii (0-100). Aplikacja NADPISZE pasek tą liczbą — nie dodaje, nie odejmuje. Pasek może się zwiększyć, zmniejszyć albo zostać bez zmian.
+- NIE UŻYWAJ znaku "+" ani "-" w wartościach. Tylko liczba 0-100. Nie "43+3", nie "+4", po prostu nowa liczba (np. 47).
+- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0. Twoja pierwsza ocena (np. 35) JEST już wartością bezwzględną — nie "krok pierwszy".`;
 }
 
 async function callGemini(
