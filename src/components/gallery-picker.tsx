@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Loader2, X } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useI18n } from '@/lib/i18n/context';
 
 interface GalleryItem {
   id: string;
@@ -31,6 +32,7 @@ export function GalleryPicker({
   onSelect: (items: GallerySelection[]) => void;
   maxSelect?: number;
 }) {
+  const { t } = useI18n();
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
@@ -90,11 +92,13 @@ export function GalleryPicker({
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex items-center justify-between border-b border-line p-4">
-          <h2 className="font-serif text-xl text-ink">Wybierz z galerii</h2>
+          <h2 className="font-serif text-xl text-ink">
+            {t('galleryPicker.title')}
+          </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Zamknij"
+            aria-label={t('a11y.close')}
             className="inline-flex h-8 w-8 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-ink"
           >
             <X size={14} strokeWidth={2} />
@@ -105,12 +109,11 @@ export function GalleryPicker({
           {loading ? (
             <div className="flex items-center justify-center py-12 text-sm text-ink-muted">
               <Loader2 size={16} className="mr-2 animate-spin" />
-              Ładowanie galerii…
+              {t('galleryPicker.loading')}
             </div>
           ) : items.length === 0 ? (
             <p className="py-12 text-center text-sm text-ink-muted">
-              Brak prac w galerii. Wyślij zdjęcie do mentora w zakładce Chat —
-              trafi tutaj automatycznie.
+              {t('galleryPicker.empty')}
             </p>
           ) : (
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
@@ -139,7 +142,7 @@ export function GalleryPicker({
                     />
                     {hasReview && (
                       <span className="absolute left-1 top-1 rounded-full bg-canvas/85 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.1em] text-primary backdrop-blur-sm">
-                        ✓ mentor
+                        {t('galleryPicker.mentorBadge')}
                       </span>
                     )}
                     {isSel && (
@@ -164,7 +167,7 @@ export function GalleryPicker({
               onClick={onClose}
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
             >
-              Anuluj
+              {t('common.cancel')}
             </button>
             <button
               type="button"
@@ -172,7 +175,7 @@ export function GalleryPicker({
               disabled={selected.length === 0}
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
             >
-              Dodaj ({selected.length})
+              {t('galleryPicker.addCount', { n: selected.length })}
             </button>
           </div>
         </footer>

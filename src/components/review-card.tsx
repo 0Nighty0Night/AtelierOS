@@ -1,5 +1,7 @@
 'use client';
 
+import { useI18n } from '@/lib/i18n/context';
+
 export interface ReviewData {
   header: string;
   scores: Array<{ label: string; value: number }>;
@@ -13,12 +15,13 @@ function scoreColor(v: number): string {
 }
 
 export function ReviewCard({ review }: { review: ReviewData }) {
+  const { t } = useI18n();
   if (!review.header && review.scores.length === 0) return null;
 
   return (
     <div className="my-3 rounded-2xl border border-line bg-surface-2/40 p-4">
       <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-        Opinia mentora · ocena pracy
+        {t('reviewCard.title')}
       </p>
 
       {review.header && (
