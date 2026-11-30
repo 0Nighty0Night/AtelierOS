@@ -10,9 +10,11 @@ import {
 } from '@/components/gallery-picker';
 import { createPost, getLastPostSkills } from '@/lib/community-client';
 import { loadSkillsFromDb } from '@/lib/profile-client';
+import { useI18n } from '@/lib/i18n/context';
 
 export default function NewPostPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [picked, setPicked] = useState<GallerySelection | null>(null);
   const [caption, setCaption] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -21,7 +23,7 @@ export default function NewPostPage() {
 
   async function save() {
     if (!picked) {
-      setError('Wybierz zdjęcie z galerii.');
+      setError(t('communityNew.needImage'));
       return;
     }
     setSaving(true);
@@ -41,7 +43,7 @@ export default function NewPostPage() {
       });
       router.push('/community');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się zapisać.');
+      setError(e instanceof Error ? e.message : t('profile.saveError'));
       setSaving(false);
     }
   }
@@ -51,17 +53,17 @@ export default function NewPostPage() {
       <header className="flex items-center gap-3">
         <Link
           href="/community"
-          aria-label="Wróć"
+          aria-label={t('common.back')}
           className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink transition hover:bg-surface-2"
         >
           <ArrowLeft size={14} strokeWidth={1.75} />
         </Link>
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-            Moduł · 06
+            {t('community.module')}
           </p>
           <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-            Nowa praca
+            {t('communityNew.title')}
           </h1>
         </div>
       </header>
@@ -73,13 +75,13 @@ export default function NewPostPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={picked.dataUrl}
-                alt="Podgląd pracy"
+                alt={t('common.work')}
                 className="mx-auto max-h-[70vh] w-full object-contain"
               />
               <button
                 type="button"
                 onClick={() => setPicked(null)}
-                aria-label="Usuń zdjęcie"
+                aria-label={t('communityNew.removePhoto')}
                 className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas/90 text-ink-muted backdrop-blur-sm transition hover:text-ink"
               >
                 <X size={14} strokeWidth={2} />
@@ -103,10 +105,10 @@ export default function NewPostPage() {
               <ImagePlus size={18} className="text-ink-muted" strokeWidth={1.5} />
             </span>
             <span className="font-serif text-lg text-ink">
-              Wybierz zdjęcie z galerii
+              {t('communityNew.pickFromGallery')}
             </span>
             <span className="text-xs text-ink-muted">
-              Zdjęcia trafiają do galerii automatycznie, gdy wyślesz je mentorowi w czacie.
+              {t('communityNew.pickHint')}
             </span>
           </button>
         )}
@@ -114,14 +116,14 @@ export default function NewPostPage() {
 
       <label className="block space-y-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-          Opis (opcjonalny)
+          {t('communityNew.captionLabel')}
         </span>
         <textarea
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           rows={3}
           maxLength={500}
-          placeholder="Co to za praca? Co ćwiczyłeś?"
+          placeholder={t('communityNew.captionPlaceholder')}
           className="w-full resize-none rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
         />
       </label>
@@ -130,23 +132,24 @@ export default function NewPostPage() {
         <section className="space-y-2 rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-baseline justify-between">
             <h2 className="font-serif text-lg text-ink">
-              Co zobaczą inni?
+              {t('communityNew.whatOthersSee')}
             </h2>
             <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-              z galerii
+              {t('communityNew.fromGallery')}
             </span>
           </div>
           <p className="text-sm text-ink-muted">
             {picked.mentorHeader
-              ? 'Zdjęcie + nagłówek mentora + 6 ocen 1/10.'
-              : 'Zdjęcie bez opinii mentora. Wyślij je najpierw w czacie, żeby dołączyć ocenę.'}
+              ? t('communityNew.withReview')
+              : t('communityNew.withoutReview')}
           </p>
         </section>
       )}
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs text-ink">
-          <strong className="text-accent">Błąd:</strong> {error}
+          <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
+          {error}
         </div>
       )}
 
@@ -155,7 +158,7 @@ export default function NewPostPage() {
           href="/community"
           className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-5 py-2.5 text-sm text-ink transition hover:bg-surface-2"
         >
-          Anuluj
+          {t('common.cancel')}
         </Link>
         <button
           type="button"
@@ -168,7 +171,7 @@ export default function NewPostPage() {
           ) : (
             <Check size={14} strokeWidth={2.5} />
           )}
-          {saving ? 'Publikuję…' : 'Opublikuj'}
+          {saving ? t('communityNew.publishing') : t('communityNew.publish')}
         </button>
       </div>
 

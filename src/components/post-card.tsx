@@ -10,6 +10,7 @@ import {
   loadPostComments,
   togglePostLike,
 } from '@/lib/social-client';
+import { useI18n } from '@/lib/i18n/context';
 
 function scoreColor(v: number): string {
   if (v <= 3) return '#e11d48';
@@ -25,6 +26,8 @@ export function PostCard({
   post: PostRecord;
   defaultCommentsOpen?: boolean;
 }) {
+  const { t, language } = useI18n();
+
   const [liked, setLiked] = useState(post.liked_by_me ?? false);
   const [likeCount, setLikeCount] = useState(post.like_count ?? 0);
   const [likeBusy, setLikeBusy] = useState(false);
@@ -121,10 +124,10 @@ export function PostCard({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-ink group-hover:text-primary">
-              {post.author.display_name ?? 'Artysta'}
+              {post.author.display_name ?? t('common.artist')}
             </p>
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
-              {timeAgo(post.created_at)}
+              {timeAgo(post.created_at, language)}
             </p>
           </div>
         </Link>
@@ -134,7 +137,7 @@ export function PostCard({
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={post.image_data}
-          alt={post.caption ?? 'Praca'}
+          alt={post.caption ?? t('common.work')}
           loading="lazy"
           decoding="async"
           className="mx-auto max-h-[80vh] w-full object-contain"
@@ -151,7 +154,7 @@ export function PostCard({
         {hasReview ? (
           <div className="rounded-2xl border border-line bg-surface-2/40 p-3">
             <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-              Opinia mentora · ocena pracy
+              {t('postCard.mentorReview')}
             </p>
 
             {post.mentor_header && (
@@ -189,7 +192,7 @@ export function PostCard({
           </div>
         ) : (
           <p className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted/70">
-            brak opinii mentora
+            {t('postCard.noMentorReview')}
           </p>
         )}
 
@@ -199,7 +202,7 @@ export function PostCard({
             onClick={handleLike}
             disabled={likeBusy}
             aria-pressed={liked}
-            aria-label={liked ? 'Usuń polubienie' : 'Polub pracę'}
+            aria-label={liked ? t('postCard.unlikeAria') : t('postCard.likeAria')}
             className={[
               'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs transition disabled:opacity-50',
               liked
@@ -229,10 +232,12 @@ export function PostCard({
         {commentsOpen && (
           <div className="space-y-2 rounded-2xl border border-line bg-surface-2/30 p-3">
             {commentsBusy && comments.length === 0 ? (
-              <p className="text-xs text-ink-muted">Ładowanie komentarzy…</p>
+              <p className="text-xs text-ink-muted">
+                {t('postCard.loadingComments')}
+              </p>
             ) : comments.length === 0 ? (
               <p className="text-xs text-ink-muted">
-                Brak komentarzy. Napisz pierwszy.
+                {t('postCard.noComments')}
               </p>
             ) : (
               <ul className="space-y-2">
@@ -263,9 +268,9 @@ export function PostCard({
                           href={`/u/${c.user_id}`}
                           className="font-medium text-ink hover:text-primary"
                         >
-                          {c.author.display_name ?? 'Artysta'}
+                          {c.author.display_name ?? t('common.artist')}
                         </Link>{' '}
-                        · {timeAgo(c.created_at)}
+                        · {timeAgo(c.created_at, language)}
                       </p>
                       <p className="whitespace-pre-wrap break-words text-sm text-ink">
                         {c.content}
@@ -288,14 +293,14 @@ export function PostCard({
                 }}
                 rows={1}
                 maxLength={500}
-                placeholder="Napisz komentarz…"
+                placeholder={t('postCard.commentPlaceholder')}
                 className="min-h-[36px] flex-1 resize-none rounded-xl border border-line bg-surface/80 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
               />
               <button
                 type="button"
                 onClick={submitComment}
                 disabled={postBusy || !draft.trim()}
-                aria-label="Dodaj komentarz"
+                aria-label={t('postCard.addCommentAria')}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
               >
                 {postBusy ? (

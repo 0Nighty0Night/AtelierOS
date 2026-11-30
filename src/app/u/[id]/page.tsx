@@ -19,7 +19,7 @@ import {
 import { StatBar } from '@/components/stat-bar';
 import { PostCard } from '@/components/post-card';
 import { getRank } from '@/lib/ranks';
-import { getStreakStatus } from '@/lib/streak';
+import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import {
   fetchPublicProfile,
   PostRecord,
@@ -33,10 +33,20 @@ import {
   sendFriendAction,
 } from '@/lib/social-client';
 import { useSession } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+
+const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
+  active: 'stats.streakActive',
+  risk: 'stats.streakRisk',
+  broken: 'stats.streakBroken',
+  empty: 'stats.streakStart',
+};
 
 export default function PublicProfilePage() {
   const params = useParams<{ id: string }>();
   const { user } = useSession();
+  const { t } = useI18n();
   const [profile, setProfile] = useState<PublicProfile | null>(null);
   const [posts, setPosts] = useState<PostRecord[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -85,13 +95,17 @@ export default function PublicProfilePage() {
     if (ok) {
       await refreshRelation();
     } else {
-      setRelationError('Nie udało się wykonać akcji. Spróbuj ponownie.');
+      setRelationError(t('publicProfile.actionError'));
     }
     setRelationBusy(false);
   }
 
   if (!loaded) {
-    return <div className="text-sm text-ink-muted">Ładowanie profilu…</div>;
+    return (
+      <div className="text-sm text-ink-muted">
+        {t('publicProfile.loading')}
+      </div>
+    );
   }
   if (!profile) {
     return (
@@ -100,9 +114,9 @@ export default function PublicProfilePage() {
           href="/community"
           className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
         >
-          <ArrowLeft size={14} strokeWidth={1.75} /> Społeczność
+          <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
-        <p className="text-sm text-ink-muted">Nie znaleziono profilu.</p>
+        <p className="text-sm text-ink-muted">{t('publicProfile.notFound')}</p>
       </div>
     );
   }
@@ -117,14 +131,7 @@ export default function PublicProfilePage() {
     count: profile.streak_count,
     lastDate: profile.streak_last_date,
   });
-  const streakLabel =
-    streakStatus === 'active'
-      ? 'dzień aktywny'
-      : streakStatus === 'risk'
-      ? 'utrzymaj serię'
-      : streakStatus === 'broken'
-      ? 'seria przerwana'
-      : 'zacznij serię';
+  const streakLabel = t(STREAK_LABEL_KEY[streakStatus]);
   const streakColor =
     streakStatus === 'active'
       ? 'var(--c-primary)'
@@ -132,9 +139,15 @@ export default function PublicProfilePage() {
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
 
+  const relativeTime = t('time.min', { n: 0 });
   const initial = (profile.display_name?.[0] ?? '?').toUpperCase();
   const isOwn = user?.id === profile.id;
   const relationState = relation?.state ?? 'none';
+
+  const rankName = t(`rank.${rank.id}.name` as TranslationKey);
+  const rankDescription = t(
+    `rank.${rank.id}.description` as TranslationKey
+  );
 
   return (
     <div className="space-y-8">
@@ -143,10 +156,10 @@ export default function PublicProfilePage() {
           href="/community"
           className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
         >
-          <ArrowLeft size={14} strokeWidth={1.75} /> Społeczność
+          <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Profil artysty
+          {t('publicProfile.artistProfile')}
         </p>
       </header>
 
@@ -157,7 +170,7 @@ export default function PublicProfilePage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={profile.banner_url}
-                alt="Banner profilu"
+                alt={t('profile.title')}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -187,7 +200,7 @@ export default function PublicProfilePage() {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={profile.avatar_url}
-                  alt="Avatar profilu"
+                  alt={t('profile.title')}
                   className="h-full w-full object-cover"
                 />
               ) : (
@@ -201,7 +214,7 @@ export default function PublicProfilePage() {
 
         <div className="mt-16 flex flex-col items-start justify-between gap-3 sm:mt-20 sm:flex-row sm:items-end">
           <h2 className="truncate font-serif text-3xl font-medium tracking-tight text-ink">
-            {profile.display_name ?? 'Artysta'}
+            {profile.display_name ?? t('common.artist')}
           </h2>
 
           {isOwn ? (
@@ -210,7 +223,7 @@ export default function PublicProfilePage() {
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
             >
               <Pencil size={14} strokeWidth={1.75} />
-              Edytuj mój profil
+              {t('publicProfile.editMyProfile')}
             </Link>
           ) : (
             <div className="flex shrink-0 flex-wrap gap-2">
@@ -221,7 +234,7 @@ export default function PublicProfilePage() {
                   className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
                 >
                   <MessageSquare size={14} strokeWidth={2} />
-                  Napisz wiadomość
+                  {t('publicProfile.message')}
                 </button>
               )}
 
@@ -237,7 +250,7 @@ export default function PublicProfilePage() {
                   ) : (
                     <UserPlus size={14} strokeWidth={2} />
                   )}
-                  Zaproś do znajomych
+                  {t('publicProfile.inviteFriends')}
                 </button>
               )}
 
@@ -246,7 +259,6 @@ export default function PublicProfilePage() {
                   type="button"
                   onClick={() => handleFriend('remove')}
                   disabled={relationBusy}
-                  title="Kliknij, aby wycofać zaproszenie"
                   className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink-muted transition hover:bg-surface-2 disabled:opacity-40"
                 >
                   {relationBusy ? (
@@ -254,7 +266,7 @@ export default function PublicProfilePage() {
                   ) : (
                     <Clock size={14} strokeWidth={2} />
                   )}
-                  Zaproszenie wysłane
+                  {t('publicProfile.invitationSent')}
                 </button>
               )}
 
@@ -271,7 +283,7 @@ export default function PublicProfilePage() {
                     ) : (
                       <Check size={14} strokeWidth={2.5} />
                     )}
-                    Akceptuj zaproszenie
+                    {t('publicProfile.acceptInvite')}
                   </button>
                   <button
                     type="button"
@@ -280,7 +292,7 @@ export default function PublicProfilePage() {
                     className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
                   >
                     <X size={14} strokeWidth={2} />
-                    Odrzuć
+                    {t('publicProfile.decline')}
                   </button>
                 </>
               )}
@@ -295,10 +307,12 @@ export default function PublicProfilePage() {
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-          Bio
+          {t('profile.bio')}
         </div>
         <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-          {profile.bio || <span className="text-ink-muted">Brak bio.</span>}
+          {profile.bio || (
+            <span className="text-ink-muted">{t('publicProfile.noBio')}</span>
+          )}
         </p>
       </section>
 
@@ -306,16 +320,16 @@ export default function PublicProfilePage() {
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Award size={14} strokeWidth={1.75} />
-            Ranga
+            {t('stats.rank')}
           </div>
-          <div className="mt-2 font-serif text-2xl text-ink">{rank.name}</div>
-          <div className="mt-1 text-xs text-ink-muted">{rank.description}</div>
+          <div className="mt-2 font-serif text-2xl text-ink">{rankName}</div>
+          <div className="mt-1 text-xs text-ink-muted">{rankDescription}</div>
         </div>
 
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
-            Średnia
+            {t('stats.average')}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
@@ -341,13 +355,15 @@ export default function PublicProfilePage() {
               strokeWidth={1.75}
               style={{ color: streakColor }}
             />
-            Seria dni
+            {t('stats.streak')}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-serif text-4xl font-medium text-ink">
               {profile.streak_count}
             </span>
-            <span className="font-mono text-xs text-ink-muted">dni</span>
+            <span className="font-mono text-xs text-ink-muted">
+              {t('stats.days')}
+            </span>
           </div>
           <div className="mt-1 text-xs" style={{ color: streakColor }}>
             {streakLabel}
@@ -357,9 +373,9 @@ export default function PublicProfilePage() {
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">Umiejętności</h2>
+          <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            mentor · live
+            {t('profile.mentorLive')}
           </span>
         </div>
         <div className="space-y-6">
@@ -371,15 +387,17 @@ export default function PublicProfilePage() {
 
       <section className="space-y-4">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">Prace</h2>
+          <h2 className="font-serif text-2xl text-ink">
+            {t('publicProfile.works')}
+          </h2>
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            {posts.length} {posts.length === 1 ? 'post' : 'postów'}
+            {posts.length === 1
+              ? t('publicProfile.postOne')
+              : t('publicProfile.postMany', { n: posts.length })}
           </span>
         </div>
         {posts.length === 0 ? (
-          <p className="text-sm text-ink-muted">
-            Ten artysta nie dodał jeszcze żadnej pracy.
-          </p>
+          <p className="text-sm text-ink-muted">{t('publicProfile.noWorks')}</p>
         ) : (
           <div className="space-y-6">
             {posts.map((p) => (

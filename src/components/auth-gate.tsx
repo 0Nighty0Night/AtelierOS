@@ -3,11 +3,13 @@
 import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
 
 const PUBLIC_PREFIXES = ['/login', '/register', '/auth'];
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -26,7 +28,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   if (loading) {
     return (
       <div className="flex h-[60vh] items-center justify-center text-sm text-ink-muted">
-        Ładowanie…
+        {t('authGate.loading')}
       </div>
     );
   }

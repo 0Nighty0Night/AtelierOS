@@ -27,9 +27,16 @@ import {
   sendFriendAction,
   sendMessage,
 } from '@/lib/social-client';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
-function describeNotification(n: SocialNotification): string {
-  const who = n.actor?.display_name?.trim() || 'Artysta';
+type TranslateFn = (
+  key: TranslationKey,
+  vars?: Record<string, string | number>
+) => string;
+
+function describeNotification(n: SocialNotification, t: TranslateFn): string {
+  const who = n.actor?.display_name?.trim() || t('common.artist');
   const preview =
     n.payload && typeof n.payload.preview === 'string'
       ? n.payload.preview
@@ -37,19 +44,21 @@ function describeNotification(n: SocialNotification): string {
 
   switch (n.type) {
     case 'like':
-      return `${who} polubił Twoją pracę.`;
+      return t('social.notifLike', { who });
     case 'comment':
       return preview
-        ? `${who} skomentował: „${preview}”`
-        : `${who} skomentował Twoją pracę.`;
+        ? t('social.notifComment', { who, preview })
+        : t('social.notifCommentNoPreview', { who });
     case 'friend_request':
-      return `${who} zaprasza Cię do znajomych.`;
+      return t('social.notifFriendRequest', { who });
     case 'friend_accept':
-      return `${who} zaakceptował Twoje zaproszenie.`;
+      return t('social.notifFriendAccept', { who });
     case 'message':
-      return preview ? `${who}: ${preview}` : `${who} wysłał wiadomość.`;
+      return preview
+        ? t('social.notifMessage', { who, preview })
+        : t('social.notifMessageNoPreview', { who });
     default:
-      return 'Nowe powiadomienie.';
+      return t('social.notifDefault');
   }
 }
 
@@ -86,6 +95,7 @@ function Avatar({
 export function SocialHub() {
   const { user } = useSession();
   const router = useRouter();
+  const { t, language } = useI18n();
 
   const [mounted, setMounted] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -162,8 +172,8 @@ export function SocialHub() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 6000);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => setToast(null), 6000);
+    return () => clearTimeout(timer);
   }, [toast]);
 
   useEffect(() => {
@@ -301,8 +311,8 @@ export function SocialHub() {
       <button
         type="button"
         onClick={openNotifications}
-        aria-label="Powiadomienia"
-        title="Powiadomienia"
+        aria-label={t('a11y.notifications')}
+        title={t('a11y.notifications')}
         className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
       >
         <Bell size={14} strokeWidth={1.75} />
@@ -316,8 +326,8 @@ export function SocialHub() {
       <button
         type="button"
         onClick={toggleChat}
-        aria-label="Wiadomości"
-        title="Wiadomości"
+        aria-label={t('a11y.messages')}
+        title={t('a11y.messages')}
         className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
       >
         <MessageSquare size={14} strokeWidth={1.75} />
@@ -341,10 +351,10 @@ export function SocialHub() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs leading-relaxed text-ink">
-                  {describeNotification(toast)}
+                  {describeNotification(toast, t)}
                 </p>
                 <p className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
-                  {timeAgo(toast.created_at)}
+                  {timeAgo(toast.created_at, language)}
                 </p>
               </div>
             </div>
@@ -357,7 +367,7 @@ export function SocialHub() {
           <div className="fixed inset-0 z-[70] flex justify-end">
             <button
               type="button"
-              aria-label="Zamknij powiadomienia"
+              aria-label={t('a11y.closeNotifications')}
               onClick={() => setNotifOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
@@ -365,14 +375,16 @@ export function SocialHub() {
               <header className="flex items-center justify-between border-b border-line px-4 py-3">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
-                    Powiadomienia
+                    {t('social.notifications')}
                   </p>
-                  <p className="font-serif text-lg text-ink">Historia</p>
+                  <p className="font-serif text-lg text-ink">
+                    {t('social.notificationsTitle')}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setNotifOpen(false)}
-                  aria-label="Zamknij"
+                  aria-label={t('a11y.close')}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
                 >
                   <X size={14} strokeWidth={2} />
@@ -382,8 +394,7 @@ export function SocialHub() {
               <div className="flex-1 overflow-y-auto p-3">
                 {notifications.length === 0 ? (
                   <p className="p-3 text-sm text-ink-muted">
-                    Brak powiadomień. Polubienia, komentarze i zaproszenia
-                    pojawią się tutaj.
+                    {t('social.noNotifications')}
                   </p>
                 ) : (
                   <ul className="space-y-2">
@@ -406,7 +417,7 @@ export function SocialHub() {
                                 disabled={!postTarget}
                                 title={
                                   postTarget
-                                    ? 'Otwórz post'
+                                    ? t('social.openPost')
                                     : undefined
                                 }
                                 className={[
@@ -422,10 +433,10 @@ export function SocialHub() {
                                     n.read_at ? 'text-ink-muted' : 'text-ink',
                                   ].join(' ')}
                                 >
-                                  {describeNotification(n)}
+                                  {describeNotification(n, t)}
                                 </span>
                                 <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
-                                  {timeAgo(n.created_at)}
+                                  {timeAgo(n.created_at, language)}
                                 </span>
                               </button>
 
@@ -444,7 +455,7 @@ export function SocialHub() {
                                     ) : (
                                       <Check size={11} strokeWidth={2.5} />
                                     )}
-                                    Akceptuj
+                                    {t('social.accept')}
                                   </button>
                                   <button
                                     type="button"
@@ -455,7 +466,7 @@ export function SocialHub() {
                                     className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/70 px-2.5 py-1 text-[11px] text-ink transition hover:bg-surface-2 disabled:opacity-40"
                                   >
                                     <X size={11} strokeWidth={2} />
-                                    Odrzuć
+                                    {t('social.decline')}
                                   </button>
                                 </div>
                               )}
@@ -470,7 +481,7 @@ export function SocialHub() {
                                   }}
                                   className="text-[11px] text-primary hover:underline"
                                 >
-                                  Otwórz rozmowę
+                                  {t('social.openChat')}
                                 </button>
                               )}
                             </div>
@@ -491,7 +502,7 @@ export function SocialHub() {
           <div className="fixed inset-0 z-[70] flex justify-end">
             <button
               type="button"
-              aria-label="Zamknij wiadomości"
+              aria-label={t('a11y.closeMessages')}
               onClick={() => setChatOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
@@ -506,7 +517,7 @@ export function SocialHub() {
                         setThread([]);
                         setInput('');
                       }}
-                      aria-label="Wróć do listy rozmów"
+                      aria-label={t('a11y.backToList')}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
                     >
                       <ChevronLeft size={15} strokeWidth={2} />
@@ -514,25 +525,27 @@ export function SocialHub() {
                     <Avatar actor={activeUser} />
                     <div className="min-w-0">
                       <p className="truncate text-sm text-ink">
-                        {activeUser.display_name ?? 'Artysta'}
+                        {activeUser.display_name ?? t('common.artist')}
                       </p>
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
-                        rozmowa
+                        {t('social.conversation')}
                       </p>
                     </div>
                   </div>
                 ) : (
                   <div>
                     <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
-                      Wiadomości
+                      {t('social.messages')}
                     </p>
-                    <p className="font-serif text-lg text-ink">Rozmowy</p>
+                    <p className="font-serif text-lg text-ink">
+                      {t('social.conversations')}
+                    </p>
                   </div>
                 )}
                 <button
                   type="button"
                   onClick={() => setChatOpen(false)}
-                  aria-label="Zamknij"
+                  aria-label={t('a11y.close')}
                   className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
                 >
                   <X size={14} strokeWidth={2} />
@@ -543,9 +556,7 @@ export function SocialHub() {
                 <div className="flex-1 overflow-y-auto p-3">
                   {conversations.length === 0 ? (
                     <p className="p-3 text-sm leading-relaxed text-ink-muted">
-                      Nie masz jeszcze rozmów. Wejdź w profil artysty ze
-                      Społeczności i wyślij zaproszenie do znajomych — po
-                      akceptacji możecie pisać.
+                      {t('social.noConversations')}
                     </p>
                   ) : (
                     <ul className="space-y-1">
@@ -559,7 +570,7 @@ export function SocialHub() {
                             <Avatar actor={c.user} size={36} />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm text-ink">
-                                {c.user.display_name ?? 'Artysta'}
+                                {c.user.display_name ?? t('common.artist')}
                               </p>
                               <p className="truncate text-xs text-ink-muted">
                                 {c.lastMessage}
@@ -567,7 +578,7 @@ export function SocialHub() {
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
                               <span className="font-mono text-[10px] text-ink-muted">
-                                {timeAgo(c.lastAt)}
+                                {timeAgo(c.lastAt, language)}
                               </span>
                               {c.unread > 0 && (
                                 <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 text-white">
@@ -588,11 +599,13 @@ export function SocialHub() {
                     className="flex-1 space-y-2 overflow-y-auto p-3"
                   >
                     {threadLoading && thread.length === 0 && (
-                      <p className="text-sm text-ink-muted">Ładowanie…</p>
+                      <p className="text-sm text-ink-muted">
+                        {t('social.loadingThread')}
+                      </p>
                     )}
                     {!threadLoading && thread.length === 0 && (
                       <p className="text-sm text-ink-muted">
-                        Brak wiadomości — napisz pierwszą.
+                        {t('social.emptyThread')}
                       </p>
                     )}
                     {thread.map((m) => {
@@ -619,7 +632,7 @@ export function SocialHub() {
                                 mine ? 'text-white/70' : 'text-ink-muted/70',
                               ].join(' ')}
                             >
-                              {timeAgo(m.created_at)}
+                              {timeAgo(m.created_at, language)}
                             </p>
                           </div>
                         </div>
@@ -644,13 +657,13 @@ export function SocialHub() {
                         }
                       }}
                       rows={1}
-                      placeholder="Napisz wiadomość…"
+                      placeholder={t('social.placeholder')}
                       className="min-h-[40px] flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
                     />
                     <button
                       type="submit"
                       disabled={sendBusy || !input.trim()}
-                      aria-label="Wyślij"
+                      aria-label={t('a11y.send')}
                       className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
                     >
                       {sendBusy ? (

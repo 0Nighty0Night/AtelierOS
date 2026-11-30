@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/lib/i18n/context';
 
 export function ActivationAnimation({
   onComplete,
 }: {
   onComplete: () => void;
 }) {
+  const { t } = useI18n();
   const [fading, setFading] = useState(false);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
@@ -74,7 +76,7 @@ export function ActivationAnimation({
             animation: 'atelierFadeUp 1.4s ease-out 0.7s both',
           }}
         >
-          system dnia · start
+          {t('anim.activation')}
         </div>
       </div>
     </div>

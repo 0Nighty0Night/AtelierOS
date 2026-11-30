@@ -155,6 +155,11 @@ export default function StatsPage() {
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
 
+  const rankName = t(`rank.${rank.id}.name` as TranslationKey);
+  const rankDescription = t(
+    `rank.${rank.id}.description` as TranslationKey
+  );
+
   const lastChangeTitle = lastChange
     ? lastChange.items
         .map(
@@ -184,8 +189,8 @@ export default function StatsPage() {
             <Award size={14} strokeWidth={1.75} />
             {t('stats.rank')}
           </div>
-          <div className="mt-2 font-serif text-2xl text-ink">{rank.name}</div>
-          <div className="mt-1 text-xs text-ink-muted">{rank.description}</div>
+          <div className="mt-2 font-serif text-2xl text-ink">{rankName}</div>
+          <div className="mt-1 text-xs text-ink-muted">{rankDescription}</div>
         </div>
 
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">

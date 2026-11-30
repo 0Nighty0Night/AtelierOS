@@ -11,14 +11,21 @@ import {
   searchUsers,
   UserSearchResult,
 } from '@/lib/community-client';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
-const FEED_SORTS: { id: FeedSort; label: string; icon: typeof Flame }[] = [
-  { id: 'hot', label: 'Gorące', icon: Flame },
-  { id: 'new', label: 'Nowe', icon: Sparkles },
-  { id: 'random', label: 'Losowe', icon: Shuffle },
+const FEED_SORTS: {
+  id: FeedSort;
+  labelKey: TranslationKey;
+  icon: typeof Flame;
+}[] = [
+  { id: 'hot', labelKey: 'community.sortHot', icon: Flame },
+  { id: 'new', labelKey: 'community.sortNew', icon: Sparkles },
+  { id: 'random', labelKey: 'community.sortRandom', icon: Shuffle },
 ];
 
 export default function CommunityPage() {
+  const { t } = useI18n();
   const [feed, setFeed] = useState<PostRecord[]>([]);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -51,13 +58,13 @@ export default function CommunityPage() {
       return;
     }
     setSearching(true);
-    const t = setTimeout(async () => {
+    const timer = setTimeout(async () => {
       const r = await searchUsers(trimmed);
       setResults(r);
       setSearching(false);
     }, 300);
     return () => {
-      clearTimeout(t);
+      clearTimeout(timer);
       setSearching(false);
     };
   }, [query, searchOpen]);
@@ -72,11 +79,11 @@ export default function CommunityPage() {
     <div className="space-y-8">
       <header className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 06
+          {t('community.module')}
         </p>
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
           <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            Społeczność
+            {t('community.title')}
           </h1>
           <div className="flex flex-wrap gap-2">
             <button
@@ -84,20 +91,19 @@ export default function CommunityPage() {
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
             >
               <Search size={14} strokeWidth={1.75} />
-              Szukaj
+              {t('common.search')}
             </button>
             <Link
               href="/community/new"
               className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
             >
               <Plus size={14} strokeWidth={2.5} />
-              Dodaj pracę
+              {t('community.addWork')}
             </Link>
           </div>
         </div>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Prace społeczności, ich ocena mentora oraz serduszka i komentarze.
-          Wyszukaj artystę po nazwie.
+          {t('community.subtitle')}
         </p>
       </header>
 
@@ -119,7 +125,7 @@ export default function CommunityPage() {
               ].join(' ')}
             >
               <Icon size={12} strokeWidth={2} />
-              {option.label}
+              {t(option.labelKey)}
             </button>
           );
         })}
@@ -134,13 +140,13 @@ export default function CommunityPage() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Nazwa artysty (min. 2 znaki)…"
+              placeholder={t('community.searchPlaceholder')}
               className="flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-muted/60"
             />
             <button
               type="button"
               onClick={closeSearch}
-              aria-label="Zamknij wyszukiwanie"
+              aria-label={t('community.closeSearch')}
               className="rounded-full p-1 text-ink-muted transition hover:text-ink"
             >
               <X size={14} strokeWidth={2} />
@@ -150,10 +156,12 @@ export default function CommunityPage() {
           {query.trim().length >= 2 && (
             <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
               {searching ? (
-                <p className="px-4 py-3 text-xs text-ink-muted">szuka…</p>
+                <p className="px-4 py-3 text-xs text-ink-muted">
+                  {t('community.searching')}
+                </p>
               ) : results.length === 0 ? (
                 <p className="px-4 py-3 text-xs text-ink-muted">
-                  Brak wyników.
+                  {t('common.noResults')}
                 </p>
               ) : (
                 <ul>
@@ -186,7 +194,7 @@ export default function CommunityPage() {
                             )}
                           </span>
                           <p className="min-w-0 truncate text-sm text-ink">
-                            {r.display_name ?? 'Artysta'}
+                            {r.display_name ?? t('common.artist')}
                           </p>
                         </Link>
                       </li>
@@ -202,24 +210,26 @@ export default function CommunityPage() {
       {feedError ? (
         <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm leading-relaxed text-ink">
           <p className="mb-2 font-mono text-[10px] uppercase tracking-[0.22em] text-accent">
-            Błąd bazy danych
+            {t('community.dbErrorLabel')}
           </p>
           <p>{feedError}</p>
         </div>
       ) : loading ? (
-        <div className="text-sm text-ink-muted">Ładowanie…</div>
+        <div className="text-sm text-ink-muted">{t('common.loading')}</div>
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
-          <p className="font-serif text-xl text-ink">Pusta tablica</p>
+          <p className="font-serif text-xl text-ink">
+            {t('community.emptyTitle')}
+          </p>
           <p className="mt-1 text-sm text-ink-muted">
-            Bądź pierwszy — dodaj swoją pracę.
+            {t('community.emptyDesc')}
           </p>
           <Link
             href="/community/new"
             className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white"
           >
             <Plus size={14} strokeWidth={2.5} />
-            Dodaj pracę
+            {t('community.addWork')}
           </Link>
         </div>
       ) : (

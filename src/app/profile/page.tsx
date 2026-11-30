@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { getRank } from '@/lib/ranks';
-import { getStreakStatus } from '@/lib/streak';
+import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import {
   ClientProfile,
   loadProfile,
@@ -33,27 +33,42 @@ import {
   timeAgo,
   updatePostCaption,
 } from '@/lib/community-client';
+import { useI18n } from '@/lib/i18n/context';
+import { translate } from '@/lib/i18n';
+import type { Language } from '@/lib/i18n/types';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 const MAX_AVATAR_WIDTH = 400;
 const MAX_BANNER_WIDTH = 1400;
 const MAX_INPUT_SIZE = 20 * 1024 * 1024;
 
+const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
+  active: 'stats.streakActive',
+  risk: 'stats.streakRisk',
+  broken: 'stats.streakBroken',
+  empty: 'stats.streakStart',
+};
+
 function fileToResizedDataUrl(
   file: File,
   maxWidth: number,
-  quality = 0.85
+  quality = 0.85,
+  language: Language = 'pl'
 ): Promise<string> {
   return new Promise((resolve, reject) => {
     if (file.size > MAX_INPUT_SIZE) {
-      reject(new Error('Plik jest za duży (max 20 MB przed kompresją).'));
+      reject(new Error(translate(language, 'profile.fileTooLarge')));
       return;
     }
     const reader = new FileReader();
     reader.onerror = () =>
-      reject(reader.error ?? new Error('Nie udało się odczytać pliku'));
+      reject(
+        reader.error ?? new Error(translate(language, 'profile.fileReadError'))
+      );
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error('Nieprawidłowy plik obrazu'));
+      img.onerror = () =>
+        reject(new Error(translate(language, 'profile.invalidImage')));
       img.onload = () => {
         const scale = Math.min(1, maxWidth / img.width);
         const w = Math.max(1, Math.round(img.width * scale));
@@ -63,7 +78,7 @@ function fileToResizedDataUrl(
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
-          reject(new Error('Canvas nie jest wspierany w tej przeglądarce'));
+          reject(new Error(translate(language, 'profile.canvasUnsupported')));
           return;
         }
         ctx.drawImage(img, 0, 0, w, h);
@@ -77,6 +92,7 @@ function fileToResizedDataUrl(
 
 export default function ProfilePage() {
   const { user } = useSession();
+  const { t, language } = useI18n();
 
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
@@ -141,19 +157,21 @@ export default function ProfilePage() {
     if (!files || !files.length) return;
     const file = files[0];
     if (!file.type.startsWith('image/')) {
-      setError('Wybrany plik nie jest obrazem.');
+      setError(t('profile.notAnImage'));
       return;
     }
     setError(null);
     try {
       const dataUrl = await fileToResizedDataUrl(
         file,
-        kind === 'avatar' ? MAX_AVATAR_WIDTH : MAX_BANNER_WIDTH
+        kind === 'avatar' ? MAX_AVATAR_WIDTH : MAX_BANNER_WIDTH,
+        0.85,
+        language
       );
       if (kind === 'avatar') setDraftAvatar(dataUrl);
       else setDraftBanner(dataUrl);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się wczytać obrazu');
+      setError(e instanceof Error ? e.message : t('common.error'));
     }
     if (kind === 'avatar' && avatarInput.current) avatarInput.current.value = '';
     if (kind === 'banner' && bannerInput.current) bannerInput.current.value = '';
@@ -169,15 +187,12 @@ export default function ProfilePage() {
         avatar_url: draftAvatar,
         banner_url: draftBanner,
       };
-      // Zapisz do bazy — RZUCA jeśli Supabase zwróciło błąd.
       await updateProfileFieldsInDb(patch);
-      // Po zapisie pobieramy świeży stan z bazy (nie polegamy na lokalnym stanie).
       await refreshProfile();
-      // Powiadamiamy nav, żeby od razu odświeżył avatar w rogu.
       emitProfileUpdated();
       setEditing(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Nie udało się zapisać.');
+      setError(e instanceof Error ? e.message : t('profile.saveError'));
     } finally {
       setSaving(false);
     }
@@ -210,7 +225,7 @@ export default function ProfilePage() {
       setDraftCaption('');
     } catch (e) {
       setPostsError(
-        e instanceof Error ? e.message : 'Nie udało się zapisać opisu.'
+        e instanceof Error ? e.message : t('profile.postLoadingFailure')
       );
     } finally {
       setSavingPostId(null);
@@ -218,13 +233,7 @@ export default function ProfilePage() {
   }
 
   async function removePost(id: string) {
-    if (
-      !confirm(
-        'Usunąć ten post? Zniknie ze społeczności i z Twojego profilu. Tej operacji nie da się cofnąć.'
-      )
-    ) {
-      return;
-    }
+    if (!confirm(t('profile.confirmDeletePost'))) return;
     setDeletingPostId(id);
     setPostsError(null);
     try {
@@ -233,7 +242,7 @@ export default function ProfilePage() {
       if (editingPostId === id) cancelEditPost();
     } catch (e) {
       setPostsError(
-        e instanceof Error ? e.message : 'Nie udało się usunąć posta.'
+        e instanceof Error ? e.message : t('profile.postDeleteFailure')
       );
     } finally {
       setDeletingPostId(null);
@@ -249,14 +258,7 @@ export default function ProfilePage() {
     lastDate: profile?.streak_last_date ?? '',
   };
   const streakStatus = getStreakStatus(streak);
-  const streakLabel =
-    streakStatus === 'active'
-      ? 'dzień aktywny'
-      : streakStatus === 'risk'
-      ? 'utrzymaj serię'
-      : streakStatus === 'broken'
-      ? 'seria przerwana'
-      : 'zacznij serię';
+  const streakLabel = t(STREAK_LABEL_KEY[streakStatus]);
   const streakColor =
     streakStatus === 'active'
       ? 'var(--c-primary)'
@@ -269,34 +271,39 @@ export default function ProfilePage() {
   const displayName =
     (editing ? draftName.trim() : profile?.display_name ?? '') ||
     emailPrefix ||
-    'Artysta';
+    t('common.artist');
   const initial = (displayName[0] ?? '?').toUpperCase();
   const bio = profile?.bio ?? '';
   const avatar = editing ? draftAvatar : profile?.avatar_url ?? null;
   const banner = editing ? draftBanner : profile?.banner_url ?? null;
 
   if (!loaded) {
-    return <div className="text-sm text-ink-muted">Ładowanie profilu…</div>;
+    return <div className="text-sm text-ink-muted">{t('profile.loading')}</div>;
   }
+
+  const rankName = t(`rank.${rank.id}.name` as TranslationKey);
+  const rankDescription = t(
+    `rank.${rank.id}.description` as TranslationKey
+  );
 
   return (
     <div className="space-y-8">
       <header className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 05
+          {t('profile.module')}
         </p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          Profil
+          {t('profile.title')}
         </h1>
       </header>
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
-          <strong className="text-accent">Błąd:</strong> {error}
+          <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
+          {error}
         </div>
       )}
 
-      {/* Banner + Avatar (wspólny kontener, żeby awatar kotwiczył się do bannera) */}
       <section>
         <div className="relative">
           <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-line sm:h-56">
@@ -304,7 +311,7 @@ export default function ProfilePage() {
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={banner}
-                alt="Banner profilu"
+                alt={t('profile.changeBanner')}
                 className="h-full w-full object-cover"
               />
             ) : (
@@ -331,13 +338,12 @@ export default function ProfilePage() {
                   className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-full bg-canvas/85 px-3 py-1.5 text-xs text-ink backdrop-blur-sm transition hover:bg-canvas"
                 >
                   <Camera size={14} strokeWidth={2} />
-                  Zmień banner
+                  {t('profile.changeBanner')}
                 </button>
               </>
             )}
           </div>
 
-          {/* Avatar — pozycjonowany względem kontenera bannera */}
           <div className="absolute -bottom-12 left-4 sm:-bottom-16 sm:left-6">
             <div className="relative">
               <div
@@ -355,7 +361,7 @@ export default function ProfilePage() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={avatar}
-                    alt="Avatar profilu"
+                    alt={t('profile.changeAvatar')}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -377,7 +383,7 @@ export default function ProfilePage() {
                     type="button"
                     onClick={() => avatarInput.current?.click()}
                     className="absolute -right-1 bottom-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas text-ink ring-2 ring-primary/50 transition hover:bg-surface-2"
-                    aria-label="Zmień avatar"
+                    aria-label={t('profile.changeAvatar')}
                   >
                     <Camera size={14} strokeWidth={2} />
                   </button>
@@ -387,7 +393,6 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Name + email + Edit — odsunięte od bannera, poniżej wystającego awatara */}
         <div className="mt-16 flex flex-col items-start justify-between gap-3 sm:mt-20 sm:flex-row sm:items-end">
           <div className="min-w-0 space-y-1">
             {editing ? (
@@ -395,7 +400,7 @@ export default function ProfilePage() {
                 type="text"
                 value={draftName}
                 onChange={(e) => setDraftName(e.target.value)}
-                placeholder={emailPrefix || 'Twoje imię'}
+                placeholder={emailPrefix || t('profile.namePlaceholder')}
                 className="w-full max-w-xs rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 font-serif text-2xl text-ink outline-none focus:border-primary/60"
               />
             ) : (
@@ -417,7 +422,7 @@ export default function ProfilePage() {
               className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
             >
               <Pencil size={14} strokeWidth={1.75} />
-              Edytuj profil
+              {t('profile.editProfile')}
             </button>
           ) : (
             <div className="flex shrink-0 gap-2">
@@ -427,7 +432,7 @@ export default function ProfilePage() {
                 className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
               >
                 <X size={14} strokeWidth={2} />
-                Anuluj
+                {t('common.cancel')}
               </button>
               <button
                 onClick={save}
@@ -439,17 +444,16 @@ export default function ProfilePage() {
                 ) : (
                   <Check size={14} strokeWidth={2.5} />
                 )}
-                {saving ? 'Zapisuję…' : 'Zapisz'}
+                {saving ? t('common.saving') : t('common.save')}
               </button>
             </div>
           )}
         </div>
       </section>
 
-      {/* Bio */}
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-          Bio
+          {t('profile.bio')}
         </div>
         {editing ? (
           <textarea
@@ -457,35 +461,30 @@ export default function ProfilePage() {
             onChange={(e) => setDraftBio(e.target.value)}
             rows={4}
             maxLength={500}
-            placeholder="Opowiedz coś o swojej drodze artystycznej, stylu, inspiracjach…"
+            placeholder={t('profile.bioPlaceholder')}
             className="w-full resize-none rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
           />
         ) : (
           <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-            {bio || (
-              <span className="text-ink-muted">
-                Brak bio. Kliknij <strong>Edytuj profil</strong>, aby dodać.
-              </span>
-            )}
+            {bio || <span className="text-ink-muted">{t('profile.noBio')}</span>}
           </p>
         )}
       </section>
 
-      {/* Stats: Ranga / Średnia / Seria */}
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Award size={14} strokeWidth={1.75} />
-            Ranga
+            {t('stats.rank')}
           </div>
-          <div className="mt-2 font-serif text-2xl text-ink">{rank.name}</div>
-          <div className="mt-1 text-xs text-ink-muted">{rank.description}</div>
+          <div className="mt-2 font-serif text-2xl text-ink">{rankName}</div>
+          <div className="mt-1 text-xs text-ink-muted">{rankDescription}</div>
         </div>
 
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
-            Średnia
+            {t('stats.average')}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span
@@ -511,13 +510,15 @@ export default function ProfilePage() {
               strokeWidth={1.75}
               style={{ color: streakColor }}
             />
-            Seria dni
+            {t('stats.streak')}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-serif text-4xl font-medium text-ink">
               {streak.count}
             </span>
-            <span className="font-mono text-xs text-ink-muted">dni</span>
+            <span className="font-mono text-xs text-ink-muted">
+              {t('stats.days')}
+            </span>
           </div>
           <div className="mt-1 text-xs" style={{ color: streakColor }}>
             {streakLabel}
@@ -525,12 +526,11 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {/* Skill bars */}
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">Umiejętności</h2>
+          <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            mentor · live
+            {t('profile.mentorLive')}
           </span>
         </div>
         <div className="space-y-6">
@@ -540,34 +540,36 @@ export default function ProfilePage() {
         </div>
       </section>
 
-      {/* Twoje posty — publikacje w społeczności */}
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">Twoje posty</h2>
+          <h2 className="font-serif text-2xl text-ink">
+            {t('profile.yourPosts')}
+          </h2>
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
             {postsLoading
-              ? 'wczytuję…'
-              : `${myPosts.length} ${
-                  myPosts.length === 1 ? 'publikacja' : 'publikacji'
-                }`}
+              ? t('common.loading')
+              : myPosts.length === 1
+              ? t('profile.publicationOne')
+              : t('profile.publicationMany', { n: myPosts.length })}
           </span>
         </div>
 
         {postsError && (
           <div className="mb-4 rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
-            <strong className="text-accent">Błąd:</strong> {postsError}
+            <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
+            {postsError}
           </div>
         )}
 
         {postsLoading ? (
-          <p className="text-sm text-ink-muted">Ładowanie postów…</p>
+          <p className="text-sm text-ink-muted">{t('profile.loadingPosts')}</p>
         ) : myPosts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-surface/40 px-6 py-10 text-center">
-            <p className="font-serif text-lg text-ink">Nic jeszcze nie ma</p>
+            <p className="font-serif text-lg text-ink">
+              {t('profile.noPostsTitle')}
+            </p>
             <p className="mt-1 text-sm text-ink-muted">
-              Dodaj pracę w zakładce{' '}
-              <span className="text-ink">Społeczność</span>, żeby pojawiła się
-              tutaj.
+              {t('profile.noPostsDesc')}
             </p>
           </div>
         ) : (
@@ -586,13 +588,13 @@ export default function ProfilePage() {
                   <div className="flex gap-3">
                     <Link
                       href={`/p/${post.id}`}
-                      aria-label="Otwórz post"
+                      aria-label={t('social.openPost')}
                       className="shrink-0 transition hover:opacity-90"
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={post.image_data}
-                        alt={post.caption ?? 'Praca'}
+                        alt={post.caption ?? t('common.work')}
                         loading="lazy"
                         decoding="async"
                         className="h-20 w-20 rounded-xl border border-line/60 object-cover"
@@ -605,7 +607,7 @@ export default function ProfilePage() {
                           href={`/p/${post.id}`}
                           className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted transition hover:text-ink"
                         >
-                          {timeAgo(post.created_at)}
+                          {timeAgo(post.created_at, language)}
                         </Link>
                         {!isEditing && (
                           <div className="flex shrink-0 gap-1">
@@ -613,8 +615,8 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => startEditPost(post)}
                               disabled={busy}
-                              aria-label="Edytuj opis posta"
-                              title="Edytuj opis"
+                              aria-label={t('profile.editPostAria')}
+                              title={t('profile.editPostAria')}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/70 text-ink-muted transition hover:bg-surface-2 hover:text-ink disabled:opacity-40"
                             >
                               <Pencil size={13} strokeWidth={1.75} />
@@ -623,8 +625,8 @@ export default function ProfilePage() {
                               type="button"
                               onClick={() => removePost(post.id)}
                               disabled={busy}
-                              aria-label="Usuń post"
-                              title="Usuń post"
+                              aria-label={t('profile.deletePostAria')}
+                              title={t('profile.deletePostAria')}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface/70 text-ink-muted transition hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:opacity-40"
                             >
                               {isDeleting ? (
@@ -644,7 +646,7 @@ export default function ProfilePage() {
                             onChange={(e) => setDraftCaption(e.target.value)}
                             rows={3}
                             maxLength={500}
-                            placeholder="Opis pracy (opcjonalny)…"
+                            placeholder={t('profile.captionPlaceholder')}
                             className="w-full resize-none rounded-xl border border-line bg-surface/80 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
                           />
                           <div className="flex gap-2">
@@ -659,7 +661,7 @@ export default function ProfilePage() {
                               ) : (
                                 <Check size={12} strokeWidth={2.5} />
                               )}
-                              {isSaving ? 'Zapisuję…' : 'Zapisz'}
+                              {isSaving ? t('common.saving') : t('common.save')}
                             </button>
                             <button
                               type="button"
@@ -668,18 +670,20 @@ export default function ProfilePage() {
                               className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2 disabled:opacity-40"
                             >
                               <X size={12} strokeWidth={2} />
-                              Anuluj
+                              {t('common.cancel')}
                             </button>
                           </div>
                           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
-                            zdjęcie i ocena mentora pozostają bez zmian
+                            {t('profile.captionNote')}
                           </p>
                         </div>
                       ) : (
                         <Link href={`/p/${post.id}`} className="block">
                           <p className="line-clamp-3 break-words text-sm text-ink">
                             {post.caption || (
-                              <span className="text-ink-muted">bez opisu</span>
+                              <span className="text-ink-muted">
+                                {t('profile.noCaption')}
+                              </span>
                             )}
                           </p>
                         </Link>

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { useI18n } from '@/lib/i18n/context';
 
 interface Work {
   id: string;
@@ -46,6 +47,7 @@ function translateError(message: string): string {
 }
 
 function GalleryImage({ src, alt }: { src: string; alt: string }) {
+  const { t } = useI18n();
   const [state, setState] = useState<'loading' | 'loaded' | 'error'>('loading');
   const [attempt, setAttempt] = useState(0);
 
@@ -59,8 +61,8 @@ function GalleryImage({ src, alt }: { src: string; alt: string }) {
         }}
         className="flex aspect-square w-full flex-col items-center justify-center gap-1 bg-surface-2 text-xs text-ink-muted transition hover:bg-surface-2/70"
       >
-        <span>Nie udało się załadować</span>
-        <span className="text-[10px] underline">Ponów</span>
+        <span>{t('gallery.imageError')}</span>
+        <span className="text-[10px] underline">{t('common.retry')}</span>
       </button>
     );
   }
@@ -88,6 +90,7 @@ function GalleryImage({ src, alt }: { src: string; alt: string }) {
 }
 
 export default function GalleryPage() {
+  const { t } = useI18n();
   const [works, setWorks] = useState<Work[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -156,20 +159,20 @@ export default function GalleryPage() {
     <div className="space-y-10">
       <header className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 03
+          {t('gallery.module')}
         </p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          Galeria prac
+          {t('gallery.title')}
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Zdjęcia trafiają tu automatycznie, gdy wyślesz je mentorowi w czacie.
-          Każda praca ma opinię mentora i oceny 1/10 w 6 kategoriach.
+          {t('gallery.subtitle')}
         </p>
       </header>
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
-          <strong className="text-accent">Błąd:</strong> {error}
+          <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
+          {error}
         </div>
       )}
 
@@ -184,10 +187,11 @@ export default function GalleryPage() {
         </div>
       ) : isEmpty ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
-          <p className="font-serif text-xl text-ink">Pusta galeria</p>
+          <p className="font-serif text-xl text-ink">
+            {t('gallery.emptyTitle')}
+          </p>
           <p className="mt-1 text-sm text-ink-muted">
-            Wyślij pierwsze zdjęcie do mentora w zakładce Chat — pojawi się tu
-            automatycznie.
+            {t('gallery.emptyDesc')}
           </p>
         </div>
       ) : (
@@ -209,13 +213,13 @@ export default function GalleryPage() {
                     </span>
                   ) : (
                     <span className="block text-[10px] uppercase tracking-[0.15em] text-ink-muted/60">
-                      bez opinii mentora
+                      {t('gallery.noReview')}
                     </span>
                   )}
                 </div>
                 <button
                   onClick={() => remove(w.id)}
-                  aria-label={`Usuń ${w.name}`}
+                  aria-label={t('gallery.removeAria', { name: w.name })}
                   className="absolute right-2 top-2 rounded-full bg-canvas/80 p-2 text-ink-muted opacity-0 backdrop-blur-sm transition group-hover:opacity-100 hover:text-primary"
                 >
                   <Trash2 size={14} />
@@ -232,7 +236,9 @@ export default function GalleryPage() {
                 className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-5 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
               >
                 {loadingMore && <Loader2 size={14} className="animate-spin" />}
-                {loadingMore ? 'Wczytuję…' : 'Pokaż więcej'}
+                {loadingMore
+                  ? t('common.loading')
+                  : t('gallery.showMore')}
               </button>
             </div>
           )}

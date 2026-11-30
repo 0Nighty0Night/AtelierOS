@@ -6,9 +6,11 @@ import { useParams } from 'next/navigation';
 import { ArrowLeft, MessageCircle, User } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
 import { PostRecord, loadPost } from '@/lib/community-client';
+import { useI18n } from '@/lib/i18n/context';
 
 export default function PostPage() {
   const params = useParams<{ id: string }>();
+  const { t } = useI18n();
   const postId = params?.id;
 
   const [post, setPost] = useState<PostRecord | null>(null);
@@ -28,7 +30,7 @@ export default function PostPage() {
   }, [postId]);
 
   if (!loaded) {
-    return <div className="text-sm text-ink-muted">Ładowanie posta…</div>;
+    return <div className="text-sm text-ink-muted">{t('post.loading')}</div>;
   }
 
   if (!post) {
@@ -38,11 +40,9 @@ export default function PostPage() {
           href="/community"
           className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
         >
-          <ArrowLeft size={14} strokeWidth={1.75} /> Społeczność
+          <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
-        <p className="text-sm text-ink-muted">
-          Nie znaleziono posta — mógł zostać usunięty.
-        </p>
+        <p className="text-sm text-ink-muted">{t('post.notFound')}</p>
       </div>
     );
   }
@@ -54,20 +54,20 @@ export default function PostPage() {
           href="/community"
           className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
         >
-          <ArrowLeft size={14} strokeWidth={1.75} /> Społeczność
+          <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
         <p className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
           <MessageCircle size={12} strokeWidth={1.75} />
-          Post · komentarze
+          {t('post.module')}
         </p>
         <p className="text-sm text-ink-muted">
-          Autor:{' '}
+          {t('post.author')}{' '}
           <Link
             href={`/u/${post.user_id}`}
             className="inline-flex items-center gap-1 text-ink transition hover:text-primary"
           >
             <User size={12} strokeWidth={1.75} />
-            {post.author.display_name ?? 'Artysta'}
+            {post.author.display_name ?? t('common.artist')}
           </Link>
         </p>
       </header>

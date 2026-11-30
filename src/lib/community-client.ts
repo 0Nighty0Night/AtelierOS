@@ -3,6 +3,8 @@
 import { createClient } from '@/lib/supabase/client';
 import { Skill } from '@/lib/types';
 import { DEFAULT_SKILLS } from './defaults';
+import type { Language } from './i18n/types';
+import { translate } from './i18n';
 
 export interface PostAuthor {
   id: string;
@@ -127,17 +129,19 @@ export function sumDelta(deltas: SkillDelta[]): number {
   return deltas.reduce((acc, d) => acc + d.delta, 0);
 }
 
-export function timeAgo(iso: string): string {
+export function timeAgo(iso: string, language: Language = 'pl'): string {
   const ms = Date.now() - new Date(iso).getTime();
   const s = Math.floor(ms / 1000);
-  if (s < 60) return 'teraz';
+  if (s < 60) return translate(language, 'time.now');
   const m = Math.floor(s / 60);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return translate(language, 'time.min', { n: m });
   const h = Math.floor(m / 60);
-  if (h < 24) return `${h} h`;
+  if (h < 24) return translate(language, 'time.hour', { n: h });
   const d = Math.floor(h / 24);
-  if (d < 7) return `${d} d`;
-  return new Date(iso).toLocaleDateString('pl-PL');
+  if (d < 7) return translate(language, 'time.day', { n: d });
+  return new Date(iso).toLocaleDateString(
+    language === 'pl' ? 'pl-PL' : 'en-US'
+  );
 }
 
 const MAX_INPUT_SIZE = 20 * 1024 * 1024;
