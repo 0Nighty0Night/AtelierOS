@@ -68,7 +68,8 @@ export default function CommunityPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | null>(null);
-  const [sort, setSort] = useState<FeedSort>('new');
+  // "Gorące" jest domyślnym widokiem — to najbardziej "feedowy" tryb (ranking).
+  const [sort, setSort] = useState<FeedSort>('hot');
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState('');
@@ -89,7 +90,8 @@ export default function CommunityPage() {
       setFeed(result.posts);
       setFeedError(result.error);
       setCursor(result.next_cursor);
-      setHasMore(!!result.next_cursor && sort === 'new');
+      // for "hot" and "new" server returns next_cursor; "random" is one-shot.
+      setHasMore(!!result.next_cursor);
       setLoading(false);
     });
     return () => {
@@ -98,7 +100,7 @@ export default function CommunityPage() {
   }, [sort]);
 
   const loadMore = useCallback(async () => {
-    if (loadingMore || !hasMore || !cursor || sort !== 'new') return;
+    if (loadingMore || !hasMore || !cursor) return;
     setLoadingMore(true);
     const result = await loadFeed(sort, PAGE_SIZE, cursor);
     if (result.error) {
@@ -106,15 +108,21 @@ export default function CommunityPage() {
       setHasMore(false);
       return;
     }
-    setFeed((prev) => [...prev, ...result.posts]);
+    // Dedupe po `id` — ranking "hot" może się przesuwać w trakcie scrollowania,
+    // więc ta sama praca może wrócić z sąsiedniej strony.
+    setFeed((prev) => {
+      const seen = new Set(prev.map((p) => p.id));
+      const fresh = result.posts.filter((p) => !seen.has(p.id));
+      return [...prev, ...fresh];
+    });
     setCursor(result.next_cursor);
     setHasMore(!!result.next_cursor);
     setLoadingMore(false);
   }, [loadingMore, hasMore, cursor, sort]);
 
-  // Infinite scroll dla "new" (hot/random są niedeterministyczne).
+  // Infinite scroll dla "hot" i "new" ("random" jest niedeterministyczne).
   useEffect(() => {
-    if (!hasMore || sort !== 'new') return;
+    if (!hasMore || sort === 'random') return;
     const el = sentinelRef.current;
     if (!el) return;
     const observer = new IntersectionObserver(

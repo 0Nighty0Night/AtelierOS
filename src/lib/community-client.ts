@@ -230,7 +230,7 @@ export async function updateGalleryReview(input: {
 }
 
 export async function loadFeed(
-  sort: FeedSort = 'new',
+  sort: FeedSort = 'hot',
   limit = 40,
   cursor: string | null = null
 ): Promise<FeedResult> {
@@ -239,7 +239,15 @@ export async function loadFeed(
       sort,
       limit: String(limit),
     });
-    if (cursor) params.set('before', cursor);
+    if (cursor) {
+      if (sort === 'new') {
+        // Cursor paginacji chronologicznej = ISO timestamp ostatniego posta.
+        params.set('before', cursor);
+      } else if (sort === 'hot') {
+        // Cursor paginacji rankingu = kolejny offset.
+        params.set('offset', cursor);
+      }
+    }
 
     const res = await fetch(`/api/posts?${params.toString()}`);
     if (!res.ok) {

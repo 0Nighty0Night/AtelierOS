@@ -52,11 +52,21 @@ export async function GET(req: Request) {
   // Ma sens wyłącznie dla sortowania chronologicznego ("new").
   const before = url.searchParams.get('before');
 
+  // Offset paginacji — używany dla "hot". Ranking score się zmienia w czasie,
+  // więc stronicujemy po pozycji w aktualnym posortowanym oknie; klient
+  // dedupuje po `id` na wypadek przesunięcia.
+  const rawOffset = Number(url.searchParams.get('offset') ?? '0');
+  const offset =
+    Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+
   const admin = createServiceClient();
 
+  // Dla "hot" okno pool musi pokryć offset + limit (z zapasem), żeby sort
+  // widział kandydatów poza już zwróconymi stronami. Sufit = 500, żeby koszt
+  // pozostał przewidywalny — po jego przekroczeniu zwracamy pusty `next_cursor`.
   const poolSize =
     sort === 'hot'
-      ? Math.min(200, Math.max(limit * 4, 60))
+      ? Math.min(500, Math.max(offset + limit * 4, 60))
       : sort === 'random'
       ? Math.min(300, Math.max(limit * 6, 60))
       : limit;
@@ -164,12 +174,17 @@ export async function GET(req: Request) {
     ordered = shuffle(enriched);
   }
 
-  const page = ordered.slice(0, limit);
+  const page = ordered.slice(offset, offset + limit);
 
-  const next_cursor =
-    sort === 'new' && page.length === limit
-      ? (page[page.length - 1].created_at as string)
-      : null;
+  let next_cursor: string | null = null;
+  if (page.length === limit) {
+    if (sort === 'new') {
+      next_cursor = page[page.length - 1].created_at as string;
+    } else if (sort === 'hot') {
+      // Dla "hot" kursor to kolejny offset — klient odeśle go jako `?offset=`.
+      next_cursor = String(offset + limit);
+    }
+  }
 
   return NextResponse.json({ posts: page, next_cursor });
 }
