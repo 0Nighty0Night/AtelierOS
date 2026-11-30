@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, MessageCircle, User } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
 import { PostRecord, loadPost } from '@/lib/community-client';
@@ -10,6 +10,7 @@ import { useI18n } from '@/lib/i18n/context';
 
 export default function PostPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const { t } = useI18n();
   const postId = params?.id;
 
@@ -72,7 +73,12 @@ export default function PostPage() {
         </p>
       </header>
 
-      <PostCard post={post} defaultCommentsOpen />
+      <PostCard
+        post={post}
+        variant="detail"
+        defaultCommentsOpen
+        onDeleted={() => router.push('/community')}
+      />
     </div>
   );
 }

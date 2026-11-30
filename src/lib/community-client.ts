@@ -38,6 +38,7 @@ export type FeedSort = 'new' | 'hot' | 'random';
 export interface FeedResult {
   posts: PostRecord[];
   error: string | null;
+  next_cursor: string | null;
 }
 
 export interface PublicProfile {
@@ -228,25 +229,39 @@ export async function updateGalleryReview(input: {
   }
 }
 
-export async function loadFeed(sort: FeedSort = 'new'): Promise<FeedResult> {
+export async function loadFeed(
+  sort: FeedSort = 'new',
+  limit = 40,
+  cursor: string | null = null
+): Promise<FeedResult> {
   try {
-    const res = await fetch(
-      `/api/posts?sort=${encodeURIComponent(sort)}&limit=40`
-    );
+    const params = new URLSearchParams({
+      sort,
+      limit: String(limit),
+    });
+    if (cursor) params.set('before', cursor);
+
+    const res = await fetch(`/api/posts?${params.toString()}`);
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
       const raw =
         typeof data?.error === 'string'
           ? data.error
           : `HTTP ${res.status} ${res.statusText}`;
-      return { posts: [], error: describeError(raw) };
+      return { posts: [], error: describeError(raw), next_cursor: null };
     }
     const data = await res.json();
-    return { posts: (data.posts ?? []) as PostRecord[], error: null };
+    return {
+      posts: (data.posts ?? []) as PostRecord[],
+      error: null,
+      next_cursor:
+        typeof data?.next_cursor === 'string' ? data.next_cursor : null,
+    };
   } catch (e) {
     return {
       posts: [],
       error: e instanceof Error ? e.message : 'Błąd sieci',
+      next_cursor: null,
     };
   }
 }

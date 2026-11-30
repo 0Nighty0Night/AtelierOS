@@ -41,14 +41,22 @@ export async function GET(req: Request) {
   const sortParam = (url.searchParams.get('sort') ?? 'new') as FeedSort;
   const sort: FeedSort =
     sortParam === 'hot' || sortParam === 'random' ? sortParam : 'new';
-  const limit = Math.min(100, Number(url.searchParams.get('limit') ?? '40'));
+
+  const rawLimit = Number(url.searchParams.get('limit') ?? '40');
+  const limit =
+    Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(100, Math.floor(rawLimit))
+      : 40;
+
+  // Cursor paginacji — ISO timestamp ostatniego posta z poprzedniej strony.
+  // Ma sens wyłącznie dla sortowania chronologicznego ("new").
+  const before = url.searchParams.get('before');
 
   const admin = createServiceClient();
 
-  // Dla "gorących" i "losowych" bierzemy szerszą pulę i sortujemy w JS.
   const poolSize =
     sort === 'hot'
-      ? 200
+      ? Math.min(200, Math.max(limit * 4, 60))
       : sort === 'random'
       ? Math.min(300, Math.max(limit * 6, 60))
       : limit;
@@ -61,6 +69,10 @@ export async function GET(req: Request) {
 
   if (mineParam === '1') query = query.eq('user_id', user.id);
   else if (userIdParam) query = query.eq('user_id', userIdParam);
+
+  if (before && sort === 'new') {
+    query = query.lt('created_at', before);
+  }
 
   const { data: posts, error } = await query;
   if (error) {
@@ -143,12 +155,21 @@ export async function GET(req: Request) {
     ordered = [...enriched].sort((a, b) => {
       const diff = score(b.id as string) - score(a.id as string);
       if (diff !== 0) return diff;
-      return new Date(b.created_at as string).getTime() -
-        new Date(a.created_at as string).getTime();
+      return (
+        new Date(b.created_at as string).getTime() -
+        new Date(a.created_at as string).getTime()
+      );
     });
   } else if (sort === 'random') {
     ordered = shuffle(enriched);
   }
 
-  return NextResponse.json({ posts: ordered.slice(0, limit) });
+  const page = ordered.slice(0, limit);
+
+  const next_cursor =
+    sort === 'new' && page.length === limit
+      ? (page[page.length - 1].created_at as string)
+      : null;
+
+  return NextResponse.json({ posts: page, next_cursor });
 }

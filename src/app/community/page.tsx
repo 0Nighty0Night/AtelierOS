@@ -1,8 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Flame, Plus, Search, Shuffle, Sparkles, X } from 'lucide-react';
+import {
+  Flame,
+  Loader2,
+  Plus,
+  Search,
+  Shuffle,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { PostCard } from '@/components/post-card';
 import {
   FeedSort,
@@ -19,30 +27,69 @@ const FEED_SORTS: {
   labelKey: TranslationKey;
   icon: typeof Flame;
 }[] = [
-  { id: 'hot', labelKey: 'community.sortHot', icon: Flame },
   { id: 'new', labelKey: 'community.sortNew', icon: Sparkles },
+  { id: 'hot', labelKey: 'community.sortHot', icon: Flame },
   { id: 'random', labelKey: 'community.sortRandom', icon: Shuffle },
 ];
+
+const PAGE_SIZE = 40;
+
+function FeedSkeleton() {
+  return (
+    <div className="space-y-6">
+      {[0, 1, 2].map((i) => (
+        <div
+          key={i}
+          className="overflow-hidden rounded-3xl border border-line bg-surface/70"
+        >
+          <div className="flex items-center gap-3 px-4 py-3">
+            <div className="h-9 w-9 animate-pulse rounded-full bg-surface-2" />
+            <div className="space-y-1.5">
+              <div className="h-3 w-24 animate-pulse rounded bg-surface-2" />
+              <div className="h-2 w-12 animate-pulse rounded bg-surface-2" />
+            </div>
+          </div>
+          <div className="aspect-square w-full animate-pulse bg-surface-2" />
+          <div className="space-y-2 p-4">
+            <div className="h-3 w-2/3 animate-pulse rounded bg-surface-2" />
+            <div className="h-3 w-1/3 animate-pulse rounded bg-surface-2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function CommunityPage() {
   const { t } = useI18n();
   const [feed, setFeed] = useState<PostRecord[]>([]);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [cursor, setCursor] = useState<string | null>(null);
   const [sort, setSort] = useState<FeedSort>('new');
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
+  // Initial load + sort change.
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    loadFeed(sort).then((result) => {
+    setFeed([]);
+    setCursor(null);
+    setHasMore(false);
+    setFeedError(null);
+    loadFeed(sort, PAGE_SIZE, null).then((result) => {
       if (cancelled) return;
       setFeed(result.posts);
       setFeedError(result.error);
+      setCursor(result.next_cursor);
+      setHasMore(!!result.next_cursor && sort === 'new');
       setLoading(false);
     });
     return () => {
@@ -50,6 +97,37 @@ export default function CommunityPage() {
     };
   }, [sort]);
 
+  const loadMore = useCallback(async () => {
+    if (loadingMore || !hasMore || !cursor || sort !== 'new') return;
+    setLoadingMore(true);
+    const result = await loadFeed(sort, PAGE_SIZE, cursor);
+    if (result.error) {
+      setLoadingMore(false);
+      setHasMore(false);
+      return;
+    }
+    setFeed((prev) => [...prev, ...result.posts]);
+    setCursor(result.next_cursor);
+    setHasMore(!!result.next_cursor);
+    setLoadingMore(false);
+  }, [loadingMore, hasMore, cursor, sort]);
+
+  // Infinite scroll dla "new" (hot/random są niedeterministyczne).
+  useEffect(() => {
+    if (!hasMore || sort !== 'new') return;
+    const el = sentinelRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) loadMore();
+      },
+      { rootMargin: '400px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [hasMore, sort, loadMore]);
+
+  // Search
   useEffect(() => {
     if (!searchOpen) return;
     const trimmed = query.trim();
@@ -73,6 +151,10 @@ export default function CommunityPage() {
     setSearchOpen(false);
     setQuery('');
     setResults([]);
+  }
+
+  function handleDeleted(id: string) {
+    setFeed((prev) => prev.filter((p) => p.id !== id));
   }
 
   return (
@@ -215,7 +297,7 @@ export default function CommunityPage() {
           <p>{feedError}</p>
         </div>
       ) : loading ? (
-        <div className="text-sm text-ink-muted">{t('common.loading')}</div>
+        <FeedSkeleton />
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
           <p className="font-serif text-xl text-ink">
@@ -235,8 +317,18 @@ export default function CommunityPage() {
       ) : (
         <div className="space-y-6">
           {feed.map((p) => (
-            <PostCard key={p.id} post={p} />
+            <PostCard key={p.id} post={p} onDeleted={handleDeleted} />
           ))}
+
+          {hasMore && (
+            <div ref={sentinelRef} className="flex justify-center py-4">
+              {loadingMore ? (
+                <Loader2 size={20} className="animate-spin text-ink-muted" />
+              ) : (
+                <span className="h-1 w-1" />
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>

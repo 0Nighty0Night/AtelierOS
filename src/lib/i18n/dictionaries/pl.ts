@@ -26,6 +26,7 @@ export const plDictionary: Dictionary = {
   'common.artist': 'Artysta',
   'common.work': 'Praca',
   'common.noResults': 'Brak wyników.',
+  'common.more': 'więcej',
 
   // ---- Relative time ----
   'time.now': 'teraz',
@@ -354,6 +355,20 @@ export const plDictionary: Dictionary = {
   'postCard.addCommentAria': 'Dodaj komentarz',
   'postCard.likeAria': 'Polub pracę',
   'postCard.unlikeAria': 'Usuń polubienie',
+  'postCard.menuAria': 'Opcje posta',
+  'postCard.copyLink': 'Kopiuj link',
+  'postCard.copied': 'Link skopiowany',
+  'postCard.openPost': 'Otwórz post',
+  'postCard.deletePost': 'Usuń post',
+  'postCard.confirmDelete': 'Usunąć ten post? Tej operacji nie da się cofnąć.',
+  'postCard.showReview': 'Pokaż opinię mentora',
+  'postCard.hideReview': 'Ukryj opinię mentora',
+  'postCard.viewComments': 'Zobacz komentarze ({n})',
+  'postCard.likesOne': '1 polubienie',
+  'postCard.likesFew': '{n} polubienia',
+  'postCard.likesMany': '{n} polubień',
+  'postCard.commentsAria': 'Komentarze',
+  'postCard.shareAria': 'Udostępnij',
 
   // ---- New post page ----
   'communityNew.title': 'Nowa praca',

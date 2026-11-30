@@ -30,6 +30,7 @@ const en = {
   'common.artist': 'Artist',
   'common.work': 'Work',
   'common.noResults': 'No results.',
+  'common.more': 'more',
 
   // ---- Relative time ----
   'time.now': 'now',
@@ -357,6 +358,20 @@ const en = {
   'postCard.addCommentAria': 'Add comment',
   'postCard.likeAria': 'Like this work',
   'postCard.unlikeAria': 'Remove like',
+  'postCard.menuAria': 'Post options',
+  'postCard.copyLink': 'Copy link',
+  'postCard.copied': 'Link copied',
+  'postCard.openPost': 'Open post',
+  'postCard.deletePost': 'Delete post',
+  'postCard.confirmDelete': 'Delete this post? This cannot be undone.',
+  'postCard.showReview': 'Show mentor review',
+  'postCard.hideReview': 'Hide mentor review',
+  'postCard.viewComments': 'View comments ({n})',
+  'postCard.likesOne': '1 like',
+  'postCard.likesFew': '{n} likes',
+  'postCard.likesMany': '{n} likes',
+  'postCard.commentsAria': 'Comments',
+  'postCard.shareAria': 'Share',
 
   // ---- New post page ----
   'communityNew.title': 'New work',
