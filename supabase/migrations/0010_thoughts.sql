@@ -7,7 +7,7 @@ create table if not exists public.thoughts (
   user_id uuid not null references auth.users(id) on delete cascade,
   content text not null,
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '24 hours'),
+  expires_at timestamptz not null default now() + interval '24 hours',
   constraint thoughts_content_length_chk
     check (char_length(content) between 1 and 200)
 );
