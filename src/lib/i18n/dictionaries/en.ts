@@ -195,6 +195,11 @@ const en = {
   'chat.loadingMentor': 'Loading mentor…',
   'chat.skipNotImage': 'Skipping file: not an image.',
   'chat.skipTooLarge': 'Skipping file: over 20 MB.',
+  'chat.workType.label': 'Work type',
+  'chat.workType.finished': 'Finished',
+  'chat.workType.wip': 'WIP',
+  'chat.workType.exercise': 'Exercise',
+  'chat.workType.hint': 'Skill bars update only for finished work.',
 
   // ---- Stats ----
   'stats.module': 'Module · 01',

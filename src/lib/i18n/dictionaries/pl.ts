@@ -192,6 +192,11 @@ export const plDictionary: Dictionary = {
   'chat.loadingMentor': 'Ładowanie mentora…',
   'chat.skipNotImage': 'Pomijam plik: to nie jest obraz.',
   'chat.skipTooLarge': 'Pomijam plik: przekracza 20 MB.',
+  'chat.workType.label': 'Typ pracy',
+  'chat.workType.finished': 'Skończona',
+  'chat.workType.wip': 'WIP',
+  'chat.workType.exercise': 'Ćwiczenie',
+  'chat.workType.hint': 'Paski aktualizują się tylko dla skończonej pracy.',
 
   // ---- Stats ----
   'stats.module': 'Moduł · 01',
