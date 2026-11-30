@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   Check,
   KeyRound,
+  Languages,
   Palette,
   RotateCcw,
   Trash2,
@@ -14,6 +15,8 @@ import { useTheme } from '@/components/theme-provider';
 import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { useI18n } from '@/lib/i18n/context';
 
 type Provider = 'gemini' | 'groq';
 
@@ -44,6 +47,7 @@ const GROQ_MODELS = [
 
 export default function SettingsPage() {
   const { theme, themes, custom, setTheme, updateCustom } = useTheme();
+  const { t } = useI18n();
 
   const [provider, setProvider] = useState<Provider>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-3.8-flash');
@@ -299,6 +303,17 @@ export default function SettingsPage() {
         </p>
       </header>
 
+      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Languages size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.language')}
+          </h2>
+        </div>
+        <LanguageSwitcher layout="stacked" />
+        <p className="text-xs text-ink-muted">{t('language.hint')}</p>
+      </section>
+
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
@@ -550,12 +565,12 @@ export default function SettingsPage() {
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {themes.map((t) => {
-            const active = t.id === theme.id;
+          {themes.map((th) => {
+            const active = th.id === theme.id;
             return (
               <button
-                key={t.id}
-                onClick={() => setTheme(t.id)}
+                key={th.id}
+                onClick={() => setTheme(th.id)}
                 aria-pressed={active}
                 className={[
                   'group relative overflow-hidden rounded-2xl border p-4 text-left transition',
@@ -566,13 +581,15 @@ export default function SettingsPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-serif text-lg text-ink">{t.name}</div>
+                    <div className="font-serif text-lg text-ink">
+                      {th.name}
+                    </div>
                     <div className="mt-0.5 text-xs text-ink-muted">
                       <span className="uppercase tracking-wider">
-                        {t.mode === 'dark' ? 'ciemny' : 'jasny'}
+                        {th.mode === 'dark' ? 'ciemny' : 'jasny'}
                       </span>
                       <span> · </span>
-                      <span>{t.description}</span>
+                      <span>{th.description}</span>
                     </div>
                   </div>
                   {active && (
@@ -585,22 +602,22 @@ export default function SettingsPage() {
                 <div className="mt-4 flex items-center gap-2">
                   <span
                     className="h-6 w-6 rounded-full ring-1 ring-black/10"
-                    style={{ background: t.primary }}
+                    style={{ background: th.primary }}
                   />
                   <span
                     className="h-6 w-6 rounded-full ring-1 ring-black/10"
-                    style={{ background: t.accent }}
+                    style={{ background: th.accent }}
                   />
                   <span
                     className="ml-1 h-2 flex-1 rounded-full"
                     style={{
-                      background: `linear-gradient(90deg, ${t.primary}, ${t.accent})`,
+                      background: `linear-gradient(90deg, ${th.primary}, ${th.accent})`,
                     }}
                   />
                   <span
                     className="h-6 w-6 rounded-full ring-1 ring-black/10"
                     style={{
-                      background: t.mode === 'dark' ? '#0d0c0b' : '#f4efe5',
+                      background: th.mode === 'dark' ? '#0d0c0b' : '#f4efe5',
                     }}
                   />
                 </div>
