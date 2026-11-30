@@ -42,14 +42,28 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const applyPendingGeminiKey = useCallback(async () => {
+    const pending = sessionStorage.getItem(PENDING_KEY);
+    if (!pending) return;
+
     try {
-      const pending = sessionStorage.getItem(PENDING_KEY);
-      if (!pending) return;
-      await fetch('/api/profile/gemini-key', {
+      // `provider` MUSI być jawne — route /api/profile/gemini-key odrzuca
+      // (400) żądania bez providera. Ścieżka `PENDING_KEY` zawsze dotyczy
+      // klucza Gemini (tylko takie pole jest w formularzu rejestracji),
+      // ale klucz musi być jawnie zadeklarowany, nie domyślany.
+      const res = await fetch('/api/profile/gemini-key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey: pending }),
+        body: JSON.stringify({ provider: 'gemini', apiKey: pending }),
       });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        console.error(
+          '[session-provider] gemini-key save failed:',
+          data?.error ?? res.status
+        );
+      }
+    } catch (err) {
+      console.error('[session-provider] gemini-key save error:', err);
     } finally {
       sessionStorage.removeItem(PENDING_KEY);
     }
