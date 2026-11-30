@@ -207,6 +207,11 @@ const en = {
   'stats.title': 'Skill diagnostics',
   'stats.subtitle':
     'Your starting baseline on a 0–100 scale. Bars are updated only by the AI mentor — automatically after each submitted work photo.',
+  'stats.greetingMorning': 'Good morning',
+  'stats.greetingAfternoon': 'Hey',
+  'stats.greetingEvening': 'Good evening',
+  'stats.greetingNight': 'Late atelier',
+  'stats.friendsThoughtsTitle': "Friends' thoughts",
   'stats.rank': 'Rank',
   'stats.average': 'Average',
   'stats.streak': 'Day streak',
@@ -223,7 +228,7 @@ const en = {
   'stats.actionTask': "Today's task",
   'stats.actionWip': 'WIP review',
   'stats.actionIdea': 'Character idea',
-  'stats.lastWork': 'last work',
+  'stats.lastWork': 'Latest work',
 
   // ---- Gallery ----
   'gallery.module': 'Module · 04',
@@ -267,6 +272,9 @@ const en = {
   'profile.title': 'Profile',
   'profile.loading': 'Loading profile…',
   'profile.loadingPosts': 'Loading posts…',
+  'profile.loadFailedTitle': 'Could not load the profile',
+  'profile.loadFailedHint':
+    'You are signed in, but the profile could not be read from the database. The most common cause is that migration 0009_profile_artistic.sql has not been run yet. Open Supabase → SQL Editor, paste the whole file, click Run, then try again.',
   'profile.changeBanner': 'Change banner',
   'profile.changeAvatar': 'Change avatar',
   'profile.editProfile': 'Edit profile',
@@ -473,6 +481,32 @@ const en = {
   'social.notifMessage': '{who}: {preview}',
   'social.notifMessageNoPreview': '{who} sent a message.',
   'social.notifDefault': 'New notification.',
+
+  // ---- Thoughts ("myśli", 24h like Messenger/Instagram notes) ----
+  'thoughts.sectionTitle': 'Your thought',
+  'thoughts.profileTitle': 'Thought',
+  'thoughts.composerPlaceholder': 'Share a thought (24h)…',
+  'thoughts.publish': 'Publish',
+  'thoughts.publishing': 'Publishing…',
+  'thoughts.delete': 'Delete thought',
+  'thoughts.remaining': '{time} left',
+  'thoughts.expired': 'expired',
+  'thoughts.hint':
+    'Your friends see it in the Friends panel and on your profile. It disappears after 24 hours.',
+  'thoughts.publishError': 'Could not publish the thought.',
+  'thoughts.deleteError': 'Could not delete the thought.',
+
+  // ---- Friends rail ----
+  'friendsRail.title': 'Friends',
+  'friendsRail.open': 'Open friends panel',
+  'friendsRail.close': 'Close friends panel',
+  'friendsRail.empty':
+    'No friends yet. Send invitations from the Community tab.',
+  'friendsRail.loading': 'Loading friends…',
+  'friendsRail.messageAria': 'Message {name}',
+  'friendsRail.profileAria': 'Open {name} profile',
+  'friendsRail.thoughtNone': 'no thought today',
+  'friendsRail.refresh': 'Refresh friends',
 };
 
 export type Dictionary = { [K in keyof typeof en]: string };

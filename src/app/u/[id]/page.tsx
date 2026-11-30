@@ -21,6 +21,7 @@ import {
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { ProfileIdentity } from '@/components/profile-identity';
+import { ThoughtCard } from '@/components/thought-card';
 import { StatBar } from '@/components/stat-bar';
 import {
   PostRecord,
@@ -34,6 +35,7 @@ import {
   loadFriendRelation,
   sendFriendAction,
 } from '@/lib/social-client';
+import { Thought, loadThought } from '@/lib/thoughts-client';
 import { ta } from '@/lib/artistic-options';
 import { getRank } from '@/lib/ranks';
 import { getStreakStatus, StreakStatus } from '@/lib/streak';
@@ -57,6 +59,7 @@ export default function PublicProfilePage() {
     posts: PostRecord[];
   } | null>(null);
   const [loading, setLoading] = useState(true);
+  const [thought, setThought] = useState<Thought | null>(null);
   const [relation, setRelation] = useState<FriendRelation | null>(null);
   const [relationBusy, setRelationBusy] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -76,6 +79,18 @@ export default function PublicProfilePage() {
   useEffect(() => {
     refresh();
   }, [refresh]);
+
+  // Myśl (24 h) — osobny endpoint, żeby profil nie czekał na jej odczyt.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    loadThought(userId).then((result) => {
+      if (!cancelled) setThought(result);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
 
   const refreshRelation = useCallback(async () => {
     if (!userId) return;
@@ -304,6 +319,8 @@ export default function PublicProfilePage() {
           {toast.text}
         </div>
       )}
+
+      {thought && <ThoughtCard thought={thought} />}
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">

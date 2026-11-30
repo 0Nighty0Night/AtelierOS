@@ -18,6 +18,7 @@ import {
 import { StatBar } from '@/components/stat-bar';
 import { ProfileIdentity } from '@/components/profile-identity';
 import { ProfileCustomizer } from '@/components/profile-customizer';
+import { ThoughtEditor } from '@/components/thought-editor';
 import { getRank } from '@/lib/ranks';
 import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import {
@@ -178,12 +179,8 @@ export default function ProfilePage() {
     // mylącego „Nie znaleziono profilu".
     return (
       <div className="space-y-3 rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm leading-relaxed text-ink">
-        <p className="font-medium">
-          {t('profile.loadFailedTitle')}
-        </p>
-        <p className="text-ink-muted">
-          {t('profile.loadFailedHint')}
-        </p>
+        <p className="font-medium">{t('profile.loadFailedTitle')}</p>
+        <p className="text-ink-muted">{t('profile.loadFailedHint')}</p>
         <button
           type="button"
           onClick={() => {
@@ -228,9 +225,7 @@ export default function ProfilePage() {
       : 'var(--c-ink-muted)';
 
   const rankName = t(`rank.${rank.id}.name` as TranslationKey);
-  const rankDescription = t(
-    `rank.${rank.id}.description` as TranslationKey
-  );
+  const rankDescription = t(`rank.${rank.id}.description` as TranslationKey);
 
   const featuredSkills = profile.featured_skill_keys
     .map((k) => skills.find((s) => s.key === k))
@@ -274,6 +269,8 @@ export default function ProfilePage() {
           </div>
         }
       />
+
+      <ThoughtEditor />
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">

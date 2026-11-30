@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { SocialHub } from '@/components/social-hub';
+import { FriendsRail } from '@/components/friends-rail';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -140,6 +141,8 @@ export function Nav() {
           </div>
         </div>
       </header>
+
+      <FriendsRail />
 
       <nav className="fixed inset-x-0 bottom-0 z-50">
         <div

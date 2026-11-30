@@ -204,6 +204,11 @@ export const plDictionary: Dictionary = {
   'stats.title': 'Diagnostyka umiejętności',
   'stats.subtitle':
     'Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor AI — automatycznie po każdym wysłanym zdjęciu pracy.',
+  'stats.greetingMorning': 'Dzień dobry',
+  'stats.greetingAfternoon': 'Cześć',
+  'stats.greetingEvening': 'Dobry wieczór',
+  'stats.greetingNight': 'Nocna pracownia',
+  'stats.friendsThoughtsTitle': 'Myśli znajomych',
   'stats.rank': 'Ranga',
   'stats.average': 'Średnia',
   'stats.streak': 'Seria dni',
@@ -220,7 +225,7 @@ export const plDictionary: Dictionary = {
   'stats.actionTask': 'Daj zadanie na dziś',
   'stats.actionWip': 'Przegląd WIP',
   'stats.actionIdea': 'Pomysł na postać',
-  'stats.lastWork': 'ostatnia praca',
+  'stats.lastWork': 'Ostatnia praca',
 
   // ---- Gallery ----
   'gallery.module': 'Moduł · 04',
@@ -264,6 +269,9 @@ export const plDictionary: Dictionary = {
   'profile.title': 'Profil',
   'profile.loading': 'Ładowanie profilu…',
   'profile.loadingPosts': 'Ładowanie postów…',
+  'profile.loadFailedTitle': 'Nie udało się wczytać profilu',
+  'profile.loadFailedHint':
+    'Jesteś zalogowany, ale profil nie został odczytany z bazy. Najczęstsza przyczyna: migracja 0009_profile_artistic.sql nie została jeszcze uruchomiona. Otwórz Supabase → SQL Editor, wklej cały plik, kliknij Run i spróbuj ponownie.',
   'profile.changeBanner': 'Zmień banner',
   'profile.changeAvatar': 'Zmień avatar',
   'profile.editProfile': 'Edytuj profil',
@@ -469,4 +477,30 @@ export const plDictionary: Dictionary = {
   'social.notifMessage': '{who}: {preview}',
   'social.notifMessageNoPreview': '{who} wysłał wiadomość.',
   'social.notifDefault': 'Nowe powiadomienie.',
+
+  // ---- Thoughts ("myśli", 24h jak notatki Messenger/Instagram) ----
+  'thoughts.sectionTitle': 'Twoja myśl',
+  'thoughts.profileTitle': 'Myśl',
+  'thoughts.composerPlaceholder': 'Podziel się myślą (24 h)…',
+  'thoughts.publish': 'Opublikuj',
+  'thoughts.publishing': 'Publikuję…',
+  'thoughts.delete': 'Usuń myśl',
+  'thoughts.remaining': 'pozostało {time}',
+  'thoughts.expired': 'wygasła',
+  'thoughts.hint':
+    'Znajomi widzą ją w panelu Znajomi i na Twoim profilu. Znika po 24 godzinach.',
+  'thoughts.publishError': 'Nie udało się opublikować myśli.',
+  'thoughts.deleteError': 'Nie udało się usunąć myśli.',
+
+  // ---- Friends rail ----
+  'friendsRail.title': 'Znajomi',
+  'friendsRail.open': 'Otwórz panel znajomych',
+  'friendsRail.close': 'Zamknij panel znajomych',
+  'friendsRail.empty':
+    'Brak znajomych. Wyślij zaproszenia z zakładki Społeczność.',
+  'friendsRail.loading': 'Ładowanie znajomych…',
+  'friendsRail.messageAria': 'Napisz do {name}',
+  'friendsRail.profileAria': 'Otwórz profil {name}',
+  'friendsRail.thoughtNone': 'brak myśli',
+  'friendsRail.refresh': 'Odśwież listę znajomych',
 };
