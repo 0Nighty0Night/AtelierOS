@@ -6,9 +6,11 @@ import { useRouter } from 'next/navigation';
 import { Chrome, KeyRound, Mail, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { PENDING_KEY } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [password2, setPassword2] = useState('');
@@ -24,11 +26,11 @@ export default function RegisterPage() {
     setSuccess(null);
 
     if (password !== password2) {
-      setError('Hasła nie są takie same.');
+      setError(t('auth.passwordMismatch'));
       return;
     }
     if (password.length < 8) {
-      setError('Hasło musi mieć co najmniej 8 znaków.');
+      setError(t('auth.passwordTooShort'));
       return;
     }
 
@@ -62,9 +64,7 @@ export default function RegisterPage() {
       return;
     }
 
-    setSuccess(
-      'Konto utworzone. Sprawdź skrzynkę i kliknij link potwierdzający.'
-    );
+    setSuccess(t('auth.emailConfirmSent'));
     setLoading(false);
   }
 
@@ -73,7 +73,9 @@ export default function RegisterPage() {
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/stats` },
+      options: {
+        redirectTo: `${window.location.origin}/auth/callback?next=/stats`,
+      },
     });
     if (error) setError(error.message);
   }
@@ -85,11 +87,9 @@ export default function RegisterPage() {
           Atelier OS
         </p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink">
-          Utwórz konto
+          {t('auth.registerTitle')}
         </h1>
-        <p className="text-sm text-ink-muted">
-          Zacznij od czystej kartki.
-        </p>
+        <p className="text-sm text-ink-muted">{t('auth.registerSubtitle')}</p>
       </header>
 
       <button
@@ -97,13 +97,13 @@ export default function RegisterPage() {
         className="flex w-full items-center justify-center gap-2 rounded-full border border-line bg-surface px-5 py-3 text-sm text-ink transition hover:bg-surface-2"
       >
         <Chrome size={16} strokeWidth={1.75} />
-        Zarejestruj się przez Google
+        {t('auth.googleSignUp')}
       </button>
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-line" />
         <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
-          lub
+          {t('common.or')}
         </span>
         <span className="h-px flex-1 bg-line" />
       </div>
@@ -111,7 +111,7 @@ export default function RegisterPage() {
       <form onSubmit={onSubmit} className="space-y-4">
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Email
+            {t('auth.email')}
           </span>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
             <Mail size={14} className="text-ink-muted" />
@@ -128,7 +128,7 @@ export default function RegisterPage() {
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Hasło
+            {t('auth.password')}
           </span>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
             <KeyRound size={14} className="text-ink-muted" />
@@ -139,14 +139,14 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
-              placeholder="min. 8 znaków"
+              placeholder={t('auth.passwordMin')}
             />
           </div>
         </label>
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Powtórz hasło
+            {t('auth.passwordRepeat')}
           </span>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
             <KeyRound size={14} className="text-ink-muted" />
@@ -164,14 +164,16 @@ export default function RegisterPage() {
         <label className="block space-y-2">
           <span className="flex items-center justify-between gap-2">
             <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              Klucz Gemini API (opcjonalny)
+              {t('auth.geminiKeyLabel')}
             </span>
             <button
               type="button"
               onClick={() => setShowKeyHelp((v) => !v)}
               className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:underline"
             >
-              {showKeyHelp ? 'ukryj' : 'jak zdobyć?'}
+              {showKeyHelp
+                ? t('auth.keyHelpToggleHide')
+                : t('auth.keyHelpToggleShow')}
             </button>
           </span>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
@@ -181,22 +183,34 @@ export default function RegisterPage() {
               value={geminiKey}
               onChange={(e) => setGeminiKey(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
-              placeholder="AIza… (możesz dodać później w Ustawieniach)"
+              placeholder={t('auth.geminiKeyPlaceholder')}
             />
           </div>
         </label>
 
         {showKeyHelp && (
           <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
-            <p className="mb-2 font-semibold text-ink">Jak zdobyć klucz Gemini API:</p>
+            <p className="mb-2 font-semibold text-ink">
+              {t('auth.geminiKeyHelpTitle')}
+            </p>
             <ol className="list-decimal space-y-1 pl-4">
-              <li>Wejdź na <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">aistudio.google.com/app/apikey</a></li>
-              <li>Zaloguj się kontem Google.</li>
-              <li>Kliknij <strong>Create API key</strong>.</li>
-              <li>Skopiuj klucz (zwykle zaczyna się od <code>AIza</code>).</li>
-              <li>Wklej go tutaj lub później w Ustawieniach.</li>
+              <li>
+                {t('auth.geminiKeyHelpStep1Prefix')}{' '}
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline underline-offset-2"
+                >
+                  aistudio.google.com/app/apikey
+                </a>
+              </li>
+              <li>{t('auth.geminiKeyHelpStep2')}</li>
+              <li>{t('auth.geminiKeyHelpStep3')}</li>
+              <li>{t('auth.geminiKeyHelpStep4')}</li>
+              <li>{t('auth.geminiKeyHelpStep5')}</li>
             </ol>
-            <p className="mt-2">Klucz jest szyfrowany po stronie serwera — nigdy nie trafi do przeglądarki innego urządzenia.</p>
+            <p className="mt-2">{t('auth.geminiKeyHelpNote')}</p>
           </div>
         )}
 
@@ -209,14 +223,17 @@ export default function RegisterPage() {
           className="flex w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
         >
           <UserPlus size={14} strokeWidth={2} />
-          {loading ? 'Tworzę konto…' : 'Utwórz konto'}
+          {loading ? t('auth.creatingAccount') : t('auth.register')}
         </button>
       </form>
 
       <p className="text-center text-sm text-ink-muted">
-        Masz już konto?{' '}
-        <Link href="/login" className="text-primary underline underline-offset-2">
-          Zaloguj się
+        {t('auth.haveAccount')}{' '}
+        <Link
+          href="/login"
+          className="text-primary underline underline-offset-2"
+        >
+          {t('auth.login')}
         </Link>
       </p>
     </div>

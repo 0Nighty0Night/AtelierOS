@@ -16,6 +16,8 @@ import {
 import { StatusBadge } from '@/components/status-badge';
 import { SocialHub } from '@/components/social-hub';
 import { useSession } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   loadAvatarUrl,
   subscribeProfileUpdated,
@@ -23,18 +25,23 @@ import {
 
 const VERSION = 'Alpha 1.3v';
 
-const items = [
-  { href: '/stats', label: 'Statystyki', icon: BarChart3 },
-  { href: '/community', label: 'Społeczność', icon: Users },
-  { href: '/chat', label: 'Chat', icon: MessageSquare },
-  { href: '/gallery', label: 'Galeria', icon: ImageIcon },
-  { href: '/profile', label: 'Profil', icon: User },
-  { href: '/settings', label: 'Ustawienia', icon: Settings },
+const items: ReadonlyArray<{
+  href: string;
+  labelKey: TranslationKey;
+  icon: typeof BarChart3;
+}> = [
+  { href: '/stats', labelKey: 'nav.stats', icon: BarChart3 },
+  { href: '/community', labelKey: 'nav.community', icon: Users },
+  { href: '/chat', labelKey: 'nav.chat', icon: MessageSquare },
+  { href: '/gallery', labelKey: 'nav.gallery', icon: ImageIcon },
+  { href: '/profile', labelKey: 'nav.profile', icon: User },
+  { href: '/settings', labelKey: 'nav.settings', icon: Settings },
 ];
 
 export function Nav() {
   const path = usePathname();
   const { user, signOut } = useSession();
+  const { t } = useI18n();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -99,7 +106,7 @@ export function Nav() {
                         : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
                     }}
                     title={user.email}
-                    aria-label="Profil"
+                    aria-label={t('a11y.profile')}
                   >
                     {avatarUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -114,7 +121,7 @@ export function Nav() {
                   </Link>
                   <button
                     onClick={signOut}
-                    aria-label="Wyloguj"
+                    aria-label={t('a11y.logout')}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
                   >
                     <LogOut size={14} strokeWidth={1.75} />
@@ -126,7 +133,7 @@ export function Nav() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
                 >
                   <LogIn size={12} strokeWidth={2} />
-                  <span>Zaloguj się</span>
+                  <span>{t('auth.login')}</span>
                 </Link>
               )}
             </div>
@@ -178,7 +185,7 @@ export function Nav() {
                         : 'text-ink-muted transition-colors group-hover:text-ink',
                     ].join(' ')}
                   >
-                    {it.label}
+                    {t(it.labelKey)}
                   </span>
                 </Link>
               );

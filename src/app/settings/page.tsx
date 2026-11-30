@@ -17,6 +17,7 @@ import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 type Provider = 'gemini' | 'groq';
 
@@ -96,23 +97,14 @@ export default function SettingsPage() {
           error.message.includes('Could not find the table') ||
           error.message.includes('schema cache')
         ) {
-          setKeyError(
-            'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację ' +
-              'z supabase/migrations/0001_init.pgsql w Supabase → SQL Editor.'
-          );
+          setKeyError(t('settings.dbMissingProfiles'));
         } else if (error.message.includes('permission denied')) {
-          setKeyError(
-            'Brak uprawnień do tabeli profiles. Uruchom migrację ' +
-              'z supabase/migrations/0002_profile_visual.pgsql.'
-          );
+          setKeyError(t('settings.dbPermissionDenied'));
         } else if (
           error.message.includes('groq') &&
           error.message.includes('does not exist')
         ) {
-          setKeyError(
-            'Brak kolumn Groq w tabeli profiles. Uruchom migrację ' +
-              'z supabase/migrations/0006_groq.pgsql.'
-          );
+          setKeyError(t('settings.dbMissingGroqColumns'));
         }
       } else if (prof) {
         if (prof.gemini_model) setGeminiModel(prof.gemini_model);
@@ -121,6 +113,7 @@ export default function SettingsPage() {
       }
     });
     refreshKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function flash(msg: string) {
@@ -144,9 +137,9 @@ export default function SettingsPage() {
       .upsert({ id: user.id, ai_provider: next }, { onConflict: 'id' })
       .select('id');
     flash(
-      next === 'groq'
-        ? 'Provider zmieniony na Groq'
-        : 'Provider zmieniony na Gemini'
+      t('settings.providerChanged', {
+        provider: next === 'groq' ? 'Groq' : 'Gemini',
+      })
     );
   }
 
@@ -161,14 +154,14 @@ export default function SettingsPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error ?? 'Nie udało się zapisać klucza');
+        throw new Error(data.error ?? t('settings.keySaveError'));
       }
       const trimmed = apiKey.trim();
       setApiKey('');
       await refreshKeys();
-      flash(trimmed ? 'Klucz zapisany ✓' : 'Klucz usunięty');
+      flash(trimmed ? t('settings.keySavedOk') : t('settings.keyRemoved'));
     } catch (e) {
-      setKeyError(e instanceof Error ? e.message : 'Błąd');
+      setKeyError(e instanceof Error ? e.message : t('common.errorLabel'));
     } finally {
       setSavingKey(false);
     }
@@ -196,19 +189,13 @@ export default function SettingsPage() {
     if (error) {
       setKeyError(error.message);
     } else {
-      flash('Model zapisany');
+      flash(t('settings.modelSaved'));
     }
     setSavingModel(false);
   }
 
   async function resetProgress() {
-    if (
-      !confirm(
-        'Wyzerować paski umiejętności do 0? Tej operacji nie da się cofnąć.'
-      )
-    ) {
-      return;
-    }
+    if (!confirm(t('settings.confirmResetSkills'))) return;
     setResetBusy('progress');
     try {
       const supabase = createClient();
@@ -221,18 +208,16 @@ export default function SettingsPage() {
         .update({ skills: DEFAULT_SKILLS })
         .eq('id', user.id);
       if (error) throw new Error(error.message);
-      flash('Paski wyzerowane');
+      flash(t('settings.skillsReset'));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Błąd');
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
     } finally {
       setResetBusy(null);
     }
   }
 
   async function resetStreak() {
-    if (!confirm('Wyzerować serię dni? Tej operacji nie da się cofnąć.')) {
-      return;
-    }
+    if (!confirm(t('settings.confirmResetStreak'))) return;
     setResetBusy('streak');
     try {
       const supabase = createClient();
@@ -245,22 +230,16 @@ export default function SettingsPage() {
         .update({ streak_count: 0, streak_last_date: '' })
         .eq('id', user.id);
       if (error) throw new Error(error.message);
-      flash('Seria wyzerowana');
+      flash(t('settings.streakReset'));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Błąd');
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
     } finally {
       setResetBusy(null);
     }
   }
 
   async function clearGallery() {
-    if (
-      !confirm(
-        'Usunąć WSZYSTKIE zdjęcia z galerii? Posty pozostaną, ale stare zdjęcia znikną z biblioteki. Tej operacji nie da się cofnąć.'
-      )
-    ) {
-      return;
-    }
+    if (!confirm(t('settings.confirmClearGallery'))) return;
     setResetBusy('gallery');
     try {
       const supabase = createClient();
@@ -273,9 +252,9 @@ export default function SettingsPage() {
         .delete()
         .eq('user_id', user.id);
       if (error) throw new Error(error.message);
-      flash('Galeria wyczyszczona');
+      flash(t('settings.galleryCleared'));
     } catch (e) {
-      flash(e instanceof Error ? e.message : 'Błąd');
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
     } finally {
       setResetBusy(null);
     }
@@ -292,14 +271,13 @@ export default function SettingsPage() {
     <div className="space-y-10">
       <header className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 04
+          {t('settings.module')}
         </p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          Ustawienia
+          {t('settings.title')}
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Motyw, provider AI i klucz API. Wszystko synchronizuje się z Twoim
-          kontem.
+          {t('settings.subtitle')}
         </p>
       </header>
 
@@ -317,11 +295,12 @@ export default function SettingsPage() {
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">Provider AI</h2>
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.providerAi')}
+          </h2>
         </div>
         <p className="text-sm text-ink-muted">
-          Wybierz silnik mentora. Klucz jest szyfrowany (AES-256-GCM) po stronie
-          serwera i nigdy nie trafia do przeglądarki innego urządzenia.
+          {t('settings.providerAiDesc')}
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
@@ -337,9 +316,11 @@ export default function SettingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-serif text-lg text-ink">Google Gemini</div>
+                <div className="font-serif text-lg text-ink">
+                  {t('settings.gemini')}
+                </div>
                 <div className="mt-0.5 text-xs text-ink-muted">
-                  Domyślny. Wymaga klucza z AI Studio.
+                  {t('settings.geminiDesc')}
                 </div>
               </div>
               {provider === 'gemini' && (
@@ -355,7 +336,7 @@ export default function SettingsPage() {
                 }`}
               />
               <span className="text-[11px] text-ink-muted">
-                {hasGeminiKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
+                {hasGeminiKey ? t('settings.keyConfigured') : t('settings.noKey')}
               </span>
             </div>
           </button>
@@ -372,9 +353,11 @@ export default function SettingsPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="font-serif text-lg text-ink">Groq · Qwen</div>
+                <div className="font-serif text-lg text-ink">
+                  {t('settings.groq')}
+                </div>
                 <div className="mt-0.5 text-xs text-ink-muted">
-                  Alternatywa. Bardzo szybki, wspiera obrazy.
+                  {t('settings.groqDesc')}
                 </div>
               </div>
               {provider === 'groq' && (
@@ -390,7 +373,7 @@ export default function SettingsPage() {
                 }`}
               />
               <span className="text-[11px] text-ink-muted">
-                {hasGroqKey ? 'Klucz skonfigurowany' : 'Brak klucza'}
+                {hasGroqKey ? t('settings.keyConfigured') : t('settings.noKey')}
               </span>
             </div>
           </button>
@@ -404,20 +387,24 @@ export default function SettingsPage() {
           />
           <span className="text-ink-muted">
             {providerLabel}:{' '}
-            {hasCurrentKey ? 'klucz skonfigurowany' : 'brak klucza'}
+            {hasCurrentKey
+              ? t('settings.keyConfigured')
+              : t('settings.noKey')}
           </span>
         </div>
 
         {keyError && (
           <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
-            <strong className="text-accent">Błąd bazy danych:</strong>{' '}
+            <strong className="text-accent">
+              {t('settings.dbErrorLabel')}:
+            </strong>{' '}
             {keyError}
           </div>
         )}
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Klucz API ({providerLabel})
+            {t('settings.apiKeyLabel', { provider: providerLabel })}
           </span>
           <input
             type="password"
@@ -425,7 +412,7 @@ export default function SettingsPage() {
             onChange={(e) => setApiKey(e.target.value)}
             placeholder={
               hasCurrentKey
-                ? 'Wklej nowy klucz, aby zastąpić'
+                ? t('settings.keyReplacePlaceholder')
                 : provider === 'groq'
                 ? 'gsk_…'
                 : 'AIza…'
@@ -440,15 +427,18 @@ export default function SettingsPage() {
           className="text-xs text-primary hover:underline"
         >
           {showInstructions
-            ? 'Ukryj instrukcję'
-            : `Jak zdobyć klucz ${providerLabel} API?`}
+            ? t('settings.hideInstructions')
+            : t('settings.howToGetKey', { provider: providerLabel })}
         </button>
 
         {showInstructions && provider === 'gemini' && (
           <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
+            <p className="mb-2 font-semibold text-ink">
+              {t('settings.geminiKeyHelpTitle')}
+            </p>
             <ol className="list-decimal space-y-1 pl-4">
               <li>
-                Otwórz{' '}
+                {t('settings.geminiKeyStep1Prefix')}{' '}
                 <a
                   href="https://aistudio.google.com/app/apikey"
                   target="_blank"
@@ -458,19 +448,22 @@ export default function SettingsPage() {
                   aistudio.google.com/app/apikey
                 </a>
               </li>
-              <li>Zaloguj się kontem Google.</li>
-              <li>Kliknij <strong>Create API key</strong>.</li>
-              <li>Skopiuj klucz (zwykle zaczyna się od <code>AIza</code>).</li>
-              <li>Wklej go powyżej i zapisz.</li>
+              <li>{t('settings.geminiKeyStep2')}</li>
+              <li>{t('settings.geminiKeyStep3')}</li>
+              <li>{t('settings.geminiKeyStep4')}</li>
+              <li>{t('settings.geminiKeyStep5')}</li>
             </ol>
           </div>
         )}
 
         {showInstructions && provider === 'groq' && (
           <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
+            <p className="mb-2 font-semibold text-ink">
+              {t('settings.groqKeyHelpTitle')}
+            </p>
             <ol className="list-decimal space-y-1 pl-4">
               <li>
-                Otwórz{' '}
+                {t('settings.groqKeyStep1Prefix')}{' '}
                 <a
                   href="https://console.groq.com/keys"
                   target="_blank"
@@ -480,32 +473,18 @@ export default function SettingsPage() {
                   console.groq.com/keys
                 </a>
               </li>
-              <li>
-                Zaloguj się przez <strong>Google</strong>, <strong>GitHub</strong>{' '}
-                albo <strong>email</strong>.
-              </li>
-              <li>
-                Kliknij <strong>Create API Key</strong> (nazwa dowolna, np.
-                „Atelier OS").
-              </li>
-              <li>
-                Skopiuj klucz — zaczyna się od <code>gsk_…</code>. Pokazuje się
-                tylko raz.
-              </li>
-              <li>Wklej go powyżej i zapisz.</li>
+              <li>{t('settings.groqKeyStep2')}</li>
+              <li>{t('settings.groqKeyStep3')}</li>
+              <li>{t('settings.groqKeyStep4')}</li>
+              <li>{t('settings.groqKeyStep5')}</li>
             </ol>
-            <p className="mt-2">
-              Darmowy plan Groq daje dzienny limit requestów i tokenów —
-              wystarczy do codziennych sesji z mentorem. Modele Qwen i Muse
-              Spark obsługują obrazy, więc mentor może oceniać Twoje prace tak
-              samo jak przy Gemini.
-            </p>
+            <p className="mt-2">{t('settings.groqKeyHelpNote')}</p>
           </div>
         )}
 
         <label className="block space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Model ({providerLabel})
+            {t('settings.modelLabel', { provider: providerLabel })}
           </span>
           <select
             value={currentModel}
@@ -520,14 +499,12 @@ export default function SettingsPage() {
           </select>
           {provider === 'gemini' && (
             <p className="text-[11px] text-ink-muted/70">
-              <code>gemini-2.5-flash</code> nie działa dla nowych kont Google.
-              Jeśli widzisz błąd 404 — wybierz <code>gemini-3.8-flash</code>.
+              {t('settings.modelHintGemini')}
             </p>
           )}
           {provider === 'groq' && (
             <p className="text-[11px] text-ink-muted/70">
-              Wszystkie modele Groq obsługują obrazy. Qwen 3.8 to domyślny,
-              Qwen 3.6 i Muse Spark Open to alternatywy.
+              {t('settings.modelHintGroq')}
             </p>
           )}
         </label>
@@ -538,14 +515,14 @@ export default function SettingsPage() {
             disabled={savingKey}
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
           >
-            {savingKey ? 'Zapisuję…' : 'Zapisz klucz'}
+            {savingKey ? t('common.saving') : t('settings.saveKey')}
           </button>
           <button
             onClick={saveModel}
             disabled={savingModel}
             className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-5 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
           >
-            {savingModel ? 'Zapisuję…' : 'Zapisz model'}
+            {savingModel ? t('common.saving') : t('settings.saveModel')}
           </button>
           {statusMsg && (
             <span className="self-center text-xs text-primary">{statusMsg}</span>
@@ -556,17 +533,21 @@ export default function SettingsPage() {
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <Palette size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">Motyw</h2>
+          <h2 className="font-serif text-2xl text-ink">{t('settings.theme')}</h2>
         </div>
-        <p className="text-sm text-ink-muted">
-          Motyw steruje jasnością interfejsu, kolorem wiodącym (tint tła i
-          tekstu) oraz gradientem pasków i akcentów. Zapisuje się na Twoim
-          koncie.
-        </p>
+        <p className="text-sm text-ink-muted">{t('settings.themeDesc')}</p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           {themes.map((th) => {
             const active = th.id === theme.id;
+            const modeLabel =
+              th.mode === 'dark'
+                ? t('settings.themeModeDark')
+                : t('settings.themeModeLight');
+            const name = t(`theme.${th.id}.name` as TranslationKey);
+            const description = t(
+              `theme.${th.id}.description` as TranslationKey
+            );
             return (
               <button
                 key={th.id}
@@ -581,15 +562,13 @@ export default function SettingsPage() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="font-serif text-lg text-ink">
-                      {th.name}
-                    </div>
+                    <div className="font-serif text-lg text-ink">{name}</div>
                     <div className="mt-0.5 text-xs text-ink-muted">
                       <span className="uppercase tracking-wider">
-                        {th.mode === 'dark' ? 'ciemny' : 'jasny'}
+                        {modeLabel}
                       </span>
                       <span> · </span>
-                      <span>{th.description}</span>
+                      <span>{description}</span>
                     </div>
                   </div>
                   {active && (
@@ -631,11 +610,13 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Wand2 size={16} className="text-primary" strokeWidth={1.75} />
-            <h2 className="font-serif text-2xl text-ink">Własny motyw</h2>
+            <h2 className="font-serif text-2xl text-ink">
+              {t('settings.customTheme')}
+            </h2>
           </div>
           {customActive && (
             <span className="rounded-full bg-primary/15 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
-              aktywny
+              {t('settings.customThemeActive')}
             </span>
           )}
         </div>
@@ -643,7 +624,7 @@ export default function SettingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="space-y-2">
             <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              Kolor główny
+              {t('settings.primaryColor')}
             </span>
             <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
               <input
@@ -660,7 +641,7 @@ export default function SettingsPage() {
 
           <label className="space-y-2">
             <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-              Kolor dodatkowy
+              {t('settings.accentColor')}
             </span>
             <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
               <input
@@ -678,7 +659,7 @@ export default function SettingsPage() {
 
         <div className="space-y-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            Tryb interfejsu
+            {t('settings.uiMode')}
           </span>
           <div className="flex gap-2">
             {(['light', 'dark'] as ThemeMode[]).map((m) => {
@@ -695,7 +676,7 @@ export default function SettingsPage() {
                       : 'border-line bg-surface-2/40 text-ink-muted hover:bg-surface-2/70 hover:text-ink',
                   ].join(' ')}
                 >
-                  {m === 'light' ? 'Jasny' : 'Ciemny'}
+                  {m === 'light' ? t('settings.light') : t('settings.dark')}
                 </button>
               );
             })}
@@ -706,11 +687,11 @@ export default function SettingsPage() {
       <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <AlertTriangle size={16} className="text-accent" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">Reset / czyszczenie</h2>
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.resetSection')}
+          </h2>
         </div>
-        <p className="text-sm text-ink-muted">
-          Operacje nieodwracalne. Profil konta zostaje — zerowane są tylko dane.
-        </p>
+        <p className="text-sm text-ink-muted">{t('settings.resetDesc')}</p>
 
         <div className="space-y-2">
           <button
@@ -726,11 +707,11 @@ export default function SettingsPage() {
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink">
                 {resetBusy === 'progress'
-                  ? 'Resetuję paski…'
-                  : 'Zeruj paski umiejętności'}
+                  ? t('settings.resettingSkills')
+                  : t('settings.resetSkills')}
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Wszystkie 6 pasków wraca do 0. Profil i galeria zostają.
+                {t('settings.resetSkillsDesc')}
               </p>
             </div>
           </button>
@@ -748,12 +729,11 @@ export default function SettingsPage() {
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink">
                 {resetBusy === 'streak'
-                  ? 'Resetuję serię…'
-                  : 'Zeruj serię dni'}
+                  ? t('settings.resettingStreak')
+                  : t('settings.resetStreak')}
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Seria dni wraca do 0. Następne rysowanie zacznie nową serię od
-                dnia 1.
+                {t('settings.resetStreakDesc')}
               </p>
             </div>
           </button>
@@ -771,11 +751,11 @@ export default function SettingsPage() {
             <div className="min-w-0">
               <p className="text-sm font-medium text-ink">
                 {resetBusy === 'gallery'
-                  ? 'Czyszczę galerię…'
-                  : 'Wyczyść całą galerię'}
+                  ? t('settings.clearingGallery')
+                  : t('settings.clearGallery')}
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                Usuwa wszystkie zdjęcia z galerii. Opublikowane posty zostają.
+                {t('settings.clearGalleryDesc')}
               </p>
             </div>
           </button>
