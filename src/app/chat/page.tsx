@@ -477,14 +477,14 @@ function ChatInner() {
         <DeactivationAnimation onComplete={handleOffAnimationComplete} />
       )}
 
-      <div className="flex h-[calc(100dvh-13rem)] flex-col gap-5">
-        <header className="space-y-3">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-2">
-              <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
+      <div className="flex h-[calc(100dvh-9rem)] flex-col gap-2 sm:h-[calc(100dvh-13rem)] sm:gap-5">
+        <header className="space-y-2 sm:space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+            <div className="space-y-1 sm:space-y-2">
+              <p className="hidden font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted sm:block">
                 {t('chat.module')}
               </p>
-              <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
+              <h1 className="font-serif text-2xl font-medium tracking-tight text-ink sm:text-5xl">
                 {t('chat.title')}
               </h1>
             </div>
@@ -504,7 +504,7 @@ function ChatInner() {
 
         <div
           ref={scroller}
-          className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-6"
+          className="flex-1 overflow-y-auto rounded-3xl border border-line bg-surface/70 p-3 backdrop-blur-sm sm:p-6"
         >
           {empty ? (
             <div className="flex h-full flex-col items-center justify-center gap-5 text-center">
@@ -706,7 +706,7 @@ function ChatInner() {
                   ? t('chat.attachPlaceholder')
                   : t('chat.placeholder')
               }
-              className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
+              className="min-h-[40px] flex-1 resize-none bg-transparent px-3 py-2 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50 sm:min-h-[44px] sm:py-2.5"
             />
 
             <button
