@@ -5,9 +5,11 @@
 create table if not exists public.thoughts (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
-  content text not null check (char_length(content) between 1 and 200),
+  content text not null,
   created_at timestamptz not null default now(),
-  expires_at timestamptz not null default (now() + interval '24 hours')
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  constraint thoughts_content_length_chk
+    check (char_length(content) between 1 and 200)
 );
 
 create index if not exists thoughts_user_created_idx
@@ -17,8 +19,8 @@ create index if not exists thoughts_expires_idx
 
 alter table public.thoughts enable row level security;
 
-revoke all on public.thoughts from anon;
-revoke all on public.thoughts from authenticated;
+revoke all on table public.thoughts from anon;
+revoke all on table public.thoughts from authenticated;
 grant select, insert, update, delete on table public.thoughts to authenticated;
 grant select on table public.thoughts to anon;
 
