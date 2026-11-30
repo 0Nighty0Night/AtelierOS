@@ -1,6 +1,6 @@
 -- ATELIER OS — 0011 thoughts ("myśli" jak notatki na Messengerze/Instagramie)
 -- Jedna aktywna myśl na użytkownika, wygasa po 24 h od publikacji.
--- Safe to re-run. Wymaga 0001_init (auth.users) + friendships z 0007.
+-- Safe to re-run. Wymaga 0001_init (auth.users) + 0009_social (friendships).
 
 create table if not exists public.thoughts (
   id uuid primary key default gen_random_uuid(),
@@ -11,6 +11,15 @@ create table if not exists public.thoughts (
   constraint thoughts_content_length_chk
     check (char_length(content) between 1 and 200)
 );
+
+-- `create table if not exists` NIE dokłada constraintu, jeśli tabela już
+-- istniała (np. po wcześniejszym, niepełnym uruchomieniu). Dopinamy go
+-- osobno, idempotentnie, żeby ponowny Run nie kończył się błędem.
+alter table public.thoughts
+  drop constraint if exists thoughts_content_length_chk;
+alter table public.thoughts
+  add constraint thoughts_content_length_chk
+  check (char_length(content) between 1 and 200);
 
 create index if not exists thoughts_user_created_idx
   on public.thoughts (user_id, created_at desc);
