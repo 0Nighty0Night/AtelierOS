@@ -28,7 +28,7 @@ export function ActivationAnimation({
       className="fixed inset-0 z-[300] flex items-center justify-center transition-opacity duration-700"
       style={{
         background:
-          'radial-gradient(circle at 50% 45%, rgba(20,16,12,0.99), rgba(3,2,1,1))',
+          'radial-gradient(circle at 50% 45%, var(--c-surface), var(--c-canvas))',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}

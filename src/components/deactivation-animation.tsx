@@ -28,7 +28,7 @@ export function DeactivationAnimation({
       className="fixed inset-0 z-[300] flex items-center justify-center transition-opacity duration-500"
       style={{
         background:
-          'radial-gradient(circle at 50% 45%, rgba(10,8,6,0.98), rgba(2,1,0,1))',
+          'radial-gradient(circle at 50% 45%, var(--c-canvas), color-mix(in srgb, var(--c-canvas) 85%, black 15%))',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
