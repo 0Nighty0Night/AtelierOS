@@ -139,7 +139,6 @@ export default function PublicProfilePage() {
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
 
-  const relativeTime = t('time.min', { n: 0 });
   const initial = (profile.display_name?.[0] ?? '?').toUpperCase();
   const isOwn = user?.id === profile.id;
   const relationState = relation?.state ?? 'none';
@@ -380,7 +379,11 @@ export default function PublicProfilePage() {
         </div>
         <div className="space-y-6">
           {profile.skills.map((s) => (
-            <StatBar key={s.key} label={s.label} value={s.value} />
+            <StatBar
+              key={s.key}
+              label={t(`skill.${s.key}` as TranslationKey)}
+              value={s.value}
+            />
           ))}
         </div>
       </section>

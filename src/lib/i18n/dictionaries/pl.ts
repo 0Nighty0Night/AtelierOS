@@ -214,6 +214,7 @@ export const plDictionary: Dictionary = {
   'stats.actionTask': 'Daj zadanie na dziś',
   'stats.actionWip': 'Przegląd WIP',
   'stats.actionIdea': 'Pomysł na postać',
+  'stats.lastWork': 'ostatnia praca',
 
   // ---- Gallery ----
   'gallery.module': 'Moduł · 03',
@@ -382,6 +383,14 @@ export const plDictionary: Dictionary = {
   'publicProfile.noWorks': 'Ten artysta nie dodał jeszcze żadnej pracy.',
   'publicProfile.postOne': '1 post',
   'publicProfile.postMany': '{n} postów',
+
+  // ---- Skills ----
+  'skill.anatomy': 'Anatomia i proporcje',
+  'skill.pose': 'Poza, ruch i gest',
+  'skill.line': 'Linia i cleanup',
+  'skill.color': 'Kolor i klimat',
+  'skill.light': 'Światłocień i bryła',
+  'skill.detail': 'Detal, ubiór i styl',
 
   // ---- Ranks ----
   'rank.void.name': 'Pustka',

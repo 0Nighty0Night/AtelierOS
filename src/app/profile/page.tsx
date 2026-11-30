@@ -535,7 +535,11 @@ export default function ProfilePage() {
         </div>
         <div className="space-y-6">
           {skills.map((s) => (
-            <StatBar key={s.key} label={s.label} value={s.value} />
+            <StatBar
+              key={s.key}
+              label={t(`skill.${s.key}` as TranslationKey)}
+              value={s.value}
+            />
           ))}
         </div>
       </section>

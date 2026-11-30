@@ -18,7 +18,7 @@ import {
   StreakState,
   StreakStatus,
 } from '@/lib/streak';
-import { Skill } from '@/lib/types';
+import { Skill, SkillKey } from '@/lib/types';
 import { useSession } from '@/components/session-provider';
 import {
   computeDeltas,
@@ -164,7 +164,9 @@ export default function StatsPage() {
     ? lastChange.items
         .map(
           (d) =>
-            `${d.label} ${d.delta > 0 ? '+' : ''}${d.delta} (${d.from}→${d.to})`
+            `${t(`skill.${d.key as SkillKey}` as TranslationKey)} ${
+              d.delta > 0 ? '+' : ''
+            }${d.delta} (${d.from}→${d.to})`
         )
         .join(' · ')
     : '';
@@ -207,7 +209,7 @@ export default function StatsPage() {
                     ? 'bg-rose-500/15 text-rose-500'
                     : 'bg-surface-2 text-ink-muted',
                 ].join(' ')}
-                title={lastChangeTitle || 'ostatnia praca'}
+                title={lastChangeTitle || t('stats.lastWork')}
               >
                 {lastChange.sum > 0 ? '+' : ''}
                 {lastChange.sum}
@@ -257,7 +259,11 @@ export default function StatsPage() {
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="space-y-6">
           {skills.map((s) => (
-            <StatBar key={s.key} label={s.label} value={s.value} />
+            <StatBar
+              key={s.key}
+              label={t(`skill.${s.key}` as TranslationKey)}
+              value={s.value}
+            />
           ))}
         </div>
         <div className="mt-6 border-t border-line/60 pt-4">

@@ -217,6 +217,7 @@ const en = {
   'stats.actionTask': "Today's task",
   'stats.actionWip': 'WIP review',
   'stats.actionIdea': 'Character idea',
+  'stats.lastWork': 'last work',
 
   // ---- Gallery ----
   'gallery.module': 'Module · 03',
@@ -386,6 +387,14 @@ const en = {
   'publicProfile.noWorks': 'This artist has not added any work yet.',
   'publicProfile.postOne': '1 post',
   'publicProfile.postMany': '{n} posts',
+
+  // ---- Skills (id-driven from SkillKey) ----
+  'skill.anatomy': 'Anatomy & proportions',
+  'skill.pose': 'Pose, movement & gesture',
+  'skill.line': 'Line & cleanup',
+  'skill.color': 'Color & mood',
+  'skill.light': 'Light & shading',
+  'skill.detail': 'Detail, clothing & style',
 
   // ---- Ranks (id-driven; see rankNameKey in src/lib/i18n/index.ts) ----
   'rank.void.name': 'Void',
