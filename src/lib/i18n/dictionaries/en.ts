@@ -161,6 +161,12 @@ const en = {
   'settings.dbMissingGroqColumns':
     'Groq columns are missing from the profiles table. Run the migration from supabase/migrations/0006_groq.sql.',
 
+  // ---- Support ----
+  'support.title': 'Support the project',
+  'support.description':
+    'If Atelier OS helps your practice, consider buying the developers a coffee. Every cup keeps the project alive.',
+  'support.button': 'Fund the developers',
+
   // ---- Chat ----
   'chat.module': 'Module · 03',
   'chat.title': 'Mentor',

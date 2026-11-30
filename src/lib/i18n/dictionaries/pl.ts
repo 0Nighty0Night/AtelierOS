@@ -157,6 +157,12 @@ export const plDictionary: Dictionary = {
   'settings.dbMissingGroqColumns':
     'Brak kolumn Groq w tabeli profiles. Uruchom migrację z supabase/migrations/0006_groq.sql.',
 
+  // ---- Support ----
+  'support.title': 'Wesprzyj projekt',
+  'support.description':
+    'Jeśli Atelier OS pomaga Ci w rozwoju rysunku, postaw twórcom kawę. Każda filiżanka utrzymuje projekt przy życiu.',
+  'support.button': 'Wesprzyj twórców',
+
   // ---- Chat ----
   'chat.module': 'Moduł · 03',
   'chat.title': 'Mentor',
