@@ -28,11 +28,13 @@ import {
 import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
-const SUGGESTIONS = [
-  'Daj zadanie na dziś',
-  'Przegląd WIP',
-  'Pomysł na postać',
+const SUGGESTIONS: ReadonlyArray<{ key: TranslationKey; prompt: string }> = [
+  { key: 'chat.suggestionTask', prompt: 'Daj zadanie na dziś' },
+  { key: 'chat.suggestionWip', prompt: 'Przegląd WIP' },
+  { key: 'chat.suggestionIdea', prompt: 'Pomysł na postać' },
 ];
 
 const MAX_IMAGES = 3;
@@ -133,6 +135,7 @@ function ActivationPanel({
   playingAnimation: boolean;
   onAnimationComplete: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <>
       {playingAnimation && (
@@ -152,14 +155,13 @@ function ActivationPanel({
         </div>
         <div className="max-w-md space-y-3">
           <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-ink-muted">
-            System dnia · start
+            {t('chat.activationEyebrow')}
           </p>
           <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            Gotów na dzień?
+            {t('chat.activationTitle')}
           </h1>
           <p className="text-sm leading-relaxed text-ink-muted">
-            Aktywuj dzisiejszą sesję z mentorem. W każdej chwili możesz ją
-            wstrzymać (STANDBY) albo zakończyć dzień (OFF).
+            {t('chat.activationDesc')}
           </p>
         </div>
         <button
@@ -168,7 +170,7 @@ function ActivationPanel({
           className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
         >
           <Play size={14} strokeWidth={2} />
-          {playingAnimation ? 'Aktywuję…' : 'Aktywuj dzień'}
+          {playingAnimation ? t('chat.activating') : t('chat.activateDay')}
         </button>
       </div>
     </>
@@ -177,6 +179,7 @@ function ActivationPanel({
 
 function MentorControls({ onOff }: { onOff: () => void }) {
   const { status, setStatus } = useStatus();
+  const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center gap-2">
       {status === 'standby' ? (
@@ -185,7 +188,7 @@ function MentorControls({ onOff }: { onOff: () => void }) {
           className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
         >
           <Play size={12} strokeWidth={2} />
-          WZNÓW
+          {t('chat.resume')}
         </button>
       ) : (
         <button
@@ -193,7 +196,7 @@ function MentorControls({ onOff }: { onOff: () => void }) {
           className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
         >
           <Moon size={12} strokeWidth={2} />
-          STANDBY
+          {t('chat.standby')}
         </button>
       )}
       <button
@@ -201,7 +204,7 @@ function MentorControls({ onOff }: { onOff: () => void }) {
         className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink-muted transition hover:bg-surface-2 hover:text-ink"
       >
         <Power size={12} strokeWidth={2} />
-        OFF
+        {t('chat.off')}
       </button>
     </div>
   );
@@ -210,6 +213,7 @@ function MentorControls({ onOff }: { onOff: () => void }) {
 function ChatInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { t } = useI18n();
   const initialPrompt = searchParams.get('prompt');
   const { status, activated, hydrated, activateToday, endDay } = useStatus();
 
@@ -284,11 +288,11 @@ function ChatInner() {
     const next: Attachment[] = [];
     for (const file of Array.from(files)) {
       if (!file.type.startsWith('image/')) {
-        setNotice('Pomijam plik: to nie jest obraz.');
+        setNotice(t('chat.skipNotImage'));
         continue;
       }
       if (file.size > MAX_IMAGE_SIZE) {
-        setNotice('Pomijam plik: przekracza 20 MB.');
+        setNotice(t('chat.skipTooLarge'));
         continue;
       }
       next.push({
@@ -373,7 +377,7 @@ function ChatInner() {
       if (closingRef.current) return;
 
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Błąd API');
+      if (!res.ok) throw new Error(data.error ?? t('chat.apiError'));
 
       if (closingRef.current) return;
 
@@ -391,7 +395,7 @@ function ChatInner() {
       setMessages([...next, assistantMsg]);
     } catch (e: unknown) {
       if (closingRef.current) return;
-      const msg = e instanceof Error ? e.message : 'Nieznany błąd';
+      const msg = e instanceof Error ? e.message : t('chat.unknownError');
       const errMsg: ChatMessage = {
         role: 'assistant',
         content: `⚠️ ${msg}`,
@@ -414,7 +418,7 @@ function ChatInner() {
   }, [initialPrompt, activated]);
 
   if (!hydrated) {
-    return <div className="text-sm text-ink-muted">Ładowanie…</div>;
+    return <div className="text-sm text-ink-muted">{t('common.loading')}</div>;
   }
 
   if (!activated) {
@@ -440,10 +444,10 @@ function ChatInner() {
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="space-y-2">
               <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-                Moduł · 02
+                {t('chat.module')}
               </p>
               <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-5xl">
-                Mentor
+                {t('chat.title')}
               </h1>
             </div>
             <MentorControls onOff={handleOff} />
@@ -451,14 +455,12 @@ function ChatInner() {
 
           {status === 'standby' && (
             <div className="rounded-xl border border-accent/40 bg-accent/10 px-4 py-2 text-xs text-ink">
-              ⏸ Sesja wstrzymana — kliknij <strong>WZNÓW</strong> aby
-              kontynuować.
+              ⏸ {t('chat.pausedBanner')}
             </div>
           )}
 
           <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
-            Twoje centrum artystyczne. Wyślij zdjęcie pracy — mentor oceni ją w
-            skali 1-10 i automatycznie zaktualizuje paski umiejętności.
+            {t('chat.subtitle')}
           </p>
         </header>
 
@@ -477,23 +479,21 @@ function ChatInner() {
               </div>
               <div className="space-y-1">
                 <p className="font-serif text-2xl text-ink">
-                  {isPaused ? 'Sesja wstrzymana' : 'Gotów do pracy?'}
+                  {isPaused ? t('chat.pausedTitle') : t('chat.readyTitle')}
                 </p>
                 <p className="text-sm text-ink-muted">
-                  {isPaused
-                    ? 'Kliknij WZNÓW, aby wrócić do sesji.'
-                    : 'Wyślij zdjęcie pracy albo napisz własne pytanie.'}
+                  {isPaused ? t('chat.pausedHint') : t('chat.readyHint')}
                 </p>
               </div>
               <div className="flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((s) => (
                   <button
-                    key={s}
-                    onClick={() => send(s)}
+                    key={s.key}
+                    onClick={() => send(s.prompt)}
                     disabled={blocked}
                     className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    {s}
+                    {t(s.key)}
                   </button>
                 ))}
               </div>
@@ -518,7 +518,7 @@ function ChatInner() {
                             <img
                               key={j}
                               src={`data:${img.mimeType};base64,${img.dataBase64}`}
-                              alt={`Załącznik ${j + 1}`}
+                              alt={t('chat.attachment', { n: j + 1 })}
                               loading="lazy"
                               decoding="async"
                               className="h-24 w-24 rounded-lg border border-line/60 object-cover"
@@ -545,7 +545,7 @@ function ChatInner() {
                   <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary" />
                   <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent [animation-delay:150ms]" />
                   <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-primary [animation-delay:300ms]" />
-                  <span className="ml-2">pisze…</span>
+                  <span className="ml-2">{t('chat.thinking')}</span>
                 </div>
               )}
             </div>
@@ -566,7 +566,7 @@ function ChatInner() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={a.previewUrl}
-                    alt={`Załącznik ${i + 1}`}
+                    alt={t('chat.attachment', { n: i + 1 })}
                     loading="lazy"
                     decoding="async"
                     className="h-16 w-16 rounded-lg border border-line object-cover"
@@ -574,7 +574,7 @@ function ChatInner() {
                   <button
                     type="button"
                     onClick={() => removeAttachment(i)}
-                    aria-label="Usuń załącznik"
+                    aria-label={t('chat.removeAttachment')}
                     className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
                   >
                     <X size={10} strokeWidth={2.5} />
@@ -599,8 +599,8 @@ function ChatInner() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={blocked}
-              aria-label="Dołącz zdjęcie pracy"
-              title="Dołącz zdjęcie pracy"
+              aria-label={t('chat.attach')}
+              title={t('chat.attach')}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/50 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
             >
               <ImagePlus size={16} strokeWidth={1.75} />
@@ -619,10 +619,10 @@ function ChatInner() {
               disabled={blocked}
               placeholder={
                 isPaused
-                  ? 'Sesja wstrzymana — kliknij WZNÓW'
+                  ? t('chat.pausedPlaceholder')
                   : attachments.length > 0
-                  ? 'Dodaj opis załącznika (opcjonalnie)…'
-                  : 'Napisz wiadomość…'
+                  ? t('chat.attachPlaceholder')
+                  : t('chat.placeholder')
               }
               className="min-h-[44px] flex-1 resize-none bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted outline-none disabled:opacity-50"
             />
@@ -637,7 +637,7 @@ function ChatInner() {
               className="inline-flex h-10 items-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
             >
               <Send size={14} strokeWidth={2} />
-              <span className="hidden sm:inline">Wyślij</span>
+              <span className="hidden sm:inline">{t('chat.send')}</span>
             </button>
           </div>
         </form>
@@ -647,10 +647,11 @@ function ChatInner() {
 }
 
 export default function ChatPage() {
+  const { t } = useI18n();
   return (
     <Suspense
       fallback={
-        <div className="text-sm text-ink-muted">Ładowanie mentora…</div>
+        <div className="text-sm text-ink-muted">{t('chat.loadingMentor')}</div>
       }
     >
       <ChatInner />

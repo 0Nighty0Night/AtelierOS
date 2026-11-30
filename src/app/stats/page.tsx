@@ -13,7 +13,11 @@ import {
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { getRank } from '@/lib/ranks';
-import { getStreakStatus, StreakState } from '@/lib/streak';
+import {
+  getStreakStatus,
+  StreakState,
+  StreakStatus,
+} from '@/lib/streak';
 import { Skill } from '@/lib/types';
 import { useSession } from '@/components/session-provider';
 import {
@@ -22,27 +26,41 @@ import {
   SkillDelta,
 } from '@/lib/community-client';
 import { loadProfile } from '@/lib/profile-client';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
-const QUICK_ACTIONS = [
+const QUICK_ACTIONS: ReadonlyArray<{
+  id: string;
+  labelKey: TranslationKey;
+  prompt: string;
+  icon: typeof Sparkles;
+}> = [
   {
     id: 'task',
-    label: 'Daj zadanie na dziś',
+    labelKey: 'stats.actionTask',
     prompt: 'Daj zadanie na dziś',
     icon: Sparkles,
   },
   {
     id: 'wip',
-    label: 'Przegląd WIP',
+    labelKey: 'stats.actionWip',
     prompt: 'Przegląd WIP',
     icon: Eye,
   },
   {
     id: 'idea',
-    label: 'Pomysł na postać',
+    labelKey: 'stats.actionIdea',
     prompt: 'Pomysł na postać',
     icon: Lightbulb,
   },
-] as const;
+];
+
+const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
+  active: 'stats.streakActive',
+  risk: 'stats.streakRisk',
+  broken: 'stats.streakBroken',
+  empty: 'stats.streakStart',
+};
 
 interface LastChange {
   sum: number;
@@ -52,6 +70,7 @@ interface LastChange {
 export default function StatsPage() {
   const router = useRouter();
   const { user } = useSession();
+  const { t } = useI18n();
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
   const [streak, setStreak] = useState<StreakState>({
     count: 0,
@@ -128,14 +147,7 @@ export default function StatsPage() {
 
   const rank = getRank(avg);
   const streakStatus = getStreakStatus(streak);
-  const streakLabel =
-    streakStatus === 'active'
-      ? 'dzień aktywny'
-      : streakStatus === 'risk'
-      ? 'utrzymaj serię'
-      : streakStatus === 'broken'
-      ? 'seria przerwana'
-      : 'zacznij serię';
+  const streakLabel = t(STREAK_LABEL_KEY[streakStatus]);
   const streakColor =
     streakStatus === 'active'
       ? 'var(--c-primary)'
@@ -156,14 +168,13 @@ export default function StatsPage() {
     <div className="space-y-10">
       <header className="space-y-3">
         <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          Moduł · 01
+          {t('stats.module')}
         </p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          Diagnostyka umiejętności
+          {t('stats.title')}
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          Twoja baza startowa w skali 0–100. Paski aktualizuje wyłącznie mentor
-          AI — automatycznie po każdym wysłanym zdjęciu pracy.
+          {t('stats.subtitle')}
         </p>
       </header>
 
@@ -171,7 +182,7 @@ export default function StatsPage() {
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Award size={14} strokeWidth={1.75} />
-            Ranga
+            {t('stats.rank')}
           </div>
           <div className="mt-2 font-serif text-2xl text-ink">{rank.name}</div>
           <div className="mt-1 text-xs text-ink-muted">{rank.description}</div>
@@ -180,7 +191,7 @@ export default function StatsPage() {
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
-            Średnia
+            {t('stats.average')}
             {lastChange && (
               <span
                 className={[
@@ -222,13 +233,15 @@ export default function StatsPage() {
               strokeWidth={1.75}
               style={{ color: streakColor }}
             />
-            Seria dni
+            {t('stats.streak')}
           </div>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="font-serif text-4xl font-medium text-ink">
               {streak.count}
             </span>
-            <span className="font-mono text-xs text-ink-muted">dni</span>
+            <span className="font-mono text-xs text-ink-muted">
+              {t('stats.days')}
+            </span>
           </div>
           <div className="mt-1 text-xs" style={{ color: streakColor }}>
             {streakLabel}
@@ -244,16 +257,18 @@ export default function StatsPage() {
         </div>
         <div className="mt-6 border-t border-line/60 pt-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">
-            paski ustawia mentor AI · automatycznie po każdym zdjęciu pracy
+            {t('stats.mentorNote')}
           </p>
         </div>
       </section>
 
       <section className="space-y-3">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">Szybkie akcje</h2>
+          <h2 className="font-serif text-2xl text-ink">
+            {t('stats.quickActions')}
+          </h2>
           <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            mentor · on demand
+            {t('stats.onDemand')}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -277,7 +292,7 @@ export default function StatsPage() {
                   <Icon size={16} strokeWidth={1.75} />
                 </span>
                 <span className="text-sm leading-snug text-ink">
-                  {action.label}
+                  {t(action.labelKey)}
                 </span>
               </button>
             );
