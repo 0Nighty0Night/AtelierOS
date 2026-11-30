@@ -30,11 +30,21 @@ import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { isWorkType, WorkType } from '@/lib/work-type';
 
 const SUGGESTIONS: ReadonlyArray<{ key: TranslationKey; prompt: string }> = [
   { key: 'chat.suggestionTask', prompt: 'Daj zadanie na dziś' },
   { key: 'chat.suggestionWip', prompt: 'Przegląd WIP' },
   { key: 'chat.suggestionIdea', prompt: 'Pomysł na postać' },
+];
+
+const WORK_TYPE_OPTIONS: ReadonlyArray<{
+  id: WorkType;
+  key: TranslationKey;
+}> = [
+  { id: 'finished', key: 'chat.workType.finished' },
+  { id: 'wip', key: 'chat.workType.wip' },
+  { id: 'exercise', key: 'chat.workType.exercise' },
 ];
 
 const MAX_IMAGES = 3;
@@ -44,6 +54,18 @@ interface Attachment {
   file: File;
   previewUrl: string;
   mimeType: string;
+}
+
+function workTypeLabelKey(wt: WorkType): TranslationKey {
+  switch (wt) {
+    case 'wip':
+      return 'chat.workType.wip';
+    case 'exercise':
+      return 'chat.workType.exercise';
+    case 'finished':
+    default:
+      return 'chat.workType.finished';
+  }
 }
 
 function dataUrlToBase64(
@@ -63,7 +85,7 @@ async function loadMessagesFromDb(): Promise<ChatMessage[]> {
 
   const { data } = await supabase
     .from('chat_messages')
-    .select('role, content, images')
+    .select('role, content, images, work_type')
     .eq('user_id', user.id)
     .order('created_at', { ascending: true });
 
@@ -71,6 +93,7 @@ async function loadMessagesFromDb(): Promise<ChatMessage[]> {
     role: m.role as 'user' | 'assistant',
     content: m.content ?? '',
     images: (m.images as ChatImage[] | null) ?? undefined,
+    workType: isWorkType(m.work_type) ? m.work_type : undefined,
   }));
 }
 
@@ -86,6 +109,8 @@ async function insertMessageToDb(msg: ChatMessage): Promise<void> {
     role: msg.role,
     content: msg.content,
     images: msg.images ?? null,
+    // NULL dla wiadomości assistant, wiadomości bez zdjęcia i starych wpisów.
+    work_type: msg.workType ?? null,
   });
 }
 
@@ -221,6 +246,7 @@ function ChatInner() {
   const [chatHydrated, setChatHydrated] = useState(false);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [workType, setWorkType] = useState<WorkType>('finished');
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [playingAnimation, setPlayingAnimation] = useState(false);
@@ -277,6 +303,7 @@ function ChatInner() {
       prev.forEach((a) => URL.revokeObjectURL(a.previewUrl));
       return [];
     });
+    setWorkType('finished');
     setNotice(null);
     clearChatInDb();
     endDay();
@@ -326,6 +353,7 @@ function ChatInner() {
 
     setLoading(true);
     const pending = attachments;
+    const pendingWorkType: WorkType = workType;
 
     try {
       const images: ChatImage[] = [];
@@ -355,6 +383,10 @@ function ChatInner() {
         role: 'user',
         content: text,
         images: images.length > 0 ? images : undefined,
+        // Typ pracy ma sens tylko przy wiadomości ze zdjęciem — zapisujemy
+        // wtedy i wysyłamy do API, żeby mentor wiedział, czy wolno emitować
+        // `skill-update`.
+        workType: images.length > 0 ? pendingWorkType : undefined,
       };
 
       const next: ChatMessage[] = [...messages, userMsg];
@@ -362,6 +394,7 @@ function ChatInner() {
       setMessages(next);
       setInput('');
       setAttachments([]);
+      setWorkType('finished');
       pending.forEach((a) => URL.revokeObjectURL(a.previewUrl));
 
       await insertMessageToDb(userMsg);
@@ -371,7 +404,11 @@ function ChatInner() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: next, skills }),
+        body: JSON.stringify({
+          messages: next,
+          skills,
+          workType: pendingWorkType,
+        }),
       });
 
       if (closingRef.current) return;
@@ -432,6 +469,7 @@ function ChatInner() {
   }
 
   const empty = messages.length === 0 && !loading;
+  const showWorkTypePicker = attachments.length > 0;
 
   return (
     <>
@@ -511,6 +549,11 @@ function ChatInner() {
                 >
                   {m.role === 'user' ? (
                     <div className="max-w-[85%] rounded-2xl bg-surface-2 px-4 py-2.5 text-sm text-ink">
+                      {m.workType && m.workType !== 'finished' && (
+                        <div className="mb-1.5 font-mono text-[9px] uppercase tracking-[0.2em] text-ink-muted">
+                          {t(workTypeLabelKey(m.workType))}
+                        </div>
+                      )}
                       {m.images && m.images.length > 0 && (
                         <div className="mb-2 flex flex-wrap gap-1.5">
                           {m.images.map((img, j) => (
@@ -581,6 +624,45 @@ function ChatInner() {
                   </button>
                 </div>
               ))}
+            </div>
+          )}
+
+          {showWorkTypePicker && (
+            <div className="flex flex-wrap items-center gap-2 px-1">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                {t('chat.workType.label')}
+              </span>
+              <div
+                role="group"
+                aria-label={t('chat.workType.label')}
+                className="inline-flex overflow-hidden rounded-full border border-line bg-surface-2/40 text-[11px]"
+              >
+                {WORK_TYPE_OPTIONS.map((opt) => {
+                  const active = workType === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => setWorkType(opt.id)}
+                      disabled={blocked}
+                      aria-pressed={active}
+                      className={[
+                        'px-3 py-1.5 transition disabled:cursor-not-allowed disabled:opacity-40',
+                        active
+                          ? 'bg-primary text-white'
+                          : 'text-ink-muted hover:bg-surface-2 hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {t(opt.key)}
+                    </button>
+                  );
+                })}
+              </div>
+              {workType !== 'finished' && (
+                <span className="text-[10px] text-ink-muted/80">
+                  {t('chat.workType.hint')}
+                </span>
+              )}
             </div>
           )}
 

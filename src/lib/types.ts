@@ -1,3 +1,5 @@
+import type { WorkType } from './work-type';
+
 export type SkillKey =
   | 'anatomy'
   | 'pose'
@@ -21,4 +23,11 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   images?: ChatImage[];
+  /**
+   * Typ pracy zadeklarowany przez użytkownika przy wysyłce zdjęcia.
+   * `undefined` dla wiadomości assistant, wiadomości bez zdjęcia oraz
+   * historycznych wpisów sprzed migracji (kolumna `chat_messages.work_type`
+   * jest nullable).
+   */
+  workType?: WorkType;
 }
