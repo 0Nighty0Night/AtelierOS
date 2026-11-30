@@ -49,7 +49,7 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
 };
 
 export default function ProfilePage() {
-  const { user } = useSession();
+  const { user, loading: sessionLoading } = useSession();
   const { t, language } = useI18n();
 
   const [profile, setProfile] = useState<ClientProfile | null>(null);
@@ -82,9 +82,19 @@ export default function ProfilePage() {
   }
 
   useEffect(() => {
+    // Czekamy, aż SessionProvider rozstrzygnie sesję. Bez tego loadProfile()
+    // mógł startować zanim supabase-js odczyta cookies → loadProfile zwracał
+    // null → „Nie znaleziono profilu" mimo zalogowanego użytkownika.
+    if (sessionLoading) return;
+    if (!user) {
+      setLoaded(true);
+      setPostsLoading(false);
+      return;
+    }
     refreshProfile().finally(() => setLoaded(true));
     refreshPosts();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionLoading, user?.id]);
 
   async function handleSave(patch: ProfileFieldsPatch) {
     await updateProfileFieldsInDb(patch);
@@ -144,14 +154,47 @@ export default function ProfilePage() {
     }
   }
 
-  if (!loaded) {
-    return <div className="text-sm text-ink-muted">{t('profile.loading')}</div>;
+  if (!loaded || sessionLoading) {
+    return (
+      <div className="flex items-center gap-2 text-sm text-ink-muted">
+        <Loader2 size={14} className="animate-spin" />
+        {t('profile.loading')}
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm text-ink">
+        {t('auth.errorAuth')}
+      </div>
+    );
   }
 
   if (!profile) {
+    // User jest zalogowany, ale loadProfile zwrócił null — to nie „brak
+    // profilu", a realny błąd bazy (najczęściej brak migracji 0009 albo
+    // brak wiersza w `public.profiles`). Dajemy konkretny hint zamiast
+    // mylącego „Nie znaleziono profilu".
     return (
-      <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm text-ink">
-        {ta(language, 'profileNotFound')}
+      <div className="space-y-3 rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm leading-relaxed text-ink">
+        <p className="font-medium">
+          {t('profile.loadFailedTitle')}
+        </p>
+        <p className="text-ink-muted">
+          {t('profile.loadFailedHint')}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setLoaded(false);
+            refreshProfile().finally(() => setLoaded(true));
+            refreshPosts();
+          }}
+          className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-medium text-white transition hover:opacity-90"
+        >
+          {t('common.retry')}
+        </button>
       </div>
     );
   }

@@ -70,7 +70,7 @@ function describeError(message: string): string {
   if (message.includes('column') && message.includes('does not exist')) {
     return (
       'Brak kolumny w tabeli profiles. Wykonaj migrację ' +
-      'supabase/migrations/0009_profile_artistic.pgsql. Surowy błąd: ' +
+      'supabase/migrations/0009_profile_artistic.sql. Surowy błąd: ' +
       message
     );
   }
@@ -88,6 +88,20 @@ function describeError(message: string): string {
 }
 
 /**
+ * Wykrywa błąd „kolumna nie istnieje" — używane do fallbacku selectu bez
+ * pól artystycznych z migracji 0009. Dzięki temu profil wyświetli się nawet,
+ * jeśli użytkownik jeszcze nie uruchomił migracji 0009 w bazie.
+ */
+function isMissingColumnError(message: string): boolean {
+  return (
+    /column .* does not exist/i.test(message) ||
+    /Could not find .* column/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    /schema cache/i.test(message)
+  );
+}
+
+/**
  * Gwarantuje, że zapytanie do profiles odbędzie się z aktywną sesją.
  * - `getUser()` uderza w Supabase Auth (nie tylko localStorage), więc daje
  *   pewność, że JWT jest aktualny i wstrzyknięty do kolejnych żądań.
@@ -102,7 +116,7 @@ async function ensureAuthUser() {
   return { supabase, user };
 }
 
-const PROFILE_SELECT =
+const PROFILE_SELECT_FULL =
   'skills, theme_id, custom_theme, gemini_model, streak_count, ' +
   'streak_last_date, mentor_status, activation_date, display_name, bio, ' +
   'avatar_url, banner_url, created_at, tagline, location, website_url, ' +
@@ -110,15 +124,43 @@ const PROFILE_SELECT =
   'open_for_commissions, profile_accent, profile_banner_pattern, ' +
   'pinned_post_id, featured_skill_keys';
 
+const PROFILE_SELECT_LEGACY =
+  'skills, theme_id, custom_theme, gemini_model, streak_count, ' +
+  'streak_last_date, mentor_status, activation_date, display_name, bio, ' +
+  'avatar_url, banner_url, created_at';
+
+function toStringArray(value: unknown): string[] {
+  return Array.isArray(value) ? (value as string[]) : [];
+}
+
 export async function loadProfile(): Promise<ClientProfile | null> {
   const { supabase, user } = await ensureAuthUser();
   if (!user) return null;
 
-  const { data, error } = await supabase
+  const primary = await supabase
     .from('profiles')
-    .select(PROFILE_SELECT)
+    .select(PROFILE_SELECT_FULL)
     .eq('id', user.id)
     .maybeSingle();
+
+  let data: Record<string, unknown> | null =
+    (primary.data as Record<string, unknown> | null) ?? null;
+  let error = primary.error;
+
+  // Fallback: baza bez migracji 0009 — próbujemy bez pól artystycznych,
+  // żeby profil w ogóle się wyświetlił zamiast „Nie znaleziono profilu".
+  if (error && isMissingColumnError(error.message)) {
+    console.warn(
+      '[profile] loadProfile: brak kolumn z migracji 0009, używam legacy SELECT.'
+    );
+    const fallback = await supabase
+      .from('profiles')
+      .select(PROFILE_SELECT_LEGACY)
+      .eq('id', user.id)
+      .maybeSingle();
+    data = (fallback.data as Record<string, unknown> | null) ?? null;
+    error = fallback.error;
+  }
 
   if (error) {
     console.error('[profile] loadProfile error:', describeError(error.message));
@@ -127,47 +169,48 @@ export async function loadProfile(): Promise<ClientProfile | null> {
   if (!data) return null;
 
   const skills =
-    Array.isArray(data.skills) && data.skills.length
+    Array.isArray(data.skills) && (data.skills as Skill[]).length
       ? (data.skills as Skill[])
       : DEFAULT_SKILLS;
 
-  const mediums = Array.isArray(data.mediums)
-    ? (data.mediums as string[])
-    : [];
-  const styles = Array.isArray(data.styles) ? (data.styles as string[]) : [];
-  const featured = Array.isArray(data.featured_skill_keys)
-    ? (data.featured_skill_keys as string[])
-    : [];
+  const mentorStatus =
+    (data.mentor_status as ClientProfile['mentor_status'] | undefined) ??
+    'offline';
 
   return {
     skills,
-    theme_id: data.theme_id ?? 'atelier',
+    theme_id: (data.theme_id as string | undefined) ?? 'atelier',
     custom_theme:
-      (data.custom_theme as ClientProfile['custom_theme']) ?? null,
-    gemini_model: data.gemini_model ?? 'gemini-2.5-flash',
-    streak_count: data.streak_count ?? 0,
-    streak_last_date: data.streak_last_date ?? '',
-    mentor_status:
-      (data.mentor_status as ClientProfile['mentor_status']) ?? 'offline',
-    activation_date: data.activation_date ?? null,
-    display_name: data.display_name ?? null,
-    bio: data.bio ?? null,
-    avatar_url: data.avatar_url ?? null,
-    banner_url: data.banner_url ?? null,
-    created_at: data.created_at ?? null,
-    tagline: data.tagline ?? null,
-    location: data.location ?? null,
-    website_url: data.website_url ?? null,
-    instagram_handle: data.instagram_handle ?? null,
-    artstation_handle: data.artstation_handle ?? null,
-    mediums,
-    styles,
-    influences: data.influences ?? null,
+      (data.custom_theme as ClientProfile['custom_theme'] | undefined) ?? null,
+    gemini_model:
+      (data.gemini_model as string | undefined) ?? 'gemini-2.5-flash',
+    streak_count: (data.streak_count as number | undefined) ?? 0,
+    streak_last_date: (data.streak_last_date as string | undefined) ?? '',
+    mentor_status: mentorStatus,
+    activation_date: (data.activation_date as string | null | undefined) ?? null,
+    display_name: (data.display_name as string | null | undefined) ?? null,
+    bio: (data.bio as string | null | undefined) ?? null,
+    avatar_url: (data.avatar_url as string | null | undefined) ?? null,
+    banner_url: (data.banner_url as string | null | undefined) ?? null,
+    created_at: (data.created_at as string | null | undefined) ?? null,
+    tagline: (data.tagline as string | null | undefined) ?? null,
+    location: (data.location as string | null | undefined) ?? null,
+    website_url: (data.website_url as string | null | undefined) ?? null,
+    instagram_handle:
+      (data.instagram_handle as string | null | undefined) ?? null,
+    artstation_handle:
+      (data.artstation_handle as string | null | undefined) ?? null,
+    mediums: toStringArray(data.mediums),
+    styles: toStringArray(data.styles),
+    influences: (data.influences as string | null | undefined) ?? null,
     open_for_commissions: !!data.open_for_commissions,
-    profile_accent: data.profile_accent ?? null,
-    profile_banner_pattern: data.profile_banner_pattern ?? 'none',
-    pinned_post_id: data.pinned_post_id ?? null,
-    featured_skill_keys: featured,
+    profile_accent:
+      (data.profile_accent as string | null | undefined) ?? null,
+    profile_banner_pattern:
+      (data.profile_banner_pattern as string | undefined) ?? 'none',
+    pinned_post_id:
+      (data.pinned_post_id as string | null | undefined) ?? null,
+    featured_skill_keys: toStringArray(data.featured_skill_keys),
   };
 }
 
@@ -205,6 +248,8 @@ export async function updateProfileFieldsInDb(
     .select('id');
 
   if (error) {
+    // Dla zapisu NIE robimy fallbacku — maskowałby utratę danych
+    // artystycznych. Rzucamy jawny błąd z instrukcją migracji.
     throw new Error(describeError(error.message));
   }
 }

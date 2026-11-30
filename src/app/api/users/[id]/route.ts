@@ -22,12 +22,25 @@ export const runtime = 'nodejs';
  * Keeping the two endpoints decoupled means this one stays a simple profile
  * lookup, and the profile page can render fresh posts whenever it refreshes.
  */
-const PROFILE_COLUMNS =
+const PROFILE_COLUMNS_FULL =
   'id, display_name, bio, avatar_url, banner_url, created_at, ' +
   'skills, streak_count, streak_last_date, ' +
   'tagline, location, website_url, instagram_handle, artstation_handle, ' +
   'mediums, styles, influences, open_for_commissions, ' +
   'profile_accent, profile_banner_pattern, pinned_post_id, featured_skill_keys';
+
+const PROFILE_COLUMNS_LEGACY =
+  'id, display_name, bio, avatar_url, banner_url, created_at, ' +
+  'skills, streak_count, streak_last_date';
+
+function isMissingColumnError(message: string): boolean {
+  return (
+    /column .* does not exist/i.test(message) ||
+    /Could not find .* column/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    /schema cache/i.test(message)
+  );
+}
 
 export async function GET(
   _req: Request,
@@ -52,11 +65,31 @@ export async function GET(
 
   try {
     const admin = createServiceClient();
-    const { data, error } = await admin
+
+    const primary = await admin
       .from('profiles')
-      .select(PROFILE_COLUMNS)
+      .select(PROFILE_COLUMNS_FULL)
       .eq('id', id)
       .maybeSingle();
+
+    let data: Record<string, unknown> | null =
+      (primary.data as Record<string, unknown> | null) ?? null;
+    let error = primary.error;
+
+    // Fallback: baza bez migracji 0009 — publiczny profil nadal działa,
+    // po prostu bez pól artystycznych (ProfileIdentity obsługuje undefined).
+    if (error && isMissingColumnError(error.message)) {
+      console.warn(
+        '[api/users/[id]] brak kolumn z migracji 0009, używam legacy SELECT.'
+      );
+      const fallback = await admin
+        .from('profiles')
+        .select(PROFILE_COLUMNS_LEGACY)
+        .eq('id', id)
+        .maybeSingle();
+      data = (fallback.data as Record<string, unknown> | null) ?? null;
+      error = fallback.error;
+    }
 
     if (error) {
       logServerError('api/users/[id]:GET', error);
