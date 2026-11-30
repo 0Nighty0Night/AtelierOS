@@ -40,6 +40,38 @@ export interface ClientProfile {
   featured_skill_keys: string[];
 }
 
+/**
+ * Rozpoznaje błąd PostgREST/Postgresa wskazujący konkretnie na brak KOLUMNY w
+ * schemacie. PostgREST pakuje to na kilka sposobów:
+ *   - "Could not find the 'artstation_handle' column of 'profiles' in the schema cache"
+ *   - "column profiles.artstation_handle does not exist"
+ *   - "column \"artstation_handle\" of relation \"profiles\" does not exist"
+ * Wszystkie te przypadki naprawia uruchomienie migracji 0009 + reload schema.
+ */
+function isMissingColumnError(message: string): boolean {
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+/**
+ * Rozpoznaje błąd PostgREST wskazujący, że CAŁEJ TABELI brakuje w schemacie.
+ * PostgREST pokazuje to jako:
+ *   - "Could not find the table 'public.profiles' in the schema cache"
+ *   - "relation \"public.profiles\" does not exist"
+ * Rozwiązanie: migracja 0001.
+ */
+function isMissingTableError(message: string): boolean {
+  return (
+    /Could not find the table/i.test(message) ||
+    /relation "?public\.profiles"? does not exist/i.test(message) ||
+    /Could not find the relation/i.test(message)
+  );
+}
+
 function describeError(message: string): string {
   if (message.includes('permission denied for table profiles')) {
     return (
@@ -67,38 +99,34 @@ function describeError(message: string): string {
       message
     );
   }
-  if (message.includes('column') && message.includes('does not exist')) {
+
+  // WAŻNE: brak kolumny sprawdzamy PRZED brakiem tabeli. PostgREST pakuje oba
+  // błędy w "schema cache", a kolejność sprawdzeń decyduje o tym, który hint
+  // dostanie użytkownik. Wcześniej brak kolumny mylił się z brakiem tabeli
+  // i kierował do migracji 0001 zamiast 0009.
+  if (isMissingColumnError(message)) {
     return (
-      'Brak kolumny w tabeli profiles. Wykonaj migrację ' +
-      'supabase/migrations/0009_profile_artistic.sql. Surowy błąd: ' +
+      'Brak kolumny artystycznej w tabeli profiles. To najczęściej brak ' +
+      'migracji 0009 — wykonaj kolejno: ' +
+      '1) Supabase → SQL Editor → wklej całą zawartość ' +
+      '   supabase/migrations/0009_profile_artistic.sql → Run; ' +
+      "2) w tym samym edytorze: select pg_notify('pgrst', 'reload schema'); " +
+      '3) odśwież stronę i ponów zapis. Surowy błąd: ' +
       message
     );
   }
-  if (
-    message.includes('Could not find the table') ||
-    message.includes('schema cache')
-  ) {
+
+  if (isMissingTableError(message)) {
     return (
       'Brak tabeli public.profiles. Wykonaj migrację ' +
-      'supabase/migrations/0001_init.pgsql. Surowy błąd: ' +
+      'supabase/migrations/0001_init.pgsql (cała zawartość, jedno Run), ' +
+      "potem \"select pg_notify('pgrst', 'reload schema');\" i odśwież stronę. " +
+      'Surowy błąd: ' +
       message
     );
   }
-  return message;
-}
 
-/**
- * Wykrywa błąd „kolumna nie istnieje" — używane do fallbacku selectu bez
- * pól artystycznych z migracji 0009. Dzięki temu profil wyświetli się nawet,
- * jeśli użytkownik jeszcze nie uruchomił migracji 0009 w bazie.
- */
-function isMissingColumnError(message: string): boolean {
-  return (
-    /column .* does not exist/i.test(message) ||
-    /Could not find .* column/i.test(message) ||
-    /column `?[\w]+`? of relation/i.test(message) ||
-    /schema cache/i.test(message)
-  );
+  return message;
 }
 
 /**
@@ -249,7 +277,7 @@ export async function updateProfileFieldsInDb(
 
   if (error) {
     // Dla zapisu NIE robimy fallbacku — maskowałby utratę danych
-    // artystycznych. Rzucamy jawny błąd z instrukcją migracji.
+    // artystycznych. Rzucamy jawny błąd z instrukcją migracji 0009.
     throw new Error(describeError(error.message));
   }
 }
