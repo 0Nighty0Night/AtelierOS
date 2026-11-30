@@ -50,6 +50,21 @@ export interface PublicProfile {
   skills: Skill[];
   streak_count: number;
   streak_last_date: string;
+  created_at?: string | null;
+  // Artistic identity & profile-page customization (migration 0009).
+  tagline?: string | null;
+  location?: string | null;
+  website_url?: string | null;
+  instagram_handle?: string | null;
+  artstation_handle?: string | null;
+  mediums?: string[];
+  styles?: string[];
+  influences?: string | null;
+  open_for_commissions?: boolean;
+  profile_accent?: string | null;
+  profile_banner_pattern?: string;
+  pinned_post_id?: string | null;
+  featured_skill_keys?: string[];
 }
 
 export interface SkillDelta {
@@ -438,14 +453,33 @@ export async function searchUsers(q: string): Promise<UserSearchResult[]> {
   }
 }
 
+/**
+ * Public profile: fetches `{ profile }` from `/api/users/[id]` and posts via
+ * the existing posts endpoint. The two are decoupled so the profile endpoint
+ * only has to return the profile record (with the artistic fields from
+ * migration 0009), while post enrichment (likes, comments, authors) stays
+ * where it already lives — `/api/posts`.
+ */
 export async function fetchPublicProfile(id: string): Promise<{
   profile: PublicProfile;
   posts: PostRecord[];
 } | null> {
   try {
-    const res = await fetch(`/api/users/${encodeURIComponent(id)}`);
-    if (!res.ok) return null;
-    return res.json();
+    const [profileRes, postsRes] = await Promise.all([
+      fetch(`/api/users/${encodeURIComponent(id)}`),
+      fetch(
+        `/api/posts?user_id=${encodeURIComponent(id)}&limit=100&sort=new`
+      ),
+    ]);
+    if (!profileRes.ok) return null;
+    const profileData = await profileRes.json().catch(() => ({}));
+    const profile = (profileData?.profile ?? null) as PublicProfile | null;
+    if (!profile) return null;
+
+    const postsData = await postsRes.json().catch(() => ({ posts: [] }));
+    const posts = (postsData?.posts ?? []) as PostRecord[];
+
+    return { profile, posts };
   } catch {
     return null;
   }

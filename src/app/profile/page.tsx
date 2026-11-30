@@ -1,24 +1,28 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AtSign,
   Award,
-  Camera,
   Check,
   Flame,
   Loader2,
   Pencil,
+  Plus,
+  Settings2,
+  Sparkles,
   Target,
   Trash2,
   X,
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
+import { ProfileIdentity } from '@/components/profile-identity';
+import { ProfileCustomizer } from '@/components/profile-customizer';
 import { getRank } from '@/lib/ranks';
 import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import {
   ClientProfile,
+  ProfileFieldsPatch,
   loadProfile,
   updateProfileFieldsInDb,
 } from '@/lib/profile-client';
@@ -34,13 +38,8 @@ import {
   updatePostCaption,
 } from '@/lib/community-client';
 import { useI18n } from '@/lib/i18n/context';
-import { translate } from '@/lib/i18n';
-import type { Language } from '@/lib/i18n/types';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
-
-const MAX_AVATAR_WIDTH = 400;
-const MAX_BANNER_WIDTH = 1400;
-const MAX_INPUT_SIZE = 20 * 1024 * 1024;
+import { ta } from '@/lib/artistic-options';
 
 const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
   active: 'stats.streakActive',
@@ -49,47 +48,6 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
   empty: 'stats.streakStart',
 };
 
-function fileToResizedDataUrl(
-  file: File,
-  maxWidth: number,
-  quality = 0.85,
-  language: Language = 'pl'
-): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (file.size > MAX_INPUT_SIZE) {
-      reject(new Error(translate(language, 'profile.fileTooLarge')));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () =>
-      reject(
-        reader.error ?? new Error(translate(language, 'profile.fileReadError'))
-      );
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () =>
-        reject(new Error(translate(language, 'profile.invalidImage')));
-      img.onload = () => {
-        const scale = Math.min(1, maxWidth / img.width);
-        const w = Math.max(1, Math.round(img.width * scale));
-        const h = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          reject(new Error(translate(language, 'profile.canvasUnsupported')));
-          return;
-        }
-        ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', quality));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function ProfilePage() {
   const { user } = useSession();
   const { t, language } = useI18n();
@@ -97,15 +55,7 @@ export default function ProfilePage() {
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [skills, setSkills] = useState<Skill[]>(DEFAULT_SKILLS);
   const [loaded, setLoaded] = useState(false);
-
-  const [editing, setEditing] = useState(false);
-  const [draftName, setDraftName] = useState('');
-  const [draftBio, setDraftBio] = useState('');
-  const [draftAvatar, setDraftAvatar] = useState<string | null>(null);
-  const [draftBanner, setDraftBanner] = useState<string | null>(null);
-
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [customizing, setCustomizing] = useState(false);
 
   const [myPosts, setMyPosts] = useState<PostRecord[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
@@ -114,9 +64,6 @@ export default function ProfilePage() {
   const [savingPostId, setSavingPostId] = useState<string | null>(null);
   const [deletingPostId, setDeletingPostId] = useState<string | null>(null);
   const [postsError, setPostsError] = useState<string | null>(null);
-
-  const avatarInput = useRef<HTMLInputElement>(null);
-  const bannerInput = useRef<HTMLInputElement>(null);
 
   async function refreshProfile() {
     const p = await loadProfile();
@@ -139,63 +86,11 @@ export default function ProfilePage() {
     refreshPosts();
   }, []);
 
-  function startEdit() {
-    setDraftName(profile?.display_name ?? '');
-    setDraftBio(profile?.bio ?? '');
-    setDraftAvatar(profile?.avatar_url ?? null);
-    setDraftBanner(profile?.banner_url ?? null);
-    setEditing(true);
-    setError(null);
-  }
-
-  function cancelEdit() {
-    setEditing(false);
-    setError(null);
-  }
-
-  async function pickFile(kind: 'avatar' | 'banner', files: FileList | null) {
-    if (!files || !files.length) return;
-    const file = files[0];
-    if (!file.type.startsWith('image/')) {
-      setError(t('profile.notAnImage'));
-      return;
-    }
-    setError(null);
-    try {
-      const dataUrl = await fileToResizedDataUrl(
-        file,
-        kind === 'avatar' ? MAX_AVATAR_WIDTH : MAX_BANNER_WIDTH,
-        0.85,
-        language
-      );
-      if (kind === 'avatar') setDraftAvatar(dataUrl);
-      else setDraftBanner(dataUrl);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('common.error'));
-    }
-    if (kind === 'avatar' && avatarInput.current) avatarInput.current.value = '';
-    if (kind === 'banner' && bannerInput.current) bannerInput.current.value = '';
-  }
-
-  async function save() {
-    setSaving(true);
-    setError(null);
-    try {
-      const patch = {
-        display_name: draftName.trim() ? draftName.trim() : null,
-        bio: draftBio.trim() ? draftBio : null,
-        avatar_url: draftAvatar,
-        banner_url: draftBanner,
-      };
-      await updateProfileFieldsInDb(patch);
-      await refreshProfile();
-      emitProfileUpdated();
-      setEditing(false);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : t('profile.saveError'));
-    } finally {
-      setSaving(false);
-    }
+  async function handleSave(patch: ProfileFieldsPatch) {
+    await updateProfileFieldsInDb(patch);
+    emitProfileUpdated();
+    await refreshProfile();
+    setCustomizing(false);
   }
 
   function startEditPost(post: PostRecord) {
@@ -249,13 +144,36 @@ export default function ProfilePage() {
     }
   }
 
+  if (!loaded) {
+    return <div className="text-sm text-ink-muted">{t('profile.loading')}</div>;
+  }
+
+  if (!profile) {
+    return (
+      <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm text-ink">
+        {ta(language, 'profileNotFound')}
+      </div>
+    );
+  }
+
+  if (customizing) {
+    return (
+      <ProfileCustomizer
+        profile={profile}
+        posts={myPosts}
+        onSave={handleSave}
+        onCancel={() => setCustomizing(false)}
+      />
+    );
+  }
+
   const avg = skills.length
     ? Math.round(skills.reduce((a, s) => a + s.value, 0) / skills.length)
     : 0;
   const rank = getRank(avg);
   const streak = {
-    count: profile?.streak_count ?? 0,
-    lastDate: profile?.streak_last_date ?? '',
+    count: profile.streak_count ?? 0,
+    lastDate: profile.streak_last_date ?? '',
   };
   const streakStatus = getStreakStatus(streak);
   const streakLabel = t(STREAK_LABEL_KEY[streakStatus]);
@@ -266,25 +184,18 @@ export default function ProfilePage() {
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
 
-  const email = user?.email ?? '';
-  const emailPrefix = email.split('@')[0] ?? '';
-  const displayName =
-    (editing ? draftName.trim() : profile?.display_name ?? '') ||
-    emailPrefix ||
-    t('common.artist');
-  const initial = (displayName[0] ?? '?').toUpperCase();
-  const bio = profile?.bio ?? '';
-  const avatar = editing ? draftAvatar : profile?.avatar_url ?? null;
-  const banner = editing ? draftBanner : profile?.banner_url ?? null;
-
-  if (!loaded) {
-    return <div className="text-sm text-ink-muted">{t('profile.loading')}</div>;
-  }
-
   const rankName = t(`rank.${rank.id}.name` as TranslationKey);
   const rankDescription = t(
     `rank.${rank.id}.description` as TranslationKey
   );
+
+  const featuredSkills = profile.featured_skill_keys
+    .map((k) => skills.find((s) => s.key === k))
+    .filter((s): s is NonNullable<typeof s> => !!s);
+
+  const pinnedPost = profile.pinned_post_id
+    ? myPosts.find((p) => p.id === profile.pinned_post_id) ?? null
+    : null;
 
   return (
     <div className="space-y-8">
@@ -297,179 +208,29 @@ export default function ProfilePage() {
         </h1>
       </header>
 
-      {error && (
-        <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
-          <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
-          {error}
-        </div>
-      )}
-
-      <section>
-        <div className="relative">
-          <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-line sm:h-56">
-            {banner ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={banner}
-                alt={t('profile.changeBanner')}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div
-                className="h-full w-full"
-                style={{
-                  background:
-                    'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                }}
-              />
-            )}
-            {editing && (
-              <>
-                <input
-                  ref={bannerInput}
-                  type="file"
-                  accept="image/*"
-                  hidden
-                  onChange={(e) => pickFile('banner', e.target.files)}
-                />
-                <button
-                  type="button"
-                  onClick={() => bannerInput.current?.click()}
-                  className="absolute right-3 top-3 inline-flex items-center gap-2 rounded-full bg-canvas/85 px-3 py-1.5 text-xs text-ink backdrop-blur-sm transition hover:bg-canvas"
-                >
-                  <Camera size={14} strokeWidth={2} />
-                  {t('profile.changeBanner')}
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="absolute -bottom-12 left-4 sm:-bottom-16 sm:left-6">
-            <div className="relative">
-              <div
-                className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-surface-2 sm:h-32 sm:w-32"
-                style={
-                  avatar
-                    ? undefined
-                    : {
-                        background:
-                          'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                      }
-                }
+      <ProfileIdentity
+        profile={profile}
+        headerRight={
+          <div className="flex items-center gap-1.5">
+            {user && (
+              <Link
+                href={`/u/${user.id}`}
+                className="inline-flex items-center rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
               >
-                {avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={avatar}
-                    alt={t('profile.changeAvatar')}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex h-full w-full items-center justify-center font-serif text-4xl text-white sm:text-5xl">
-                    {initial}
-                  </div>
-                )}
-              </div>
-              {editing && (
-                <>
-                  <input
-                    ref={avatarInput}
-                    type="file"
-                    accept="image/*"
-                    hidden
-                    onChange={(e) => pickFile('avatar', e.target.files)}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => avatarInput.current?.click()}
-                    className="absolute -right-1 bottom-0 inline-flex h-8 w-8 items-center justify-center rounded-full bg-canvas text-ink ring-2 ring-primary/50 transition hover:bg-surface-2"
-                    aria-label={t('profile.changeAvatar')}
-                  >
-                    <Camera size={14} strokeWidth={2} />
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-16 flex flex-col items-start justify-between gap-3 sm:mt-20 sm:flex-row sm:items-end">
-          <div className="min-w-0 space-y-1">
-            {editing ? (
-              <input
-                type="text"
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                placeholder={emailPrefix || t('profile.namePlaceholder')}
-                className="w-full max-w-xs rounded-lg border border-line bg-surface-2/60 px-3 py-1.5 font-serif text-2xl text-ink outline-none focus:border-primary/60"
-              />
-            ) : (
-              <h2 className="truncate font-serif text-3xl font-medium tracking-tight text-ink">
-                {displayName}
-              </h2>
+                {ta(language, 'viewProfile')}
+              </Link>
             )}
-            {email && (
-              <p className="flex items-center gap-1.5 truncate text-xs text-ink-muted">
-                <AtSign size={12} strokeWidth={1.75} className="shrink-0" />
-                {email}
-              </p>
-            )}
-          </div>
-
-          {!editing ? (
             <button
-              onClick={startEdit}
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
+              type="button"
+              onClick={() => setCustomizing(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
             >
-              <Pencil size={14} strokeWidth={1.75} />
-              {t('profile.editProfile')}
+              <Settings2 size={11} strokeWidth={2} />
+              {ta(language, 'editOwn')}
             </button>
-          ) : (
-            <div className="flex shrink-0 gap-2">
-              <button
-                onClick={cancelEdit}
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
-              >
-                <X size={14} strokeWidth={2} />
-                {t('common.cancel')}
-              </button>
-              <button
-                onClick={save}
-                disabled={saving}
-                className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-              >
-                {saving ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Check size={14} strokeWidth={2.5} />
-                )}
-                {saving ? t('common.saving') : t('common.save')}
-              </button>
-            </div>
-          )}
-        </div>
-      </section>
-
-      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-          {t('profile.bio')}
-        </div>
-        {editing ? (
-          <textarea
-            value={draftBio}
-            onChange={(e) => setDraftBio(e.target.value)}
-            rows={4}
-            maxLength={500}
-            placeholder={t('profile.bioPlaceholder')}
-            className="w-full resize-none rounded-xl border border-line bg-surface-2/60 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
-          />
-        ) : (
-          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-            {bio || <span className="text-ink-muted">{t('profile.noBio')}</span>}
-          </p>
-        )}
-      </section>
+          </div>
+        }
+      />
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
@@ -526,6 +287,63 @@ export default function ProfilePage() {
         </div>
       </section>
 
+      {featuredSkills.length > 0 && (
+        <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} className="text-primary" strokeWidth={1.75} />
+              <h2 className="font-serif text-2xl text-ink">
+                {ta(language, 'sectionFeaturedSkills')}
+              </h2>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              {ta(language, 'featuredBadge')}
+            </span>
+          </div>
+          <div className="space-y-4">
+            {featuredSkills.map((s) => (
+              <StatBar
+                key={s.key}
+                label={t(`skill.${s.key}` as TranslationKey)}
+                value={s.value}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {pinnedPost && (
+        <section className="space-y-3">
+          <h2 className="font-serif text-2xl text-ink">
+            {ta(language, 'sectionPinned')}
+          </h2>
+          <Link
+            href={`/p/${pinnedPost.id}`}
+            className="group flex flex-col gap-3 overflow-hidden rounded-3xl border border-line bg-surface/70 p-3 sm:flex-row sm:items-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={pinnedPost.image_data}
+              alt={pinnedPost.caption ?? t('common.work')}
+              className="h-40 w-full rounded-2xl object-cover sm:h-24 sm:w-24"
+            />
+            <div className="min-w-0 flex-1">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
+                {ta(language, 'pinnedBadge')}
+              </span>
+              <p className="mt-1 truncate text-sm text-ink">
+                {pinnedPost.caption || t('profile.noCaption')}
+              </p>
+              {pinnedPost.mentor_header && (
+                <p className="mt-0.5 truncate text-xs italic text-ink-muted">
+                  „{pinnedPost.mentor_header}"
+                </p>
+              )}
+            </div>
+          </Link>
+        </section>
+      )}
+
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
           <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
@@ -545,17 +363,17 @@ export default function ProfilePage() {
       </section>
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="mb-6 flex items-baseline justify-between">
+        <div className="mb-6 flex items-baseline justify-between gap-2">
           <h2 className="font-serif text-2xl text-ink">
             {t('profile.yourPosts')}
           </h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            {postsLoading
-              ? t('common.loading')
-              : myPosts.length === 1
-              ? t('profile.publicationOne')
-              : t('profile.publicationMany', { n: myPosts.length })}
-          </span>
+          <Link
+            href="/community/new"
+            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+          >
+            <Plus size={12} strokeWidth={2.5} />
+            {t('community.addWork')}
+          </Link>
         </div>
 
         {postsError && (

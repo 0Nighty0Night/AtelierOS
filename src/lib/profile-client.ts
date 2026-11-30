@@ -9,7 +9,11 @@ import { todayYmd, yesterdayYmd } from './streak';
 export interface ClientProfile {
   skills: Skill[];
   theme_id: string;
-  custom_theme: { primary: string; accent: string; mode: 'light' | 'dark' } | null;
+  custom_theme: {
+    primary: string;
+    accent: string;
+    mode: 'light' | 'dark';
+  } | null;
   gemini_model: string;
   streak_count: number;
   streak_last_date: string;
@@ -19,6 +23,21 @@ export interface ClientProfile {
   bio: string | null;
   avatar_url: string | null;
   banner_url: string | null;
+  created_at: string | null;
+  // Artistic identity & profile-page customization (migration 0009).
+  tagline: string | null;
+  location: string | null;
+  website_url: string | null;
+  instagram_handle: string | null;
+  artstation_handle: string | null;
+  mediums: string[];
+  styles: string[];
+  influences: string | null;
+  open_for_commissions: boolean;
+  profile_accent: string | null;
+  profile_banner_pattern: string;
+  pinned_post_id: string | null;
+  featured_skill_keys: string[];
 }
 
 function describeError(message: string): string {
@@ -51,7 +70,7 @@ function describeError(message: string): string {
   if (message.includes('column') && message.includes('does not exist')) {
     return (
       'Brak kolumny w tabeli profiles. Wykonaj migrację ' +
-      'supabase/migrations/0002_profile_visual.pgsql. Surowy błąd: ' +
+      'supabase/migrations/0009_profile_artistic.pgsql. Surowy błąd: ' +
       message
     );
   }
@@ -83,15 +102,21 @@ async function ensureAuthUser() {
   return { supabase, user };
 }
 
+const PROFILE_SELECT =
+  'skills, theme_id, custom_theme, gemini_model, streak_count, ' +
+  'streak_last_date, mentor_status, activation_date, display_name, bio, ' +
+  'avatar_url, banner_url, created_at, tagline, location, website_url, ' +
+  'instagram_handle, artstation_handle, mediums, styles, influences, ' +
+  'open_for_commissions, profile_accent, profile_banner_pattern, ' +
+  'pinned_post_id, featured_skill_keys';
+
 export async function loadProfile(): Promise<ClientProfile | null> {
   const { supabase, user } = await ensureAuthUser();
   if (!user) return null;
 
   const { data, error } = await supabase
     .from('profiles')
-    .select(
-      'skills, theme_id, custom_theme, gemini_model, streak_count, streak_last_date, mentor_status, activation_date, display_name, bio, avatar_url, banner_url'
-    )
+    .select(PROFILE_SELECT)
     .eq('id', user.id)
     .maybeSingle();
 
@@ -106,10 +131,19 @@ export async function loadProfile(): Promise<ClientProfile | null> {
       ? (data.skills as Skill[])
       : DEFAULT_SKILLS;
 
+  const mediums = Array.isArray(data.mediums)
+    ? (data.mediums as string[])
+    : [];
+  const styles = Array.isArray(data.styles) ? (data.styles as string[]) : [];
+  const featured = Array.isArray(data.featured_skill_keys)
+    ? (data.featured_skill_keys as string[])
+    : [];
+
   return {
     skills,
     theme_id: data.theme_id ?? 'atelier',
-    custom_theme: (data.custom_theme as ClientProfile['custom_theme']) ?? null,
+    custom_theme:
+      (data.custom_theme as ClientProfile['custom_theme']) ?? null,
     gemini_model: data.gemini_model ?? 'gemini-2.5-flash',
     streak_count: data.streak_count ?? 0,
     streak_last_date: data.streak_last_date ?? '',
@@ -120,6 +154,20 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     bio: data.bio ?? null,
     avatar_url: data.avatar_url ?? null,
     banner_url: data.banner_url ?? null,
+    created_at: data.created_at ?? null,
+    tagline: data.tagline ?? null,
+    location: data.location ?? null,
+    website_url: data.website_url ?? null,
+    instagram_handle: data.instagram_handle ?? null,
+    artstation_handle: data.artstation_handle ?? null,
+    mediums,
+    styles,
+    influences: data.influences ?? null,
+    open_for_commissions: !!data.open_for_commissions,
+    profile_accent: data.profile_accent ?? null,
+    profile_banner_pattern: data.profile_banner_pattern ?? 'none',
+    pinned_post_id: data.pinned_post_id ?? null,
+    featured_skill_keys: featured,
   };
 }
 
@@ -128,6 +176,20 @@ export interface ProfileFieldsPatch {
   bio?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
+  // Artistic enrichment (migration 0009).
+  tagline?: string | null;
+  location?: string | null;
+  website_url?: string | null;
+  instagram_handle?: string | null;
+  artstation_handle?: string | null;
+  mediums?: string[];
+  styles?: string[];
+  influences?: string | null;
+  open_for_commissions?: boolean;
+  profile_accent?: string | null;
+  profile_banner_pattern?: string;
+  pinned_post_id?: string | null;
+  featured_skill_keys?: string[];
 }
 
 export async function updateProfileFieldsInDb(

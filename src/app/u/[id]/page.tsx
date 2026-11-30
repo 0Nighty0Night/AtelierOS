@@ -9,31 +9,34 @@ import {
   Check,
   Clock,
   Flame,
+  Link2,
   Loader2,
   MessageSquare,
-  Pencil,
+  Settings2,
+  Sparkles,
   Target,
   UserPlus,
   X,
 } from 'lucide-react';
+import { useSession } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
+import { ProfileIdentity } from '@/components/profile-identity';
 import { StatBar } from '@/components/stat-bar';
-import { PostCard } from '@/components/post-card';
-import { getRank } from '@/lib/ranks';
-import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import {
-  fetchPublicProfile,
   PostRecord,
   PublicProfile,
+  fetchPublicProfile,
 } from '@/lib/community-client';
 import {
   FriendAction,
   FriendRelation,
+  OPEN_CHAT_EVENT,
   loadFriendRelation,
-  openChatWithUser,
   sendFriendAction,
 } from '@/lib/social-client';
-import { useSession } from '@/components/session-provider';
-import { useI18n } from '@/lib/i18n/context';
+import { ta } from '@/lib/artistic-options';
+import { getRank } from '@/lib/ranks';
+import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
@@ -46,68 +49,64 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
 export default function PublicProfilePage() {
   const params = useParams<{ id: string }>();
   const { user } = useSession();
-  const { t } = useI18n();
-  const [profile, setProfile] = useState<PublicProfile | null>(null);
-  const [posts, setPosts] = useState<PostRecord[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const { t, language } = useI18n();
+  const userId = params?.id;
+
+  const [data, setData] = useState<{
+    profile: PublicProfile;
+    posts: PostRecord[];
+  } | null>(null);
+  const [loading, setLoading] = useState(true);
   const [relation, setRelation] = useState<FriendRelation | null>(null);
   const [relationBusy, setRelationBusy] = useState(false);
-  const [relationError, setRelationError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<{
+    kind: 'ok' | 'error';
+    text: string;
+  } | null>(null);
 
-  const profileId = params?.id;
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    setLoading(true);
+    const result = await fetchPublicProfile(userId);
+    setData(result);
+    setLoading(false);
+  }, [userId]);
 
   useEffect(() => {
-    if (!profileId) return;
-    let cancelled = false;
-    fetchPublicProfile(profileId).then((data) => {
-      if (cancelled) return;
-      if (data) {
-        setProfile(data.profile);
-        setPosts(data.posts);
-      }
-      setLoaded(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
+    refresh();
+  }, [refresh]);
 
   const refreshRelation = useCallback(async () => {
-    if (!profileId) return;
-    const next = await loadFriendRelation(profileId);
-    setRelation(next);
-  }, [profileId]);
-
-  useEffect(() => {
-    if (!profileId || !user) return;
-    if (user.id === profileId) {
+    if (!userId) return;
+    if (user?.id === userId) {
       setRelation(null);
       return;
     }
+    const rel = await loadFriendRelation(userId);
+    setRelation(rel);
+  }, [userId, user?.id]);
+
+  useEffect(() => {
     refreshRelation();
-  }, [profileId, user?.id, refreshRelation]);
+  }, [refreshRelation]);
 
-  async function handleFriend(action: FriendAction) {
-    if (!profile) return;
-    setRelationBusy(true);
-    setRelationError(null);
-    const ok = await sendFriendAction(profile.id, action);
-    if (ok) {
-      await refreshRelation();
-    } else {
-      setRelationError(t('publicProfile.actionError'));
-    }
-    setRelationBusy(false);
-  }
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
 
-  if (!loaded) {
+  if (loading) {
     return (
-      <div className="text-sm text-ink-muted">
-        {t('publicProfile.loading')}
+      <div className="flex items-center gap-2 text-sm text-ink-muted">
+        <Loader2 size={14} className="animate-spin" />
+        {ta(language, 'loadingProfile')}
       </div>
     );
   }
-  if (!profile) {
+
+  if (!data) {
     return (
       <div className="space-y-4">
         <Link
@@ -116,14 +115,54 @@ export default function PublicProfilePage() {
         >
           <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
-        <p className="text-sm text-ink-muted">{t('publicProfile.notFound')}</p>
+        <p className="text-sm text-ink-muted">
+          {ta(language, 'profileNotFound')}
+        </p>
       </div>
     );
   }
 
+  const { profile, posts } = data;
+  const own = user?.id === profile.id;
+  const state = relation?.state ?? 'none';
+
+  async function doFriend(action: FriendAction) {
+    if (relationBusy) return;
+    setRelationBusy(true);
+    const ok = await sendFriendAction(profile.id, action);
+    if (ok) {
+      await refreshRelation();
+      if (action === 'request') {
+        setToast({ kind: 'ok', text: ta(language, 'invitationSent') });
+      }
+    } else {
+      setToast({ kind: 'error', text: ta(language, 'actionError') });
+    }
+    setRelationBusy(false);
+  }
+
+  function openChat() {
+    if (typeof window === 'undefined') return;
+    window.dispatchEvent(
+      new CustomEvent(OPEN_CHAT_EVENT, { detail: { userId: profile.id } })
+    );
+  }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/u/${profile.id}`
+      );
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  // --- Derived stats ---
   const avg = profile.skills.length
     ? Math.round(
-        profile.skills.reduce((a, s) => a + s.value, 0) / profile.skills.length
+        profile.skills.reduce((a, s) => a + s.value, 0) /
+          profile.skills.length
       )
     : 0;
   const rank = getRank(avg);
@@ -138,182 +177,133 @@ export default function PublicProfilePage() {
       : streakStatus === 'risk'
       ? 'var(--c-accent)'
       : 'var(--c-ink-muted)';
-
-  const initial = (profile.display_name?.[0] ?? '?').toUpperCase();
-  const isOwn = user?.id === profile.id;
-  const relationState = relation?.state ?? 'none';
-
   const rankName = t(`rank.${rank.id}.name` as TranslationKey);
-  const rankDescription = t(
-    `rank.${rank.id}.description` as TranslationKey
+  const rankDescription = t(`rank.${rank.id}.description` as TranslationKey);
+
+  const featuredSkills = (profile.featured_skill_keys ?? [])
+    .map((k) => profile.skills.find((s) => s.key === k))
+    .filter((s): s is NonNullable<typeof s> => !!s);
+
+  const pinnedPost = profile.pinned_post_id
+    ? posts.find((p) => p.id === profile.pinned_post_id) ?? null
+    : null;
+
+  // --- Header right slot: friend state machine ---
+  const headerActions = own ? (
+    <Link
+      href="/profile"
+      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
+    >
+      <Settings2 size={11} strokeWidth={2} />
+      {ta(language, 'editOwn')}
+    </Link>
+  ) : state === 'friends' ? (
+    <button
+      type="button"
+      onClick={openChat}
+      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
+    >
+      <MessageSquare size={11} strokeWidth={2} />
+      {ta(language, 'messageUser')}
+    </button>
+  ) : state === 'pending_out' ? (
+    <button
+      type="button"
+      onClick={() => doFriend('remove')}
+      disabled={relationBusy}
+      className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-50"
+    >
+      {relationBusy ? (
+        <Loader2 size={11} className="animate-spin" />
+      ) : (
+        <Clock size={11} strokeWidth={2} />
+      )}
+      {ta(language, 'invitationSent')}
+    </button>
+  ) : state === 'pending_in' ? (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={() => doFriend('accept')}
+        disabled={relationBusy}
+        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+      >
+        {relationBusy ? (
+          <Loader2 size={11} className="animate-spin" />
+        ) : (
+          <Check size={11} strokeWidth={2.5} />
+        )}
+        {t('publicProfile.acceptInvite')}
+      </button>
+      <button
+        type="button"
+        onClick={() => doFriend('decline')}
+        disabled={relationBusy}
+        className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-40"
+      >
+        <X size={11} strokeWidth={2} />
+        {t('publicProfile.decline')}
+      </button>
+    </div>
+  ) : (
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={openChat}
+        className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
+      >
+        <MessageSquare size={11} strokeWidth={2} />
+        {ta(language, 'messageUser')}
+      </button>
+      <button
+        type="button"
+        onClick={() => doFriend('request')}
+        disabled={relationBusy}
+        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+      >
+        {relationBusy ? (
+          <Loader2 size={11} className="animate-spin" />
+        ) : (
+          <UserPlus size={11} strokeWidth={2} />
+        )}
+        {ta(language, 'inviteFriends')}
+      </button>
+    </div>
   );
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-2">
+    <div className="mx-auto max-w-3xl space-y-6">
+      <header className="flex items-center justify-between gap-2">
         <Link
           href="/community"
           className="inline-flex items-center gap-1.5 text-sm text-ink-muted hover:text-ink"
         >
           <ArrowLeft size={14} strokeWidth={1.75} /> {t('community.title')}
         </Link>
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          {t('publicProfile.artistProfile')}
-        </p>
+        <button
+          type="button"
+          onClick={copyLink}
+          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+        >
+          <Link2 size={11} strokeWidth={2} />
+          {copied ? ta(language, 'copied') : ta(language, 'copyLink')}
+        </button>
       </header>
 
-      <section>
-        <div className="relative">
-          <div className="relative h-40 w-full overflow-hidden rounded-3xl border border-line sm:h-56">
-            {profile.banner_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={profile.banner_url}
-                alt={t('profile.title')}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div
-                className="h-full w-full"
-                style={{
-                  background:
-                    'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                }}
-              />
-            )}
-          </div>
+      <ProfileIdentity profile={profile} headerRight={headerActions} />
 
-          <div className="absolute -bottom-12 left-4 sm:-bottom-16 sm:left-6">
-            <div
-              className="h-24 w-24 overflow-hidden rounded-full border-4 border-canvas bg-surface-2 sm:h-32 sm:w-32"
-              style={
-                profile.avatar_url
-                  ? undefined
-                  : {
-                      background:
-                        'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                    }
-              }
-            >
-              {profile.avatar_url ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={profile.avatar_url}
-                  alt={t('profile.title')}
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center font-serif text-4xl text-white sm:text-5xl">
-                  {initial}
-                </div>
-              )}
-            </div>
-          </div>
+      {toast && (
+        <div
+          className={[
+            'rounded-xl border p-3 text-xs',
+            toast.kind === 'ok'
+              ? 'border-primary/40 bg-primary/10 text-ink'
+              : 'border-accent/40 bg-accent/10 text-ink',
+          ].join(' ')}
+        >
+          {toast.text}
         </div>
-
-        <div className="mt-16 flex flex-col items-start justify-between gap-3 sm:mt-20 sm:flex-row sm:items-end">
-          <h2 className="truncate font-serif text-3xl font-medium tracking-tight text-ink">
-            {profile.display_name ?? t('common.artist')}
-          </h2>
-
-          {isOwn ? (
-            <Link
-              href="/profile"
-              className="inline-flex shrink-0 items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
-            >
-              <Pencil size={14} strokeWidth={1.75} />
-              {t('publicProfile.editMyProfile')}
-            </Link>
-          ) : (
-            <div className="flex shrink-0 flex-wrap gap-2">
-              {relationState === 'friends' && (
-                <button
-                  type="button"
-                  onClick={() => openChatWithUser(profile.id)}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
-                >
-                  <MessageSquare size={14} strokeWidth={2} />
-                  {t('publicProfile.message')}
-                </button>
-              )}
-
-              {relationState === 'none' && (
-                <button
-                  type="button"
-                  onClick={() => handleFriend('request')}
-                  disabled={relationBusy}
-                  className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-                >
-                  {relationBusy ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <UserPlus size={14} strokeWidth={2} />
-                  )}
-                  {t('publicProfile.inviteFriends')}
-                </button>
-              )}
-
-              {relationState === 'pending_out' && (
-                <button
-                  type="button"
-                  onClick={() => handleFriend('remove')}
-                  disabled={relationBusy}
-                  className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink-muted transition hover:bg-surface-2 disabled:opacity-40"
-                >
-                  {relationBusy ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Clock size={14} strokeWidth={2} />
-                  )}
-                  {t('publicProfile.invitationSent')}
-                </button>
-              )}
-
-              {relationState === 'pending_in' && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleFriend('accept')}
-                    disabled={relationBusy}
-                    className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-                  >
-                    {relationBusy ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Check size={14} strokeWidth={2.5} />
-                    )}
-                    {t('publicProfile.acceptInvite')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleFriend('decline')}
-                    disabled={relationBusy}
-                    className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
-                  >
-                    <X size={14} strokeWidth={2} />
-                    {t('publicProfile.decline')}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {relationError && (
-          <p className="mt-2 text-xs text-accent">{relationError}</p>
-        )}
-      </section>
-
-      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="mb-3 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
-          {t('profile.bio')}
-        </div>
-        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-ink">
-          {profile.bio || (
-            <span className="text-ink-muted">{t('publicProfile.noBio')}</span>
-          )}
-        </p>
-      </section>
+      )}
 
       <section className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
@@ -370,6 +360,31 @@ export default function PublicProfilePage() {
         </div>
       </section>
 
+      {featuredSkills.length > 0 && (
+        <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles size={16} className="text-primary" strokeWidth={1.75} />
+              <h2 className="font-serif text-2xl text-ink">
+                {ta(language, 'sectionFeaturedSkills')}
+              </h2>
+            </div>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              {ta(language, 'featuredBadge')}
+            </span>
+          </div>
+          <div className="space-y-4">
+            {featuredSkills.map((s) => (
+              <StatBar
+                key={s.key}
+                label={t(`skill.${s.key}` as TranslationKey)}
+                value={s.value}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
           <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
@@ -388,23 +403,77 @@ export default function PublicProfilePage() {
         </div>
       </section>
 
-      <section className="space-y-4">
-        <div className="flex items-baseline justify-between">
+      {pinnedPost && (
+        <section className="space-y-3">
+          <h2 className="font-serif text-2xl text-ink">
+            {ta(language, 'sectionPinned')}
+          </h2>
+          <Link
+            href={`/p/${pinnedPost.id}`}
+            className="flex flex-col gap-3 overflow-hidden rounded-3xl border border-line bg-surface/70 p-3 sm:flex-row sm:items-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={pinnedPost.image_data}
+              alt={pinnedPost.caption ?? t('common.work')}
+              className="h-40 w-full rounded-2xl object-cover sm:h-24 sm:w-24"
+            />
+            <div className="min-w-0 flex-1">
+              <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
+                {ta(language, 'pinnedBadge')}
+              </span>
+              <p className="mt-1 truncate text-sm text-ink">
+                {pinnedPost.caption || t('profile.noCaption')}
+              </p>
+              {pinnedPost.mentor_header && (
+                <p className="mt-0.5 truncate text-xs italic text-ink-muted">
+                  „{pinnedPost.mentor_header}"
+                </p>
+              )}
+            </div>
+          </Link>
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="font-serif text-2xl text-ink">
             {t('publicProfile.works')}
           </h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            {posts.length === 1
-              ? t('publicProfile.postOne')
-              : t('publicProfile.postMany', { n: posts.length })}
-          </span>
+          {posts.length > 0 && (
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              {t('publicProfile.postMany', { n: posts.length })}
+            </span>
+          )}
         </div>
+
         {posts.length === 0 ? (
-          <p className="text-sm text-ink-muted">{t('publicProfile.noWorks')}</p>
+          <p className="rounded-2xl border border-dashed border-line bg-surface/40 px-6 py-10 text-center text-sm text-ink-muted">
+            {t('publicProfile.noWorks')}
+          </p>
         ) : (
-          <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {posts.map((p) => (
-              <PostCard key={p.id} post={p} />
+              <Link
+                key={p.id}
+                href={`/p/${p.id}`}
+                className="group relative overflow-hidden rounded-2xl border border-line bg-surface-2/60"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={p.image_data}
+                  alt={p.caption ?? t('common.work')}
+                  loading="lazy"
+                  className="aspect-square w-full object-cover transition duration-300 group-hover:scale-105"
+                />
+                {p.caption && (
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2">
+                    <p className="line-clamp-1 text-[11px] text-white/90">
+                      {p.caption}
+                    </p>
+                  </div>
+                )}
+              </Link>
             ))}
           </div>
         )}
