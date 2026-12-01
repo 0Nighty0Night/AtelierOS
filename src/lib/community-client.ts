@@ -51,6 +51,54 @@ export interface UserSearchResult {
   handle: string | null;
 }
 
+/**
+ * Publiczny profil artysty (`/u/[id]`, `ProfileIdentity`). Suma pól z
+ * `public.profiles`, które mogą się pojawić po wszystkich migracjach
+ * (`0001` → `0013`). Pola spoza aktywnych migracji zostają `null` / puste.
+ *
+ * `is_admin` / `is_banned` są opcjonalne — endpoint `/api/profiles/public`
+ * (migracja `0014`) je dopełnia, a stare bazy i stare endpointy ich nie
+ * znają. `ProfileIdentity` renderuje przy nich odznaki warunkowo.
+ */
+export interface PublicProfile {
+  id: string;
+  display_name: string | null;
+  handle: string | null;
+  bio: string | null;
+  avatar_url: string | null;
+  banner_url: string | null;
+  tagline: string | null;
+  location: string | null;
+  website_url: string | null;
+  instagram_handle: string | null;
+  artstation_handle: string | null;
+  mediums: string[];
+  styles: string[];
+  featured_skill_keys: string[];
+  influences: string | null;
+  open_for_commissions: boolean;
+  profile_accent: string | null;
+  profile_banner_pattern: string;
+  pinned_post_id: string | null;
+  skills: Skill[];
+  streak_count: number;
+  streak_last_date: string;
+  created_at: string;
+  is_admin?: boolean;
+  is_banned?: boolean;
+}
+
+/**
+ * Wynik `fetchPublicProfile` — profil artysty + jego opublikowane prace.
+ * `/u/[id]/page.tsx` używa `posts` do sekcji „Prace", dla pinned posta
+ * i licznika. Oba pola pochodzą z jednego wywołania, bo strona potrzebuje
+ * ich jednocześnie (dwa osobne zapytania → dwa stany „loading").
+ */
+export interface PublicProfileBundle {
+  profile: PublicProfile;
+  posts: PostRecord[];
+}
+
 export interface FeedResult {
   posts: PostRecord[];
   next_cursor: string | null;
@@ -78,6 +126,22 @@ interface RawPost {
 const POST_FIELDS =
   'id, user_id, caption, image_data, created_at, ' +
   'mentor_header, mentor_scores, skills_before, skills_after';
+
+/**
+ * Pełny `select` profilu publicznego. Jeśli któraś migracja nie została
+ * uruchomiona, `fetchPublicProfile` schodzi do węższego zapytania —
+ * dzięki temu strona artysty nie wywala się na brakującej kolumnie.
+ */
+const PROFILE_FIELDS_FULL =
+  'id, display_name, handle, bio, avatar_url, banner_url, tagline, ' +
+  'location, website_url, instagram_handle, artstation_handle, ' +
+  'mediums, styles, featured_skill_keys, influences, ' +
+  'open_for_commissions, profile_accent, profile_banner_pattern, ' +
+  'pinned_post_id, skills, streak_count, streak_last_date, created_at';
+
+const PROFILE_FIELDS_BASIC =
+  'id, display_name, bio, avatar_url, banner_url, skills, ' +
+  'streak_count, streak_last_date, created_at';
 
 // === Utilities ===
 
@@ -222,6 +286,49 @@ async function enrichPosts(
   }));
 }
 
+/**
+ * Pobiera posty wskazanego użytkownika (od najnowszych) i wzbogaca je
+ * o autora / liczniki. Wspólny helper dla `loadMyPosts` (widok `/profile`)
+ * i `fetchPublicProfile` (widok `/u/[id]`). Fallback na starszy schemat
+ * bez `skills_before` / `skills_after` / kolumn `mentor_*` — po prostu
+ * mniej danych, ale strona się renderuje.
+ */
+async function loadPostsByUser(
+  supabase: ReturnType<typeof createClient>,
+  targetUserId: string,
+  viewerId: string | null
+): Promise<PostRecord[]> {
+  const first = await supabase
+    .from('posts')
+    .select(POST_FIELDS)
+    .eq('user_id', targetUserId)
+    .order('created_at', { ascending: false });
+
+  if (!first.error) {
+    return enrichPosts(
+      supabase,
+      viewerId,
+      (first.data ?? []) as unknown as RawPost[]
+    );
+  }
+
+  if (/skills_before|skills_after|mentor_/i.test(first.error.message)) {
+    const fallback = await supabase
+      .from('posts')
+      .select('id, user_id, caption, image_data, created_at')
+      .eq('user_id', targetUserId)
+      .order('created_at', { ascending: false });
+    if (fallback.error || !fallback.data) return [];
+    return enrichPosts(
+      supabase,
+      viewerId,
+      fallback.data as unknown as RawPost[]
+    );
+  }
+
+  return [];
+}
+
 async function loadFeedRows(
   supabase: ReturnType<typeof createClient>,
   sort: FeedSort,
@@ -232,9 +339,7 @@ async function loadFeedRows(
   // na 40-elementowej stronie koszt jest akceptowalny, a daje stabilny wynik
   // bez denormalizowanych kolumn rankingu.
   const fetchLimit =
-    sort === 'new'
-      ? limit
-      : Math.min(Math.max(limit * 3, 60), 240);
+    sort === 'new' ? limit : Math.min(Math.max(limit * 3, 60), 240);
 
   let query = supabase
     .from('posts')
@@ -249,7 +354,10 @@ async function loadFeedRows(
   const first = await query;
 
   if (!first.error) {
-    return { rows: (first.data ?? []) as RawPost[], error: null };
+    return {
+      rows: (first.data ?? []) as unknown as RawPost[],
+      error: null,
+    };
   }
 
   // Fallback: bardzo stare schematy bez `skills_before` / `skills_after`.
@@ -261,7 +369,7 @@ async function loadFeedRows(
       .limit(fetchLimit);
     if (!fallback.error) {
       return {
-        rows: (fallback.data ?? []) as RawPost[],
+        rows: (fallback.data ?? []) as unknown as RawPost[],
         error: null,
       };
     }
@@ -392,8 +500,8 @@ export async function deletePost(postId: string): Promise<void> {
 }
 
 /**
- * Posty zalogowanego użytkownika. Bezpośredni `select` z `posts`
- * (od najnowszych) + te same wzbogacenia co feed.
+ * Posty zalogowanego użytkownika. Cienka nakładka: wyciąga `user.id`
+ * z sesji i deleguje do wspólnego `loadPostsByUser`.
  */
 export async function loadMyPosts(): Promise<PostRecord[]> {
   try {
@@ -402,29 +510,7 @@ export async function loadMyPosts(): Promise<PostRecord[]> {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) return [];
-
-    const first = await supabase
-      .from('posts')
-      .select(POST_FIELDS)
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false });
-
-    if (!first.error) {
-      return enrichPosts(supabase, user.id, (first.data ?? []) as RawPost[]);
-    }
-
-    // Fallback dla bardzo starych schematów.
-    if (/skills_before|skills_after|mentor_/i.test(first.error.message)) {
-      const fallback = await supabase
-        .from('posts')
-        .select('id, user_id, caption, image_data, created_at')
-        .eq('user_id', user.id)
-        .order('created_at', { ascending: false });
-      if (fallback.error || !fallback.data) return [];
-      return enrichPosts(supabase, user.id, fallback.data as RawPost[]);
-    }
-
-    return [];
+    return loadPostsByUser(supabase, user.id, user.id);
   } catch {
     return [];
   }
@@ -437,6 +523,150 @@ export async function loadMyPosts(): Promise<PostRecord[]> {
 export async function loadMyLastPost(): Promise<PostRecord | null> {
   const posts = await loadMyPosts();
   return posts[0] ?? null;
+}
+
+/**
+ * Pobiera pojedynczy post po ID (widok `/p/[id]`). Zwraca `null` gdy post
+ * nie istnieje, został usunięty albo RLS go ukrywa.
+ */
+export async function loadPost(postId: string): Promise<PostRecord | null> {
+  if (!postId) return null;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const first = await supabase
+      .from('posts')
+      .select(POST_FIELDS)
+      .eq('id', postId)
+      .maybeSingle();
+
+    if (first.error || !first.data) {
+      // Fallback dla bardzo starych schematów.
+      if (
+        first.error &&
+        /skills_before|skills_after|mentor_/i.test(first.error.message)
+      ) {
+        const fallback = await supabase
+          .from('posts')
+          .select('id, user_id, caption, image_data, created_at')
+          .eq('id', postId)
+          .maybeSingle();
+        if (fallback.error || !fallback.data) return null;
+        const enriched = await enrichPosts(
+          supabase,
+          user?.id ?? null,
+          [fallback.data as unknown as RawPost]
+        );
+        return enriched[0] ?? null;
+      }
+      return null;
+    }
+
+    const enriched = await enrichPosts(
+      supabase,
+      user?.id ?? null,
+      [first.data as unknown as RawPost]
+    );
+    return enriched[0] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Tworzy nowy post (`/community/new`). Wołający przekazuje gotowe
+ * `mentorHeader` / `mentorScores` wybrane w `GalleryPicker` oraz
+ * `skillsBefore` / `skillsAfter` — snapshots umiejętności przed i po
+ * publikacji, używane potem przez `computeDeltas` na `/stats`.
+ *
+ * Rzuca wyjątkiem przy błędzie — `new/page.tsx` ma wokół tego `try/catch`
+ * i wyświetla `e.message`. Zwracany `PostRecord` jest już wzbogacony
+ * (autor + liczniki), ale `new/page.tsx` go nie używa — po sukcesie
+ * nawiguje na `/community`.
+ */
+export async function createPost(input: {
+  caption: string;
+  imageDataUrl: string;
+  mentorHeader: string | null;
+  mentorScores: MentorScore[] | null;
+  skillsBefore: Skill[];
+  skillsAfter: Skill[];
+}): Promise<PostRecord> {
+  if (!input?.imageDataUrl) {
+    throw new Error('Missing image data.');
+  }
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not signed in.');
+
+  const trimmedCaption = (input.caption ?? '').trim();
+
+  const insert: Record<string, unknown> = {
+    user_id: user.id,
+    image_data: input.imageDataUrl,
+    caption: trimmedCaption ? trimmedCaption : null,
+    mentor_header: input.mentorHeader ?? null,
+    mentor_scores: input.mentorScores ?? null,
+    skills_before: Array.isArray(input.skillsBefore)
+      ? input.skillsBefore
+      : [],
+    skills_after: Array.isArray(input.skillsAfter) ? input.skillsAfter : [],
+  };
+
+  const { data, error } = await supabase
+    .from('posts')
+    .insert(insert)
+    .select(POST_FIELDS)
+    .single();
+
+  if (error || !data) {
+    throw new Error(error?.message ?? 'Could not publish the post.');
+  }
+
+  const enriched = await enrichPosts(
+    supabase,
+    user.id,
+    [data as unknown as RawPost]
+  );
+  const created = enriched[0];
+  if (!created) throw new Error('Could not load the created post.');
+  return created;
+}
+
+/**
+ * Snapshot umiejętności z ostatniego posta użytkownika (`skills_after`).
+ * `/community/new` używa tego jako `skillsBefore` przy publikacji nowej
+ * pracy — jeśli użytkownik nie ma jeszcze żadnego posta, zwracamy pustą
+ * tablicę i delta zostanie policzona od zera (czyli pokaże wszystkie
+ * umiejętności jako zmianę).
+ */
+export async function getLastPostSkills(): Promise<Skill[]> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    const { data } = await supabase
+      .from('posts')
+      .select('skills_after')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    const arr = (data as { skills_after?: Skill[] | null } | null)
+      ?.skills_after;
+    return Array.isArray(arr) ? arr : [];
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -488,6 +718,127 @@ export async function updatePostCaption(
   if (error) throw new Error(error.message);
 }
 
+// === Public profile ===
+
+/**
+ * Pobiera publiczny profil artysty (`/u/[id]`) wraz z jego opublikowanymi
+ * pracami — `u/[id]/page.tsx` używa obu naraz (`const { profile, posts }
+ * = data`), więc dwa zapytania są uruchamiane tutaj, pod jednym
+ * wywołaniem i jednym stanem „loading".
+ *
+ * Pełny `select` z profiles; jeśli któraś migracja nie została uruchomiona,
+ * schodzimy do węższego zapytania z polami z `0001` — strona artysty
+ * pokaże wtedy mniej informacji, ale się nie wywali.
+ *
+ * Pola tablicowe (`mediums`, `styles`, `featured_skill_keys`, `skills`)
+ * normalizujemy do tablic — PostgREST przy `jsonb` / `text[]` potrafi
+ * zwrócić `null`, a konsumenci iterują bez sprawdzania. `posts` są
+ * wzbogacone tak samo jak w feedzie, więc komentarze / polubienia też
+ * działają, jeśli tabele istnieją.
+ */
+export async function fetchPublicProfile(
+  userId: string
+): Promise<PublicProfileBundle | null> {
+  if (!userId) return null;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user: viewer },
+    } = await supabase.auth.getUser();
+
+    let data: Record<string, unknown> | null = null;
+    let error: { message: string } | null = null;
+
+    const full = await supabase
+      .from('profiles')
+      .select(PROFILE_FIELDS_FULL)
+      .eq('id', userId)
+      .maybeSingle();
+    data = (full.data as Record<string, unknown> | null) ?? null;
+    error = full.error;
+
+    if (error || !data) {
+      const basic = await supabase
+        .from('profiles')
+        .select(PROFILE_FIELDS_BASIC)
+        .eq('id', userId)
+        .maybeSingle();
+      if (basic.error || !basic.data) return null;
+      data = basic.data as Record<string, unknown>;
+    }
+
+    const asArray = <T>(value: unknown): T[] =>
+      Array.isArray(value) ? (value as T[]) : [];
+
+    const profile: PublicProfile = {
+      id: String(data.id ?? userId),
+      display_name:
+        typeof data.display_name === 'string' ? data.display_name : null,
+      handle: typeof data.handle === 'string' ? data.handle : null,
+      bio: typeof data.bio === 'string' ? data.bio : null,
+      avatar_url:
+        typeof data.avatar_url === 'string' ? data.avatar_url : null,
+      banner_url:
+        typeof data.banner_url === 'string' ? data.banner_url : null,
+      tagline: typeof data.tagline === 'string' ? data.tagline : null,
+      location: typeof data.location === 'string' ? data.location : null,
+      website_url:
+        typeof data.website_url === 'string' ? data.website_url : null,
+      instagram_handle:
+        typeof data.instagram_handle === 'string'
+          ? data.instagram_handle
+          : null,
+      artstation_handle:
+        typeof data.artstation_handle === 'string'
+          ? data.artstation_handle
+          : null,
+      mediums: asArray<string>(data.mediums),
+      styles: asArray<string>(data.styles),
+      featured_skill_keys: asArray<string>(data.featured_skill_keys),
+      influences:
+        typeof data.influences === 'string' ? data.influences : null,
+      open_for_commissions: data.open_for_commissions === true,
+      profile_accent:
+        typeof data.profile_accent === 'string'
+          ? data.profile_accent
+          : null,
+      profile_banner_pattern:
+        typeof data.profile_banner_pattern === 'string'
+          ? data.profile_banner_pattern
+          : 'none',
+      pinned_post_id:
+        typeof data.pinned_post_id === 'string'
+          ? data.pinned_post_id
+          : null,
+      skills: asArray<Skill>(data.skills),
+      streak_count:
+        typeof data.streak_count === 'number' ? data.streak_count : 0,
+      streak_last_date:
+        typeof data.streak_last_date === 'string'
+          ? data.streak_last_date
+          : '',
+      created_at:
+        typeof data.created_at === 'string'
+          ? data.created_at
+          : new Date().toISOString(),
+      is_admin: data.is_admin === true,
+      is_banned: data.is_banned === true,
+    };
+
+    // Posty tego użytkownika — te same helpery co feed i `/profile`,
+    // więc autor / liczniki polubień i komentarzy są spójne wszędzie.
+    const posts = await loadPostsByUser(
+      supabase,
+      userId,
+      viewer?.id ?? null
+    );
+
+    return { profile, posts };
+  } catch {
+    return null;
+  }
+}
+
 // === Gallery (chat → galeria) ===
 
 /**
@@ -496,13 +847,15 @@ export async function updatePostCaption(
  * `auth.uid() = user_id`). Służy do tego, żeby po odpowiedzi mentora móc
  * dopiąć opinię do konkretnego zdjęcia przez `updateGalleryReview`.
  *
- * `name` i `dataUrl` są wymagane przez schemat (NOT NULL). `dataUrl` to
- * wynik `fileToResizedDataUrl` — JPEG w formie `data:image/jpeg;base64,…`.
+ * Sygnatura obiektowa (zgodna z `chat/page.tsx`):
+ * `const saved = await saveGalleryImage({ name, dataUrl })`;
+ * `saved?.id` trafia do slotu, żeby potem dopiąć opinię mentora.
  */
-export async function saveGalleryImage(
-  name: string,
-  dataUrl: string
-): Promise<string | null> {
+export async function saveGalleryImage(input: {
+  name: string;
+  dataUrl: string;
+}): Promise<{ id: string } | null> {
+  const { name, dataUrl } = input ?? {};
   if (!name || !dataUrl) return null;
   try {
     const supabase = createClient();
@@ -516,7 +869,7 @@ export async function saveGalleryImage(
       .select('id')
       .single();
     if (error || !data) return null;
-    return (data as { id: string }).id;
+    return { id: (data as { id: string }).id };
   } catch {
     return null;
   }
@@ -527,15 +880,19 @@ export async function saveGalleryImage(
  * po `saveGalleryImage`, gdy mentor już odpowiedział. `mentor_header` to
  * jednozdaniowe podsumowanie, `mentor_scores` to wynik 1/10 w 6 kategoriach.
  *
+ * Sygnatura obiektowa (zgodna z `chat/page.tsx`):
+ * `await updateGalleryReview({ id, header, scores })`.
+ *
  * RLS na `gallery_items` (`auth.uid() = user_id`) uniemożliwi edycję cudzych
  * zdjęć — dlatego brak filtra po `user_id` w zapytaniu jest bezpieczny.
  */
-export async function updateGalleryReview(
-  galleryItemId: string,
-  header: string | null,
-  scores: MentorScore[] | null
-): Promise<boolean> {
-  if (!galleryItemId) return false;
+export async function updateGalleryReview(input: {
+  id: string;
+  header: string | null;
+  scores: MentorScore[] | null;
+}): Promise<boolean> {
+  const { id, header, scores } = input ?? {};
+  if (!id) return false;
   try {
     const supabase = createClient();
     const { error } = await supabase
@@ -544,7 +901,7 @@ export async function updateGalleryReview(
         mentor_header: header,
         mentor_scores: scores,
       })
-      .eq('id', galleryItemId);
+      .eq('id', id);
     return !error;
   } catch {
     return false;
