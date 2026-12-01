@@ -33,28 +33,10 @@ export interface PostRecord {
   comment_count: number;
   liked_by_me: boolean;
   author: PostAuthor;
-  /**
-   * Snapshot umiejętności sprzed i po ocenie mentora (kolumny jsonb
-   * `posts.skills_before` / `posts.skills_after` — patrz komentarz
-   * w migracji `0004_mentor_reviews.sql`). Kształt odpowiada
-   * `profiles.skills`, czyli `Skill[]` (`{ key, label, value }`).
-   * Opcjonalne, bo endpoint listujący posty nie musi ich zwracać
-   * w każdym zapytaniu — `computeDeltas` toleruje `null`/`undefined`
-   * i zwraca wtedy pustą tablicę.
-   */
   skills_before?: Skill[] | null;
   skills_after?: Skill[] | null;
 }
 
-/**
- * Pojedyncza zmiana umiejętności między dwoma snapshotami. `from` / `to`
- * to wartości 0–100 (tak jak `Skill.value`), `delta = to - from`.
- *
- * `key` jest typu `string`, nie `SkillKey` — teoretycznie jsonb z bazy
- * może zawierać klucz spoza aktualnej listy (np. po usunięciu lub
- * zmianie nazwy skilla), a konsument (`stats/page.tsx`) i tak castuje go
- * na `SkillKey` przy `t(...)`.
- */
 export interface SkillDelta {
   key: string;
   from: number;
@@ -75,12 +57,33 @@ export interface FeedResult {
   error: string | null;
 }
 
+/**
+ * Kształt wiersza `posts`, zanim dojdą pola wyliczane po stronie klienta
+ * (`like_count`, `comment_count`, `liked_by_me`, `author`). Serializowany
+ * dosłownie z tabeli — żadnych joinów w `select`.
+ */
+interface RawPost {
+  id: string;
+  user_id: string;
+  caption: string | null;
+  image_data: string;
+  created_at: string;
+  mentor_header: string | null;
+  mentor_scores: MentorScore[] | null;
+  skills_before?: Skill[] | null;
+  skills_after?: Skill[] | null;
+}
+
+/** Pola `posts` potrzebne w każdym widoku (feed / profil / stats). */
+const POST_FIELDS =
+  'id, user_id, caption, image_data, created_at, ' +
+  'mentor_header, mentor_scores, skills_before, skills_after';
+
 // === Utilities ===
 
 /**
  * Zwraca ludzki opis „kiedy to było". Odpowiedniki w słowniku:
- * `time.now` / `time.min` / `time.hour` / `time.day`. `en` i `pl` mają
- * identyczne formaty `{n} min` — różni się tylko `time.now`.
+ * `time.now` / `time.min` / `time.hour` / `time.day`.
  */
 export function timeAgo(iso: string, language: Language): string {
   const t = new Date(iso).getTime();
@@ -123,7 +126,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 /**
  * Skaluje obraz do `maxDim` po dłuższym boku i zwraca JPEG w formie
- * data URL (do zapisu bezpośrednio w kolumnie `image_data` / `avatar_url`).
+ * data URL (do zapisu bezpośrednio w kolumnie `image_data` / `data_url`).
  */
 export async function fileToResizedDataUrl(
   file: File,
@@ -148,12 +151,131 @@ export async function fileToResizedDataUrl(
   return canvas.toDataURL('image/jpeg', quality);
 }
 
+// === Post enrichment ===
+
+/**
+ * Uzupełnia surowe wiersze `posts` o autora (z `profiles`) oraz liczniki
+ * polubień / komentarzy (z `post_likes` / `post_comments`). Wszystkie
+ * pobrania są opcjonalne — jeśli konkretna tabela nie istnieje, liczniki
+ * zostają na 0, a strona i tak się wyrenderuje.
+ */
+async function enrichPosts(
+  supabase: ReturnType<typeof createClient>,
+  myId: string | null,
+  raw: RawPost[]
+): Promise<PostRecord[]> {
+  if (raw.length === 0) return [];
+
+  const userIds = Array.from(
+    new Set(raw.map((p) => p.user_id).filter(Boolean))
+  );
+  const postIds = raw.map((p) => p.id);
+
+  const authorMap = new Map<string, PostAuthor>();
+  if (userIds.length > 0) {
+    const { data } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .in('id', userIds);
+    ((data ?? []) as PostAuthor[]).forEach((p) => authorMap.set(p.id, p));
+  }
+
+  const likeMap = new Map<string, number>();
+  const likedByMe = new Set<string>();
+  try {
+    const { data } = await supabase
+      .from('post_likes')
+      .select('post_id, user_id')
+      .in('post_id', postIds);
+    (data ?? []).forEach((row: { post_id: string; user_id: string }) => {
+      likeMap.set(row.post_id, (likeMap.get(row.post_id) ?? 0) + 1);
+      if (myId && row.user_id === myId) likedByMe.add(row.post_id);
+    });
+  } catch {
+    // Brak tabeli `post_likes`: liczniki na 0, brak polubień.
+  }
+
+  const commentMap = new Map<string, number>();
+  try {
+    const { data } = await supabase
+      .from('post_comments')
+      .select('post_id')
+      .in('post_id', postIds);
+    (data ?? []).forEach((row: { post_id: string }) => {
+      commentMap.set(row.post_id, (commentMap.get(row.post_id) ?? 0) + 1);
+    });
+  } catch {
+    // Brak tabeli `post_comments`: liczniki na 0.
+  }
+
+  return raw.map((p) => ({
+    ...p,
+    like_count: likeMap.get(p.id) ?? 0,
+    comment_count: commentMap.get(p.id) ?? 0,
+    liked_by_me: likedByMe.has(p.id),
+    author:
+      authorMap.get(p.user_id) ?? {
+        id: p.user_id,
+        display_name: null,
+        avatar_url: null,
+      },
+  }));
+}
+
+async function loadFeedRows(
+  supabase: ReturnType<typeof createClient>,
+  sort: FeedSort,
+  limit: number,
+  cursor: string | null
+): Promise<{ rows: RawPost[]; error: string | null }> {
+  // `hot` i `random` pobierają szerszy zbiór i sortują/taszują lokalnie —
+  // na 40-elementowej stronie koszt jest akceptowalny, a daje stabilny wynik
+  // bez denormalizowanych kolumn rankingu.
+  const fetchLimit =
+    sort === 'new'
+      ? limit
+      : Math.min(Math.max(limit * 3, 60), 240);
+
+  let query = supabase
+    .from('posts')
+    .select(POST_FIELDS)
+    .order('created_at', { ascending: false })
+    .limit(fetchLimit);
+
+  if (sort === 'new' && cursor) {
+    query = query.lt('created_at', cursor);
+  }
+
+  const first = await query;
+
+  if (!first.error) {
+    return { rows: (first.data ?? []) as RawPost[], error: null };
+  }
+
+  // Fallback: bardzo stare schematy bez `skills_before` / `skills_after`.
+  if (/skills_before|skills_after|mentor_/i.test(first.error.message)) {
+    const fallback = await supabase
+      .from('posts')
+      .select('id, user_id, caption, image_data, created_at')
+      .order('created_at', { ascending: false })
+      .limit(fetchLimit);
+    if (!fallback.error) {
+      return {
+        rows: (fallback.data ?? []) as RawPost[],
+        error: null,
+      };
+    }
+    return { rows: [], error: fallback.error.message };
+  }
+
+  return { rows: [], error: first.error.message };
+}
+
 // === Feed ===
 
 /**
- * Pobiera stronę feedu. Sortowanie (`new` / `hot` / `random`) oraz
- * paginację kursorową realizuje serwer — stąd `next_cursor` w odpowiedzi
- * i brak lokalnego `ORDER BY`. `random` jest jednorazowy (bez cursora).
+ * Pobiera stronę feedu. `new` ma kursor (kolejne `created_at`),
+ * `hot` i `random` są jednostronicowe — brak `next_cursor`.
  */
 export async function loadFeed(
   sort: FeedSort,
@@ -161,26 +283,47 @@ export async function loadFeed(
   cursor: string | null
 ): Promise<FeedResult> {
   try {
-    const params = new URLSearchParams({ sort, limit: String(limit) });
-    if (cursor) params.set('cursor', cursor);
-    const res = await fetch(`/api/posts/feed?${params.toString()}`);
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      return {
-        posts: [],
-        next_cursor: null,
-        error: text || `HTTP ${res.status}`,
-      };
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const { rows, error } = await loadFeedRows(
+      supabase,
+      sort,
+      limit,
+      cursor
+    );
+    if (error) {
+      return { posts: [], next_cursor: null, error };
     }
-    const data = await res.json().catch(() => ({}));
-    return {
-      posts: Array.isArray(data?.posts)
-        ? (data.posts as PostRecord[])
-        : [],
-      next_cursor:
-        typeof data?.next_cursor === 'string' ? data.next_cursor : null,
-      error: null,
-    };
+
+    let posts = await enrichPosts(supabase, user?.id ?? null, rows);
+
+    if (sort === 'hot') {
+      // Ranga „hot": komentarze ważą 2× (mocniejszy sygnał dyskusji niż lajk).
+      posts = posts
+        .slice()
+        .sort(
+          (a, b) =>
+            b.like_count +
+            b.comment_count * 2 -
+            (a.like_count + a.comment_count * 2)
+        )
+        .slice(0, limit);
+    } else if (sort === 'random') {
+      posts = posts
+        .slice()
+        .sort(() => Math.random() - 0.5)
+        .slice(0, limit);
+    }
+
+    const nextCursor =
+      sort === 'new' && posts.length === limit
+        ? posts[posts.length - 1].created_at
+        : null;
+
+    return { posts, next_cursor: nextCursor, error: null };
   } catch (e) {
     return {
       posts: [],
@@ -215,8 +358,7 @@ export async function loadMyHandle(): Promise<string | null> {
 
 /**
  * Wyszukiwanie artystów po nazwie lub ID (min. 2 znaki). Zwraca pustą
- * tablicę przy błędzie — wyszukiwarka ma pokazać „brak wyników", a nie
- * wywalać UI.
+ * tablicę przy błędzie — wyszukiwarka pokaże „brak wyników", nie wywalając UI.
  */
 export async function searchUsers(
   query: string
@@ -250,35 +392,47 @@ export async function deletePost(postId: string): Promise<void> {
 }
 
 /**
- * Posty zalogowanego użytkownika (widok `/profile`). Zakłada ten sam
- * kształt odpowiedzi co `/api/posts/feed`: `{ posts: PostRecord[] }`.
- * Sortowanie od najnowszych i paginacja po stronie serwera.
- *
- * Endpoint `/api/posts/mine` to założenie — w projekcie istnieją
- * potwierdzone trasy `/api/posts/feed`, `/api/posts/[id]/like`
- * i `/api/posts/[id]/comments`. Jeśli u Ciebie lista własnych postów
- * idzie inną trasą (np. `/api/posts?user_id=…` albo `/api/posts/list`),
- * podmień URL poniżej. Zwraca pustą tablicę przy błędzie — panel postów
- * na profilu pokaże wtedy stan „brak postów", bez wywalania strony.
+ * Posty zalogowanego użytkownika. Bezpośredni `select` z `posts`
+ * (od najnowszych) + te same wzbogacenia co feed.
  */
 export async function loadMyPosts(): Promise<PostRecord[]> {
   try {
-    const res = await fetch('/api/posts/mine');
-    if (!res.ok) return [];
-    const data = await res.json().catch(() => ({}));
-    return Array.isArray(data?.posts)
-      ? (data.posts as PostRecord[])
-      : [];
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    const first = await supabase
+      .from('posts')
+      .select(POST_FIELDS)
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false });
+
+    if (!first.error) {
+      return enrichPosts(supabase, user.id, (first.data ?? []) as RawPost[]);
+    }
+
+    // Fallback dla bardzo starych schematów.
+    if (/skills_before|skills_after|mentor_/i.test(first.error.message)) {
+      const fallback = await supabase
+        .from('posts')
+        .select('id, user_id, caption, image_data, created_at')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+      if (fallback.error || !fallback.data) return [];
+      return enrichPosts(supabase, user.id, fallback.data as RawPost[]);
+    }
+
+    return [];
   } catch {
     return [];
   }
 }
 
 /**
- * Ostatni opublikowany post zalogowanego użytkownika (widok `/stats`).
- * Reużywa `loadMyPosts()` — `/api/posts/mine` ma zwracać posty od
- * najnowszych, więc bierzemy pierwszy element. `null` przy braku postów
- * / błędzie / offline; karta „Ostatnia praca" po prostu się nie renderuje.
+ * Ostatni opublikowany post zalogowanego użytkownika. Reużywa `loadMyPosts()`;
+ * `null` przy braku postów / błędzie / offline.
  */
 export async function loadMyLastPost(): Promise<PostRecord | null> {
   const posts = await loadMyPosts();
@@ -286,19 +440,7 @@ export async function loadMyLastPost(): Promise<PostRecord | null> {
 }
 
 /**
- * Porównuje dwa snapshoty umiejętności (przed / po ocenie mentora)
- * i zwraca wyłącznie niezerowe różnice na klucz.
- *
- * Kilka decyzji:
- *  - `null` / `undefined` / nie-tablica w którymkolwiek argumencie → `[]`
- *    (stara baza bez kolumn `skills_before` / `skills_after` albo endpoint
- *    nie zwrócił tych pól w `select`).
- *  - Wiersze bez `key` albo bez liczbowego `value` są pomijane — dane
- *    z jsonb-a mogą być lekko niechlujne.
- *  - `delta === 0` nie trafia do wyniku; inaczej badge w karcie „Średnia"
- *    pokazywałby `+0` przy każdej wizycie na `/stats`.
- *  - Kolejność zachowuje kolejność `after` — paski w tooltipie idą tą
- *    samą drogą co reszta UI.
+ * Porównuje dwa snapshoty umiejętności i zwraca niezerowe różnice.
  */
 export function computeDeltas(
   before: Skill[] | null | undefined,
@@ -328,9 +470,7 @@ export function computeDeltas(
 
 /**
  * Aktualizuje opis (caption) posta. RLS na `posts` pilnuje, że wolno
- * modyfikować tylko własny wiersz — stąd brak filtra po `user_id`
- * w zapytaniu. Pusta wartość (lub same białe znaki) czyści opis do `NULL`.
- *
+ * modyfikować tylko własny wiersz. Pusta wartość czyści opis do `NULL`.
  * Rzuca wyjątkiem przy błędzie — `profile/page.tsx` oczekuje komunikatu
  * w `catch`, tak jak przy `deletePost`.
  */
@@ -346,4 +486,67 @@ export async function updatePostCaption(
     .update({ caption: trimmed || null })
     .eq('id', postId);
   if (error) throw new Error(error.message);
+}
+
+// === Gallery (chat → galeria) ===
+
+/**
+ * Zapisuje zdjęcie do `gallery_items` i zwraca jego ID — bezpośredni INSERT,
+ * bo wiersz jest od razu własnością zalogowanego użytkownika (RLS pilnuje
+ * `auth.uid() = user_id`). Służy do tego, żeby po odpowiedzi mentora móc
+ * dopiąć opinię do konkretnego zdjęcia przez `updateGalleryReview`.
+ *
+ * `name` i `dataUrl` są wymagane przez schemat (NOT NULL). `dataUrl` to
+ * wynik `fileToResizedDataUrl` — JPEG w formie `data:image/jpeg;base64,…`.
+ */
+export async function saveGalleryImage(
+  name: string,
+  dataUrl: string
+): Promise<string | null> {
+  if (!name || !dataUrl) return null;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+    const { data, error } = await supabase
+      .from('gallery_items')
+      .insert({ user_id: user.id, name, data_url: dataUrl })
+      .select('id')
+      .single();
+    if (error || !data) return null;
+    return (data as { id: string }).id;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Dopina opinię mentora do wcześniej zapisanego zdjęcia w galerii. Wołane
+ * po `saveGalleryImage`, gdy mentor już odpowiedział. `mentor_header` to
+ * jednozdaniowe podsumowanie, `mentor_scores` to wynik 1/10 w 6 kategoriach.
+ *
+ * RLS na `gallery_items` (`auth.uid() = user_id`) uniemożliwi edycję cudzych
+ * zdjęć — dlatego brak filtra po `user_id` w zapytaniu jest bezpieczny.
+ */
+export async function updateGalleryReview(
+  galleryItemId: string,
+  header: string | null,
+  scores: MentorScore[] | null
+): Promise<boolean> {
+  if (!galleryItemId) return false;
+  try {
+    const supabase = createClient();
+    const { error } = await supabase
+      .from('gallery_items')
+      .update({
+        mentor_header: header,
+        mentor_scores: scores,
+      })
+      .eq('id', galleryItemId);
+    return !error;
+  } catch {
+    return false;
+  }
 }
