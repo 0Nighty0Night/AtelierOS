@@ -114,6 +114,59 @@ export function openChatWithUser(
   );
 }
 
+// --- PROFILE PUBLICZNE (karty osób) -------------------------------------
+
+/**
+ * Limit ID na jedno żądanie do `/api/profiles/public` — musi być zgodny
+ * z `MAX_IDS` w `src/app/api/profiles/public/route.ts`.
+ */
+const PUBLIC_ACTORS_CHUNK = 50;
+
+/**
+ * Karty profili (id + nazwa + avatar) dla listy użytkowników.
+ *
+ * DLACZEGO NIE `supabase.from('profiles')`
+ * ────────────────────────────────────────
+ * Polityka z `0001_init.sql` to `profiles select own using (auth.uid() = id)`.
+ * Klient przeglądarkowy nie odczyta więc profilu innej osoby — zapytanie
+ * zwraca 0 wierszy **bez błędu**, a UI pokazuje `t('common.artist')` / „—".
+ * Dlatego wszędzie, gdzie renderujemy drugą osobę (członkowie grupy, autor
+ * zaproszenia, nadawca wiadomości grupowej), idziemy przez endpoint
+ * serwerowy, który czyta tylko `id, display_name, avatar_url`.
+ *
+ * Chunkowanie po `PUBLIC_ACTORS_CHUNK` — duża grupa nie przekroczy limitu
+ * żądania. Błąd pojedynczego chunka nie wywala całej listy: osoby z niego
+ * po prostu dostaną `null` i UI pokaże fallback.
+ */
+async function loadPublicActors(
+  ids: string[]
+): Promise<Map<string, SocialActor>> {
+  const map = new Map<string, SocialActor>();
+  const unique = Array.from(new Set(ids.filter(Boolean)));
+  if (unique.length === 0) return map;
+
+  for (let i = 0; i < unique.length; i += PUBLIC_ACTORS_CHUNK) {
+    const chunk = unique.slice(i, i + PUBLIC_ACTORS_CHUNK);
+    try {
+      const res = await fetch(
+        `/api/profiles/public?ids=${encodeURIComponent(chunk.join(','))}`
+      );
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => ({}));
+      const rows = Array.isArray(data?.profiles)
+        ? (data.profiles as SocialActor[])
+        : [];
+      for (const p of rows) {
+        if (p && typeof p.id === 'string') map.set(p.id, p);
+      }
+    } catch {
+      // Offline / 5xx — pomijamy ten chunk, reszta listy renderuje się dalej.
+    }
+  }
+
+  return map;
+}
+
 // --- POWIADOMIENIA -------------------------------------------------------
 
 export async function loadNotifications(): Promise<SocialNotifications> {
@@ -602,13 +655,9 @@ export async function loadGroupMembers(
     const ids = rows.map((r) => r.user_id);
     if (ids.length === 0) return [];
 
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, avatar_url')
-      .in('id', ids);
-
-    const profileMap = new Map<string, SocialActor>();
-    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+    // Profile innych osób: RLS na `profiles` wpuszcza tylko własny wiersz,
+    // więc idziemy przez endpoint serwerowy (3 publiczne kolumny).
+    const profileMap = await loadPublicActors(ids);
 
     return rows.map((r) => ({
       ...r,
@@ -678,12 +727,9 @@ export async function loadPendingGroupInvites(): Promise<ChatGroupInvite[]> {
       groupMap.set(g.id, g)
     );
 
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, avatar_url')
-      .in('id', inviterIds);
-    const profileMap = new Map<string, SocialActor>();
-    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+    // Zapraszający nie jest jeszcze znajomym w sensie wiersza w `profiles`
+    // dostępnym przez RLS — czytamy go przez endpoint serwerowy.
+    const profileMap = await loadPublicActors(inviterIds);
 
     return rows.map((r) => ({
       ...r,
@@ -803,12 +849,9 @@ export async function loadGroupMessages(
       return rows.map((r) => ({ ...r, sender: null }));
     }
 
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, display_name, avatar_url')
-      .in('id', senderIds);
-    const profileMap = new Map<string, SocialActor>();
-    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+    // Nadawcy to inne osoby — RLS na `profiles` nie wpuści ich klientowi,
+    // dlatego profile dociągamy przez endpoint serwerowy.
+    const profileMap = await loadPublicActors(senderIds);
 
     return rows.map((r) => ({
       ...r,
