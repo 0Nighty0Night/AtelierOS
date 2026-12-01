@@ -24,7 +24,7 @@ import {
   subscribeProfileUpdated,
 } from '@/lib/profile-avatar';
 
-const VERSION = 'Alpha 1.6v';
+const VERSION = '1.0v';
 
 const items: ReadonlyArray<{
   href: string;
@@ -80,10 +80,11 @@ export function Nav() {
     <>
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
-          {/* Ten sam offset co w <main> (patrz layout.tsx) — header, dolny
-              pasek i treść startują z tej samej osi, więc na xl+ logo i
-              akcje siedzą dokładnie nad kolumną treści. */}
-          <div className="w-full xl:pr-64">
+          {/* Symetryczna rezerwacja pasa pod `FriendsRail` (16rem z każdej
+              strony) — dzięki temu header centruje się względem OSI STRONY,
+              a nie względem obszaru „viewport − dock". Musi być identyczna
+              jak w <main> (layout.tsx), inaczej logo rozjedzie się z treścią. */}
+          <div className="w-full xl:px-64">
             <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
               <Link href="/stats" className="group flex items-baseline gap-2">
                 <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
@@ -154,9 +155,9 @@ export function Nav() {
           className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          {/* Dolny pasek ma tę samą rezerwację co <main> — jego środek
-              pokrywa się ze środkiem treści, a nie viewportu. */}
-          <div className="w-full xl:pr-64">
+          {/* Ta sama symetryczna rezerwacja co w headerze i <main> — środek
+              dolnego paska pokrywa się ze środkiem strony. */}
+          <div className="w-full xl:px-64">
             <div className="mx-auto flex w-full max-w-lg items-center justify-around gap-0 px-1 py-2">
               {items.map((it) => {
                 const active = path?.startsWith(it.href);

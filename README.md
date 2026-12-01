@@ -2,7 +2,7 @@
 
 Osobista aplikacja webowa do rozwoju rysunku cyfrowego. Mentor AI (Gemini / Groq) + statystyki umiejętności + galeria prac + społeczność.
 
-**Wersja:** Alpha 1.6v
+**Wersja:** 1.0v
 
 ## Stack
 
@@ -11,15 +11,16 @@ Osobista aplikacja webowa do rozwoju rysunku cyfrowego. Mentor AI (Gemini / Groq
 - Bun (package manager + runtime)
 - Supabase: Auth (email + hasło, Google), Postgres + RLS
 - AI: Gemini (`@google/genai`, SDK) lub Groq (fetch, API zgodne z OpenAI)
+- i18n: własny system (PL/EN) — cookie + localStorage, domyślnie EN
 - Vitest (unit), Playwright (e2e), Prettier
 
 ## Zakładki
 
-    /stats      paski umiejętności 0-100, ranga, seria dni
-    /chat       mentor AI, aktywacja dnia, status STANDBY/OFF, upload zdjęć
-    /gallery    prace zapisywane automatycznie z chatu
+    /stats      paski umiejętności 0-100, ranga, seria dni, radar
     /community  feed postów, wyszukiwarka, /community/new, /u/[id]
-    /profile    banner, avatar, bio, paski
+    /chat       mentor AI, aktywacja dnia, status STANDBY/OFF, upload zdjęć, grupy
+    /gallery    prace zapisywane automatycznie z chatu
+    /profile    banner, avatar, bio, paski, edytor profilu artystycznego, myśl 24h
     /settings   provider AI, modele, motywy (5 presetów + własny), reset
 
 Strona `/` przekierowuje na `/stats`.
@@ -29,7 +30,7 @@ Strona `/` przekierowuje na `/stats`.
 1. Użytkownik wysyła zdjęcie pracy przez `/chat` (kompresja do 1400 px JPEG, max 20 MB).
 2. Zdjęcie trafia do `gallery_items`.
 3. Mentor zwraca blok `review` (nagłówek + 6 ocen 1-10, skala akademicka) oraz `skill-update` (delty pasków +1..+5 / -2..-5).
-4. Po odpowiedzi mentora wpis w galerii dostaje `mentor_header` / `mentor_scores`.
+4. Po odpowiedzi mentora wpis w galerii dostaje `mentor_header` / `mentor_scores`, a paski umiejętności aktualizują się automatycznie.
 
 Ta sama praca nie jest oceniana dwa razy.
 
@@ -48,7 +49,7 @@ Utwórz `.env.local` w korzeniu projektu:
 
 ## Baza danych
 
-Migracje w `supabase/migrations/` (`0001`–`0007`). Wklej zawartość plików w kolejności w Supabase → SQL Editor → Run.
+Migracje w `supabase/migrations/`. Wklej zawartość plików **w kolejności** (od `0001` do najnowszej) w Supabase → SQL Editor → Run.
 
 Po każdej migracji:
 
@@ -66,15 +67,20 @@ Po każdej migracji:
 
 ## Struktura
 
-    src/app/                 trasy (stats, chat, gallery, community, profile, settings)
-    src/app/api/             route handlery: chat, posts, users/search, users/[id], profile/gemini-key
-    src/components/          nav, stat-bar, review-card, gallery-picker, post-card, session-provider
-    src/lib/                 defaults, profile-client, profile-server, community-client, markdown, types, themes
+    src/app/                 trasy (stats, community, chat, gallery, profile, settings)
+    src/app/api/             route handlery: chat, posts, users/search, users/[id],
+                             profile/gemini-key, friends, messages, notifications, thoughts
+    src/components/          nav, stat-bar, review-card, gallery-picker, post-card,
+                             session-provider, profile-identity, profile-customizer,
+                             social-hub, friends-rail, thought-card, thought-editor
+    src/lib/                 defaults, profile-client, profile-server, community-client,
+                             social-client, thoughts-client, markdown, types, themes,
+                             artistic-options, ranks, streak
+    src/lib/i18n/            własny system i18n (PL/EN: dictionary + context + server)
     src/lib/supabase/        client + server (SSR)
-    supabase/migrations/     migracje SQL 0001-0007
+    supabase/migrations/     migracje SQL (0001 → najnowsza, w kolejności)
 
 ## TODO
 
-- Połączyć AI ze statystykami w obie strony (auto-apply delt bez zatwierdzania)
-- Trwałe przechowywanie galerii (Storage/SQLite zamiast rekordów w Postgresie)
+- Trwałe przechowywanie galerii w Storage/S3 zamiast `data:` URL w Postgresie (`gallery_items.data_url`)
 - Rate limiting na `/api/chat` i `/api/posts`
