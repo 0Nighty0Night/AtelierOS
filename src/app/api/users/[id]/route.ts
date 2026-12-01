@@ -22,27 +22,49 @@ export const runtime = 'nodejs';
  * non-PII identifier users share to be found without exposing a name or an
  * e-mail address. It sits in this allow-list on purpose.
  *
+ * `is_admin` / `is_banned` (migration 0014) are public booleans that drive
+ * the badge shown next to the user's name. Exposing the flag itself is
+ * harmless; what stays private is `banned_reason`, `banned_at`, `banned_by`
+ * — those belong to the admin panel and are served by `/api/admin/*` only.
+ *
  * Posts are intentionally NOT returned here — they live behind `/api/posts`
  * which already handles enrichment (likes, comments, authors, sorting).
  * Keeping the two endpoints decoupled means this one stays a simple profile
  * lookup, and the profile page can render fresh posts whenever it refreshes.
  */
+
+const ADMIN_COLUMNS = 'is_admin, is_banned';
+
 const PROFILE_COLUMNS_FULL =
   'id, display_name, bio, avatar_url, banner_url, created_at, ' +
   'skills, streak_count, streak_last_date, handle, ' +
   'tagline, location, website_url, instagram_handle, artstation_handle, ' +
   'mediums, styles, influences, open_for_commissions, ' +
-  'profile_accent, profile_banner_pattern, pinned_post_id, featured_skill_keys';
+  'profile_accent, profile_banner_pattern, pinned_post_id, featured_skill_keys, ' +
+  ADMIN_COLUMNS;
 
 /**
- * Artistic columns but *no* handle — the exact profile shape that existed
- * between migrations 0010 and 0011. Used as a middle fallback so that
- * installing 0012 in a fresh environment where 0012 has not been run yet
- * does NOT regress existing 0010 users to the legacy profile page.
+ * Artistic + admin, but *no* handle — for a DB where 0014 has been applied
+ * but 0012 has not (e.g. a fresh environment that only ran the migrations
+ * actually required by the feature being tested).
+ */
+const PROFILE_COLUMNS_ADMIN_NO_HANDLE =
+  'id, display_name, bio, avatar_url, banner_url, created_at, ' +
+  'skills, streak_count, streak_last_date, ' +
+  'tagline, location, website_url, instagram_handle, artstation_handle, ' +
+  'mediums, styles, influences, open_for_commissions, ' +
+  'profile_accent, profile_banner_pattern, pinned_post_id, featured_skill_keys, ' +
+  ADMIN_COLUMNS;
+
+/**
+ * Artistic + handle, but *no* admin columns — the exact shape between
+ * migrations 0010 and 0014. Kept as an explicit fallback so installing 0014
+ * in an environment where 0014 has not been run yet does NOT regress the
+ * `handle` chip that 0012 users already see.
  */
 const PROFILE_COLUMNS_ARTISTIC =
   'id, display_name, bio, avatar_url, banner_url, created_at, ' +
-  'skills, streak_count, streak_last_date, ' +
+  'skills, streak_count, streak_last_date, handle, ' +
   'tagline, location, website_url, instagram_handle, artstation_handle, ' +
   'mediums, styles, influences, open_for_commissions, ' +
   'profile_accent, profile_banner_pattern, pinned_post_id, featured_skill_keys';
@@ -63,46 +85,53 @@ function isMissingColumnError(message: string): boolean {
 /**
  * Reads the public profile, degrading gracefully when a migration is behind:
  *
- *   1. full (handle + artistic)   — 0012 and later
- *   2. artistic, no handle        — 0010–0011
- *   3. legacy                     — pre-0010
+ *   1. full (handle + artistic + admin) — 0014 and later
+ *   2. artistic + admin, no handle      — 0014, missing 0012
+ *   3. artistic + handle, no admin      — 0012, missing 0014
+ *   4. legacy                            — pre-0010
  *
- * The tiered fallback matters: collapsing straight to legacy on *any*
- * missing-column error would regress 0010 users to a profile page without
- * their artistic fields the moment a handle lookup misses.
+ * The four-tier chain matters because "missing column" errors do not
+ * distinguish WHICH group of columns is behind. Falling straight from full
+ * to "artistic without handle" would silently take the `@handle` chip away
+ * from users who simply hadn't run 0014 yet, and falling straight to legacy
+ * would take all artistic fields away from any user whose DB was partly
+ * migrated. Each tier is reachable only via a real "column does not exist"
+ * signal, so the cost is bounded (at most 4 sequential broken queries, and
+ * only on a partially-migrated environment).
  */
 async function fetchProfileRow(admin: SupabaseClient, id: string) {
-  const withHandle = await admin
+  const tiers: string[] = [
+    PROFILE_COLUMNS_FULL,
+    PROFILE_COLUMNS_ADMIN_NO_HANDLE,
+    PROFILE_COLUMNS_ARTISTIC,
+    PROFILE_COLUMNS_LEGACY,
+  ];
+
+  let lastResult = await admin
     .from('profiles')
-    .select(PROFILE_COLUMNS_FULL)
+    .select(tiers[0])
     .eq('id', id)
     .maybeSingle();
 
-  if (!withHandle.error) return withHandle;
-  if (!isMissingColumnError(withHandle.error.message)) return withHandle;
+  if (!lastResult.error) return lastResult;
+  if (!isMissingColumnError(lastResult.error.message)) return lastResult;
 
-  const artistic = await admin
-    .from('profiles')
-    .select(PROFILE_COLUMNS_ARTISTIC)
-    .eq('id', id)
-    .maybeSingle();
-
-  if (!artistic.error) {
-    console.warn(
-      '[api/users/[id]] brak kolumny handle (migracja 0012) — używam SELECT bez handle.'
-    );
-    return artistic;
+  for (let i = 1; i < tiers.length; i++) {
+    lastResult = await admin
+      .from('profiles')
+      .select(tiers[i])
+      .eq('id', id)
+      .maybeSingle();
+    if (!lastResult.error) {
+      console.warn(
+        `[api/users/[id]] falling back to profile tier ${i + 1}/${tiers.length} (migration behind)`
+      );
+      return lastResult;
+    }
+    if (!isMissingColumnError(lastResult.error.message)) return lastResult;
   }
-  if (!isMissingColumnError(artistic.error.message)) return artistic;
 
-  console.warn(
-    '[api/users/[id]] brak kolumn z migracji 0010 — używam legacy SELECT.'
-  );
-  return admin
-    .from('profiles')
-    .select(PROFILE_COLUMNS_LEGACY)
-    .eq('id', id)
-    .maybeSingle();
+  return lastResult;
 }
 
 export async function GET(
@@ -141,7 +170,17 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ profile: result.data });
+    // `is_admin` / `is_banned` domyślnie `false` gdy tier ich nie zawierał
+    // (baza bez 0014). Dzięki temu UI nie musi rozróżniać „brak kolumny"
+    // od „false" — odznaka po prostu się nie renderuje, ale kontrakt JSON
+    // pozostaje stabilny.
+    const profile = {
+      ...(result.data as Record<string, unknown>),
+      is_admin: (result.data as { is_admin?: unknown }).is_admin === true,
+      is_banned: (result.data as { is_banned?: unknown }).is_banned === true,
+    };
+
+    return NextResponse.json({ profile });
   } catch (e) {
     logServerError('api/users/[id]:GET:unhandled', e);
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });

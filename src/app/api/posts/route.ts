@@ -14,6 +14,65 @@ const POST_COLUMNS =
 interface AuthorRow {
   display_name: string | null;
   avatar_url: string | null;
+  is_admin: boolean;
+  is_banned: boolean;
+}
+
+/**
+ * PostgREST/Postgres sygnalizuje brak kolumny na kilka sposobów — wszystkie
+ * kończą się tym samym komunikatem nadrzędnym. Rozpoznajemy je po treści,
+ * żeby móc bezpiecznie schodzić do starszego SELECT-a (baza bez migracji
+ * 0014 — kolumny `is_admin` / `is_banned` jeszcze nie istnieją).
+ */
+function isMissingColumnError(message: string): boolean {
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+async function loadAuthors(
+  admin: ReturnType<typeof createServiceClient>,
+  authorIds: string[]
+): Promise<Record<string, AuthorRow>> {
+  const out: Record<string, AuthorRow> = {};
+  if (authorIds.length === 0) return out;
+
+  // Ścieżka główna: z flagami moderacji (0014).
+  const primary = await admin
+    .from('profiles')
+    .select('id, display_name, avatar_url, is_admin, is_banned')
+    .in('id', authorIds);
+
+  const rows: Array<{
+    id: string;
+    display_name: string | null;
+    avatar_url: string | null;
+    is_admin?: boolean;
+    is_banned?: boolean;
+  }> = [];
+
+  if (primary.error && isMissingColumnError(primary.error.message)) {
+    const legacy = await admin
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .in('id', authorIds);
+    if (legacy.data) rows.push(...legacy.data);
+  } else if (primary.data) {
+    rows.push(...primary.data);
+  }
+
+  for (const p of rows) {
+    out[p.id] = {
+      display_name: p.display_name ?? null,
+      avatar_url: p.avatar_url ?? null,
+      is_admin: p.is_admin === true,
+      is_banned: p.is_banned === true,
+    };
+  }
+  return out;
 }
 
 function shuffle<T>(items: T[]): T[] {
@@ -120,22 +179,11 @@ export async function GET(req: Request) {
   }
 
   const authorIds = Array.from(new Set(rows.map((p) => p.user_id as string)));
-  const authorsById: Record<string, AuthorRow> = {};
 
-  if (authorIds.length > 0) {
-    // Bez `email` — publiczny feed nie może wyprowadzać pseudonimów z adresów.
-    const { data: profiles } = await admin
-      .from('profiles')
-      .select('id, display_name, avatar_url')
-      .in('id', authorIds);
-
-    for (const p of profiles ?? []) {
-      authorsById[p.id] = {
-        display_name: (p.display_name as string | null) ?? null,
-        avatar_url: (p.avatar_url as string | null) ?? null,
-      };
-    }
-  }
+  // Bez `email` — publiczny feed nie może wyprowadzać pseudonimów z adresów.
+  // Flagi moderacji (`is_admin`, `is_banned`) są publiczne — sterują jedynie
+  // odznaką przy nicku.
+  const authorsById = await loadAuthors(admin, authorIds);
 
   const enriched = rows.map((p) => ({
     ...p,
@@ -146,6 +194,8 @@ export async function GET(req: Request) {
       id: p.user_id,
       display_name: authorsById[p.user_id as string]?.display_name ?? null,
       avatar_url: authorsById[p.user_id as string]?.avatar_url ?? null,
+      is_admin: authorsById[p.user_id as string]?.is_admin ?? false,
+      is_banned: authorsById[p.user_id as string]?.is_banned ?? false,
     },
   }));
 

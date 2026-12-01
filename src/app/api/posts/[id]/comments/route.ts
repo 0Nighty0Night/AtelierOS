@@ -24,22 +24,62 @@ interface CommentRow {
   created_at: string;
 }
 
+interface AuthorInfo {
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+  is_banned: boolean;
+}
+
+function isMissingColumnError(message: string): boolean {
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+/**
+ * Doładowuje autorów komentarzy. Flagami moderacji (migracja 0014) — bez
+ * nich w komentarzach nie byłoby odznaki „Admin"/„Ban". Gdy migracja nie
+ * została uruchomiona, błąd braku kolumny jest wyłapywany i schodzimy do
+ * starszego SELECT-a (flagi `false`, odznaka po prostu się nie pojawia).
+ */
 async function withAuthors(admin: SupabaseClient, rows: CommentRow[]) {
   const ids = Array.from(new Set(rows.map((r) => r.user_id)));
-  const map: Record<
-    string,
-    { display_name: string | null; avatar_url: string | null }
-  > = {};
+  const map: Record<string, AuthorInfo> = {};
 
   if (ids.length > 0) {
-    const { data } = await admin
+    const primary = await admin
       .from('profiles')
-      .select('id, display_name, avatar_url')
+      .select('id, display_name, avatar_url, is_admin, is_banned')
       .in('id', ids);
-    for (const p of data ?? []) {
+
+    let profileRows: Array<{
+      id: string;
+      display_name: string | null;
+      avatar_url: string | null;
+      is_admin?: boolean;
+      is_banned?: boolean;
+    }> = [];
+
+    if (primary.error && isMissingColumnError(primary.error.message)) {
+      const legacy = await admin
+        .from('profiles')
+        .select('id, display_name, avatar_url')
+        .in('id', ids);
+      profileRows = legacy.data ?? [];
+    } else {
+      profileRows = primary.data ?? [];
+    }
+
+    for (const p of profileRows) {
       map[p.id] = {
-        display_name: (p.display_name as string | null) ?? null,
-        avatar_url: (p.avatar_url as string | null) ?? null,
+        display_name: p.display_name ?? null,
+        avatar_url: p.avatar_url ?? null,
+        is_admin: p.is_admin === true,
+        is_banned: p.is_banned === true,
       };
     }
   }
@@ -50,6 +90,8 @@ async function withAuthors(admin: SupabaseClient, rows: CommentRow[]) {
       id: r.user_id,
       display_name: map[r.user_id]?.display_name ?? null,
       avatar_url: map[r.user_id]?.avatar_url ?? null,
+      is_admin: map[r.user_id]?.is_admin ?? false,
+      is_banned: map[r.user_id]?.is_banned ?? false,
     },
   }));
 }

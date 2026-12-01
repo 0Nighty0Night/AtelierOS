@@ -3,6 +3,7 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import { SupabaseClient } from '@supabase/supabase-js';
 import {
   GENERIC_ERROR,
   invalidInputMessage,
@@ -14,6 +15,63 @@ export const runtime = 'nodejs';
 
 const POST_COLUMNS =
   'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at';
+
+interface AuthorRow {
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+  is_banned: boolean;
+}
+
+function isMissingColumnError(message: string): boolean {
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+/**
+ * Czyta autora posta z flagami moderacji (migracja 0014). W razie braku
+ * kolumn `is_admin` / `is_banned` schodzi do starszego SELECT-a — odznaka
+ * przy nicku po prostu się wtedy nie pokaże (bez błędu w ogóle).
+ */
+async function loadAuthor(
+  admin: SupabaseClient,
+  userId: string
+): Promise<AuthorRow> {
+  const primary = await admin
+    .from('profiles')
+    .select('display_name, avatar_url, is_admin, is_banned')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (primary.error && isMissingColumnError(primary.error.message)) {
+    const legacy = await admin
+      .from('profiles')
+      .select('display_name, avatar_url')
+      .eq('id', userId)
+      .maybeSingle();
+    return {
+      display_name:
+        (legacy.data?.display_name as string | null | undefined) ?? null,
+      avatar_url:
+        (legacy.data?.avatar_url as string | null | undefined) ?? null,
+      is_admin: false,
+      is_banned: false,
+    };
+  }
+
+  return {
+    display_name:
+      (primary.data?.display_name as string | null | undefined) ?? null,
+    avatar_url:
+      (primary.data?.avatar_url as string | null | undefined) ?? null,
+    is_admin: primary.data?.is_admin === true,
+    is_banned: primary.data?.is_banned === true,
+  };
+}
 
 export async function GET(
   _req: Request,
@@ -55,11 +113,7 @@ export async function GET(
     );
   }
 
-  const { data: author } = await admin
-    .from('profiles')
-    .select('id, display_name, avatar_url')
-    .eq('id', post.user_id)
-    .maybeSingle();
+  const author = await loadAuthor(admin, post.user_id as string);
 
   const { data: likes } = await admin
     .from('post_likes')
@@ -84,8 +138,10 @@ export async function GET(
       liked_by_me: likeRows.some((l) => l.user_id === user.id),
       author: {
         id: post.user_id,
-        display_name: (author?.display_name as string | null) ?? null,
-        avatar_url: (author?.avatar_url as string | null) ?? null,
+        display_name: author.display_name,
+        avatar_url: author.avatar_url,
+        is_admin: author.is_admin,
+        is_banned: author.is_banned,
       },
     },
   });
