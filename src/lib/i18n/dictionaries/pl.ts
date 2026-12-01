@@ -588,4 +588,50 @@ export const plDictionary: Dictionary = {
   'friendsRail.profileAria': 'Otwórz profil {name}',
   'friendsRail.thoughtNone': 'brak myśli',
   'friendsRail.refresh': 'Odśwież listę znajomych',
+
+  // ---- Admin / moderation ----
+  'admin.title': 'Administracja',
+  'admin.subtitle':
+    'Panel moderacji — banuj konta, usuwaj posty i przeglądaj historię.',
+  'admin.module': 'Moduł · 07',
+  'admin.openAdminPanel': 'Panel admina',
+  'admin.accessDenied': 'Brak dostępu',
+  'admin.accessDeniedDesc':
+    'Ta sekcja jest dostępna wyłącznie dla administratorów.',
+  'admin.backToApp': 'Wróć do aplikacji',
+  'admin.refresh': 'Odśwież',
+  'admin.loading': 'Ładowanie panelu…',
+  'admin.statsBanned': 'Zbanowane konta',
+  'admin.statsAdmins': 'Administratorzy',
+  'admin.statsPosts': 'Opublikowane posty',
+  'admin.searchPlaceholder': 'Nazwa (min. 2 znaki)…',
+  'admin.searching': 'szuka…',
+  'admin.noResults': 'Brak wyników.',
+  'admin.bannedList': 'Zbanowane konta',
+  'admin.noBanned': 'Brak zbanowanych kont.',
+  'admin.ban': 'Zbanuj',
+  'admin.unban': 'Odbanuj',
+  'admin.banReason': 'Powód (opcjonalnie)',
+  'admin.banReasonPlaceholder': 'np. spam / obraźliwe treści',
+  'admin.banConfirm':
+    'Zbanować {name}? Konto nie będzie mogło publikować ani komentować.',
+  'admin.unbanConfirm': 'Odbanować {name}?',
+  'admin.banSuccess': 'Konto zbanowane',
+  'admin.unbanSuccess': 'Konto odbanowane',
+  'admin.actionError': 'Nie udało się wykonać akcji.',
+  'admin.deletePost': 'Usuń post',
+  'admin.deletePostHint':
+    'Akcja administratora — usuwa post trwale.',
+  'admin.deletePostConfirm': 'Usunąć ten post trwale?',
+  'admin.deleteUserPosts': 'Usuń wszystkie posty tego użytkownika',
+  'admin.deleteUserPostsConfirm':
+    'Usunąć WSZYSTKIE posty {name}? Tej operacji nie da się cofnąć.',
+  'admin.deleteUserPostsSuccess': 'Wszystkie posty usunięte',
+  'admin.targetIsAdmin': 'To konto jest administratorem.',
+  'admin.targetIsBanned': 'To konto jest zbanowane.',
+  'admin.moderationPanel': 'Panel moderacji',
+
+  // ---- Badges ----
+  'badge.admin': 'Admin',
+  'badge.banned': 'Ban',
 };

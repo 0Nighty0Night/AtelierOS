@@ -591,6 +591,52 @@ const en = {
   'friendsRail.profileAria': 'Open {name} profile',
   'friendsRail.thoughtNone': 'no thought today',
   'friendsRail.refresh': 'Refresh friends',
+
+  // ---- Admin / moderation ----
+  'admin.title': 'Administration',
+  'admin.subtitle':
+    'Moderation panel — ban accounts, remove posts, and review history.',
+  'admin.module': 'Module · 07',
+  'admin.openAdminPanel': 'Admin panel',
+  'admin.accessDenied': 'Access denied',
+  'admin.accessDeniedDesc':
+    'This section is only available to administrators.',
+  'admin.backToApp': 'Back to the app',
+  'admin.refresh': 'Refresh',
+  'admin.loading': 'Loading panel…',
+  'admin.statsBanned': 'Banned accounts',
+  'admin.statsAdmins': 'Administrators',
+  'admin.statsPosts': 'Published posts',
+  'admin.searchPlaceholder': 'Name (min. 2 characters)…',
+  'admin.searching': 'searching…',
+  'admin.noResults': 'No results.',
+  'admin.bannedList': 'Banned accounts',
+  'admin.noBanned': 'No banned accounts.',
+  'admin.ban': 'Ban',
+  'admin.unban': 'Unban',
+  'admin.banReason': 'Reason (optional)',
+  'admin.banReasonPlaceholder': 'e.g. spam / abusive content',
+  'admin.banConfirm':
+    'Ban {name}? The account will not be able to post or comment.',
+  'admin.unbanConfirm': 'Unban {name}?',
+  'admin.banSuccess': 'Account banned',
+  'admin.unbanSuccess': 'Account unbanned',
+  'admin.actionError': 'Could not perform the action.',
+  'admin.deletePost': 'Delete post',
+  'admin.deletePostHint':
+    'Administrator action — deletes the post permanently.',
+  'admin.deletePostConfirm': 'Delete this post permanently?',
+  'admin.deleteUserPosts': 'Delete all posts by this user',
+  'admin.deleteUserPostsConfirm':
+    'Delete ALL posts by {name}? This cannot be undone.',
+  'admin.deleteUserPostsSuccess': 'All posts deleted',
+  'admin.targetIsAdmin': 'This account is an administrator.',
+  'admin.targetIsBanned': 'This account is banned.',
+  'admin.moderationPanel': 'Moderation panel',
+
+  // ---- Badges ----
+  'badge.admin': 'Admin',
+  'badge.banned': 'Banned',
 };
 
 export type Dictionary = { [K in keyof typeof en]: string };
