@@ -67,12 +67,15 @@ create policy "chat_groups owner update"
 -- `search_path = ''` (pusty) to wymóg bezpieczeństwa dla `security definer`:
 -- wszystkie obiekty w ciele funkcji są kwalifikowane schematem
 -- (`public.`, `auth.`), więc atak injection przez search_path nie jest możliwy.
+--
+-- Delimiter `$func$` zamiast `$$` — bardziej czytelny dla parserów i narzędzi
+-- lintujących, funkcjonalnie bez różnicy.
 create or replace function public.chat_groups_owner_only_fields()
 returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $$
+as $func$
 begin
   if new.name is distinct from old.name
      or new.avatar_url is distinct from old.avatar_url
@@ -84,13 +87,14 @@ begin
         and m.user_id = auth.uid()
         and m.role = 'owner'
     ) then
+      -- errcode 42501 = insufficient_privilege (standardowy SQLSTATE)
       raise exception 'Only the group owner may change the group name or photo'
-        using errcode = '42501'; -- insufficient_privilege
+        using errcode = '42501';
     end if;
   end if;
   return new;
 end;
-$$;
+$func$;
 
 drop trigger if exists chat_groups_owner_only_fields_trg on public.chat_groups;
 create trigger chat_groups_owner_only_fields_trg
