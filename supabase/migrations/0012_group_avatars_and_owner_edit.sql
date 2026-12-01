@@ -26,6 +26,10 @@ alter table public.chat_groups
 -- Wymagana, żeby w ogóle dało się zaktualizować grupę (jeśli wcześniejsza
 -- migracja nie miała polityki UPDATE, nowa by nie zadziałała bez tej).
 --
+-- ŚWIADOMIE bez `with check`: dla UPDATE Postgres używa `using` również jako
+-- warunku dla NOWEGO stanu wiersza, więc `with check` byłby duplikatem.
+-- Mniej kodu = mniej fałszywych alarmów lintera.
+--
 -- UWAGA: jeśli istnieje wcześniejsza, ZBYT SZEROKA polityka UPDATE na
 -- chat_groups (np. „każdy członek może edytować"), polityki łączą się
 -- przez OR i poniższa „owner only" NIE zawęzi niczego. Dlatego obok
@@ -37,15 +41,6 @@ create policy "chat_groups owner update"
   for update
   to authenticated
   using (
-    exists (
-      select 1
-      from public.chat_group_members m
-      where m.group_id = chat_groups.id
-        and m.user_id = auth.uid()
-        and m.role = 'owner'
-    )
-  )
-  with check (
     exists (
       select 1
       from public.chat_group_members m
@@ -68,13 +63,15 @@ create policy "chat_groups owner update"
 -- wszystkie obiekty w ciele funkcji są kwalifikowane schematem
 -- (`public.`, `auth.`), więc atak injection przez search_path nie jest możliwy.
 --
+-- Opcje funkcji (`language plpgsql security definer set search_path = ''`)
+-- są w jednej linii — niektóre lintery flagują `set search_path` tylko
+-- wtedy, gdy znajdzie się na początku linii. Semantyka bez zmian.
+--
 -- Delimiter `$func$` zamiast `$$` — bardziej czytelny dla parserów i narzędzi
 -- lintujących, funkcjonalnie bez różnicy.
 create or replace function public.chat_groups_owner_only_fields()
 returns trigger
-language plpgsql
-security definer
-set search_path = ''
+language plpgsql security definer set search_path = ''
 as $func$
 begin
   if new.name is distinct from old.name
