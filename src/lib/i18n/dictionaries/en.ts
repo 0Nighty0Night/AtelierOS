@@ -251,6 +251,20 @@ const en = {
   'chat.group.edit': 'Edit group',
   'chat.group.editTitle': 'Edit group',
   'chat.group.changePhoto': 'Change photo',
+  'chat.group.capacity': '{n}/{max}',
+  'chat.group.founder': 'Founder',
+  'chat.group.addMember': 'Add',
+  'chat.group.addMemberPlaceholder': 'Pick a friend…',
+  'chat.group.addMemberEmpty': 'Everyone is already in the group.',
+  'chat.group.addMemberSuccess': 'Member added',
+  'chat.group.addMemberError': 'Could not add the member.',
+  'chat.group.removeMember': 'Remove from group',
+  'chat.group.removeMemberConfirm': 'Remove {name} from the group?',
+  'chat.group.removeMemberError': 'Could not remove the member.',
+  'chat.group.delete': 'Delete group',
+  'chat.group.deleteConfirm':
+    'Delete the group "{name}"? Members, invitations and messages will be removed. This cannot be undone.',
+  'chat.group.deleteError': 'Could not delete the group.',
 
   // ---- Stats ----
   'stats.module': 'Module · 01',

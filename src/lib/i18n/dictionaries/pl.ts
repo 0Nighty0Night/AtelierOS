@@ -249,6 +249,20 @@ export const plDictionary: Dictionary = {
   'chat.group.edit': 'Edytuj grupę',
   'chat.group.editTitle': 'Edytuj grupę',
   'chat.group.changePhoto': 'Zmień zdjęcie',
+  'chat.group.capacity': '{n}/{max}',
+  'chat.group.founder': 'Założyciel',
+  'chat.group.addMember': 'Dodaj',
+  'chat.group.addMemberPlaceholder': 'Wybierz znajomego…',
+  'chat.group.addMemberEmpty': 'Wszyscy są już w grupie.',
+  'chat.group.addMemberSuccess': 'Dodano członka',
+  'chat.group.addMemberError': 'Nie udało się dodać członka.',
+  'chat.group.removeMember': 'Usuń z grupy',
+  'chat.group.removeMemberConfirm': 'Usunąć {name} z grupy?',
+  'chat.group.removeMemberError': 'Nie udało się usunąć członka.',
+  'chat.group.delete': 'Usuń grupę',
+  'chat.group.deleteConfirm':
+    'Usunąć grupę „{name}"? Członkowie, zaproszenia i wiadomości zostaną usunięte. Tej operacji nie da się cofnąć.',
+  'chat.group.deleteError': 'Nie udało się usunąć grupy.',
 
   // ---- Stats ----
   'stats.module': 'Moduł · 01',

@@ -581,7 +581,8 @@ export async function loadGroupMembers(
     const { data, error } = await supabase
       .from('chat_group_members')
       .select('group_id, user_id, role, joined_at')
-      .eq('group_id', groupId);
+      .eq('group_id', groupId)
+      .order('joined_at', { ascending: true });
     if (error || !data) return [];
     const rows = data as ChatGroupMember[];
     const ids = rows.map((r) => r.user_id);
@@ -593,6 +594,107 @@ export async function loadGroupMembers(
     }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * Dopisuje użytkownika bezpośrednio do członków grupy. Wywołujący musi być
+ * właścicielem — pilnuje tego polityka RLS z migracji
+ * 0015_group_owner_management.sql. Limit `GROUP_MAX_MEMBERS` liczy razem
+ * właściciela.
+ */
+export async function addGroupMember(
+  groupId: string,
+  userId: string
+): Promise<boolean> {
+  if (!groupId || !userId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { count } = await supabase
+      .from('chat_group_members')
+      .select('*', { count: 'exact', head: true })
+      .eq('group_id', groupId);
+    if ((count ?? 0) >= GROUP_MAX_MEMBERS) return false;
+    const { error } = await supabase
+      .from('chat_group_members')
+      .insert({ group_id: groupId, user_id: userId, role: 'member' });
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Usuwa wskazanego członka z grupy. Blokujemy wywołanie na samym sobie —
+ * do tego służy `leaveGroup`, a właściciel nie powinien móc wyrzucić siebie
+ * przez panel (musi najpierw usunąć grupę).
+ */
+export async function removeGroupMember(
+  groupId: string,
+  userId: string
+): Promise<boolean> {
+  if (!groupId || !userId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    if (user.id === userId) return false;
+    const { error } = await supabase
+      .from('chat_group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', userId);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Twarde usunięcie grupy przez założyciela. Kolejność: zaproszenia →
+ * członkostwa → wiadomości → grupa — działa też wtedy, gdy FK w bazie nie
+ * mają `ON DELETE CASCADE`.
+ */
+export async function deleteGroup(groupId: string): Promise<boolean> {
+  if (!groupId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { data: group, error: readErr } = await supabase
+      .from('chat_groups')
+      .select('id, created_by')
+      .eq('id', groupId)
+      .single();
+    if (readErr || !group) return false;
+    if (group.created_by !== user.id) return false;
+    await supabase
+      .from('chat_group_invites')
+      .delete()
+      .eq('group_id', groupId);
+    await supabase
+      .from('chat_group_members')
+      .delete()
+      .eq('group_id', groupId);
+    await supabase
+      .from('chat_group_messages')
+      .delete()
+      .eq('group_id', groupId);
+    const { error } = await supabase
+      .from('chat_groups')
+      .delete()
+      .eq('id', groupId);
+    return !error;
+  } catch {
+    return false;
   }
 }
 
