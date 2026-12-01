@@ -15,6 +15,7 @@ import {
   Settings2,
   Sparkles,
   Target,
+  UserMinus,
   UserPlus,
   X,
 } from 'lucide-react';
@@ -156,10 +157,32 @@ export default function PublicProfilePage() {
     setRelationBusy(false);
   }
 
+  async function confirmRemoveFriend() {
+    if (relationBusy) return;
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(t('publicProfile.confirmRemoveFriend'));
+    if (!confirmed) return;
+    setRelationBusy(true);
+    const ok = await sendFriendAction(profile.id, 'remove');
+    setRelationBusy(false);
+    if (ok) {
+      await refreshRelation();
+      setToast({ kind: 'ok', text: t('publicProfile.friendRemoved') });
+    } else {
+      setToast({ kind: 'error', text: ta(language, 'actionError') });
+    }
+  }
+
   function openChat() {
     if (typeof window === 'undefined') return;
+    const actor = {
+      id: profile.id,
+      display_name: profile.display_name ?? null,
+      avatar_url: profile.avatar_url ?? null,
+    };
     window.dispatchEvent(
-      new CustomEvent(OPEN_CHAT_EVENT, { detail: { userId: profile.id } })
+      new CustomEvent(OPEN_CHAT_EVENT, { detail: { userId: profile.id, actor } })
     );
   }
 
@@ -204,6 +227,9 @@ export default function PublicProfilePage() {
     : null;
 
   // --- Header right slot: friend state machine ---
+  // Uwaga mobilna: przycisk „Napisz wiadomość" pokazujemy wyłącznie
+  // znajomym — wcześniej był też w stanie „obcy" i na wąskich ekranach
+  // nachodził na badge „otwarty na zlecenia" renderowany przez ProfileIdentity.
   const headerActions = own ? (
     <Link
       href="/profile"
@@ -213,14 +239,30 @@ export default function PublicProfilePage() {
       {ta(language, 'editOwn')}
     </Link>
   ) : state === 'friends' ? (
-    <button
-      type="button"
-      onClick={openChat}
-      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
-    >
-      <MessageSquare size={11} strokeWidth={2} />
-      {ta(language, 'messageUser')}
-    </button>
+    <div className="flex items-center gap-1.5">
+      <button
+        type="button"
+        onClick={openChat}
+        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
+      >
+        <MessageSquare size={11} strokeWidth={2} />
+        {ta(language, 'messageUser')}
+      </button>
+      <button
+        type="button"
+        onClick={confirmRemoveFriend}
+        disabled={relationBusy}
+        title={t('publicProfile.removeFriend')}
+        aria-label={t('publicProfile.removeFriend')}
+        className="inline-flex items-center justify-center rounded-full border border-white/40 bg-black/40 p-1.5 text-white backdrop-blur transition hover:bg-black/60 disabled:opacity-50"
+      >
+        {relationBusy ? (
+          <Loader2 size={11} className="animate-spin" />
+        ) : (
+          <UserMinus size={11} strokeWidth={2} />
+        )}
+      </button>
+    </div>
   ) : state === 'pending_out' ? (
     <button
       type="button"
@@ -261,29 +303,23 @@ export default function PublicProfilePage() {
       </button>
     </div>
   ) : (
-    <div className="flex items-center gap-1.5">
-      <button
-        type="button"
-        onClick={openChat}
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
-      >
-        <MessageSquare size={11} strokeWidth={2} />
-        {ta(language, 'messageUser')}
-      </button>
-      <button
-        type="button"
-        onClick={() => doFriend('request')}
-        disabled={relationBusy}
-        className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-      >
-        {relationBusy ? (
-          <Loader2 size={11} className="animate-spin" />
-        ) : (
-          <UserPlus size={11} strokeWidth={2} />
-        )}
-        {ta(language, 'inviteFriends')}
-      </button>
-    </div>
+    // Stan „obcy": TYLKO zaproszenie. „Napisz wiadomość" jest schowane,
+    // bo na mobile nachodziło na badge „otwarty na zlecenia". Zaproszenie
+    // jest jedyną akcją sensowną, dopóki nie jesteście znajomymi — po
+    // akceptacji pojawi się przycisk wiadomości.
+    <button
+      type="button"
+      onClick={() => doFriend('request')}
+      disabled={relationBusy}
+      className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+    >
+      {relationBusy ? (
+        <Loader2 size={11} className="animate-spin" />
+      ) : (
+        <UserPlus size={11} strokeWidth={2} />
+      )}
+      {ta(language, 'inviteFriends')}
+    </button>
   );
 
   return (

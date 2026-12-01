@@ -208,6 +208,47 @@ const en = {
   'chat.workType.exercise': 'Exercise',
   'chat.workType.hint': 'Skill bars update only for finished work.',
 
+  // ---- Chat: message actions ----
+  'chat.deleteMessage': 'Delete message',
+  'chat.confirmDeleteMessage': 'Delete this message? This cannot be undone.',
+  'chat.messageDeleted': 'Message deleted',
+  'chat.messageDeletedForEveryone': 'Message deleted by the sender',
+  'chat.deleteMessageError': 'Could not delete the message.',
+
+  // ---- Chat: conversations ----
+  'chat.deleteChat': 'Delete chat',
+  'chat.confirmDeleteChat':
+    'Delete this chat? Messages will disappear from your view. This cannot be undone.',
+  'chat.chatDeleted': 'Chat deleted',
+  'chat.deleteChatError': 'Could not delete the chat.',
+
+  // ---- Chat: emoji & camera ----
+  'chat.emoji': 'Emoji',
+  'chat.takePhoto': 'Take a photo',
+  'chat.capture': 'Capture',
+  'chat.retake': 'Retake',
+  'chat.usePhoto': 'Use photo',
+  'chat.cameraError': 'Could not start the camera.',
+  'chat.cameraNotSupported': 'Camera is not available in this browser.',
+
+  // ---- Chat: groups ----
+  'chat.group.new': 'New group',
+  'chat.group.name': 'Group name',
+  'chat.group.namePlaceholder': 'e.g. Sketch crew',
+  'chat.group.members': 'Members',
+  'chat.group.selectedCount': '{n}/{max} selected',
+  'chat.group.maxMembers': 'A group can have at most {max} members.',
+  'chat.group.create': 'Create group',
+  'chat.group.creating': 'Creating…',
+  'chat.group.created': 'Group created',
+  'chat.group.createError': 'Could not create the group.',
+  'chat.group.leave': 'Leave group',
+  'chat.group.leaveConfirm':
+    'Leave this group? You will stop receiving its messages.',
+  'chat.group.left': 'You left the group',
+  'chat.group.memberCount': '{n} members',
+  'chat.group.inviteSent': 'Invitation sent',
+
   // ---- Stats ----
   'stats.module': 'Module · 01',
   'stats.title': 'Skill diagnostics',
@@ -430,6 +471,10 @@ const en = {
   'publicProfile.invitationSent': 'Invitation sent',
   'publicProfile.acceptInvite': 'Accept invitation',
   'publicProfile.decline': 'Decline',
+  'publicProfile.removeFriend': 'Remove friend',
+  'publicProfile.confirmRemoveFriend':
+    'Remove this artist from your friends?',
+  'publicProfile.friendRemoved': 'Removed from friends',
   'publicProfile.actionError': 'Could not perform the action. Try again.',
   'publicProfile.noBio': 'No bio.',
   'publicProfile.works': 'Works',
@@ -510,7 +555,13 @@ const en = {
   'social.notifFriendAccept': '{who} accepted your invitation.',
   'social.notifMessage': '{who}: {preview}',
   'social.notifMessageNoPreview': '{who} sent a message.',
+  'social.notifGroupInvite': '{who} invites you to the group "{group}".',
   'social.notifDefault': 'New notification.',
+  'social.acceptGroupInvite': 'Join group',
+  'social.declineGroupInvite': 'Decline',
+  'social.groupInviteAccepted': 'Joined the group',
+  'social.groupInviteDeclined': 'Invitation declined',
+  'social.groupInviteActionError': 'Could not perform the action.',
 
   // ---- Thoughts ("myśli", 24h like Messenger/Instagram notes) ----
   'thoughts.sectionTitle': 'Your thought',

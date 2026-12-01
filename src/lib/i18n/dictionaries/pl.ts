@@ -205,6 +205,48 @@ export const plDictionary: Dictionary = {
   'chat.workType.exercise': 'Ćwiczenie',
   'chat.workType.hint': 'Paski aktualizują się tylko dla skończonej pracy.',
 
+  // ---- Chat: akcje wiadomości ----
+  'chat.deleteMessage': 'Usuń wiadomość',
+  'chat.confirmDeleteMessage':
+    'Usunąć tę wiadomość? Tej operacji nie da się cofnąć.',
+  'chat.messageDeleted': 'Wiadomość usunięta',
+  'chat.messageDeletedForEveryone': 'Wiadomość usunięta przez autora',
+  'chat.deleteMessageError': 'Nie udało się usunąć wiadomości.',
+
+  // ---- Chat: rozmowy ----
+  'chat.deleteChat': 'Usuń czat',
+  'chat.confirmDeleteChat':
+    'Usunąć ten czat? Wiadomości znikną z Twojego widoku. Tej operacji nie da się cofnąć.',
+  'chat.chatDeleted': 'Czat usunięty',
+  'chat.deleteChatError': 'Nie udało się usunąć czatu.',
+
+  // ---- Chat: emotki i kamera ----
+  'chat.emoji': 'Emotki',
+  'chat.takePhoto': 'Zrób zdjęcie',
+  'chat.capture': 'Zrób zdjęcie',
+  'chat.retake': 'Powtórz',
+  'chat.usePhoto': 'Użyj zdjęcia',
+  'chat.cameraError': 'Nie udało się uruchomić kamery.',
+  'chat.cameraNotSupported': 'Kamera nie jest dostępna w tej przeglądarce.',
+
+  // ---- Chat: grupy ----
+  'chat.group.new': 'Nowa grupa',
+  'chat.group.name': 'Nazwa grupy',
+  'chat.group.namePlaceholder': 'np. Ekipa szkicowa',
+  'chat.group.members': 'Członkowie',
+  'chat.group.selectedCount': 'Wybrano {n}/{max}',
+  'chat.group.maxMembers': 'Grupa może mieć maksymalnie {max} osób.',
+  'chat.group.create': 'Utwórz grupę',
+  'chat.group.creating': 'Tworzę…',
+  'chat.group.created': 'Grupa utworzona',
+  'chat.group.createError': 'Nie udało się utworzyć grupy.',
+  'chat.group.leave': 'Opuść grupę',
+  'chat.group.leaveConfirm':
+    'Opuścić tę grupę? Przestaniesz otrzymywać jej wiadomości.',
+  'chat.group.left': 'Opuszczono grupę',
+  'chat.group.memberCount': '{n} osób',
+  'chat.group.inviteSent': 'Zaproszenie wysłane',
+
   // ---- Stats ----
   'stats.module': 'Moduł · 01',
   'stats.title': 'Diagnostyka umiejętności',
@@ -426,6 +468,10 @@ export const plDictionary: Dictionary = {
   'publicProfile.invitationSent': 'Zaproszenie wysłane',
   'publicProfile.acceptInvite': 'Akceptuj zaproszenie',
   'publicProfile.decline': 'Odrzuć',
+  'publicProfile.removeFriend': 'Usuń ze znajomych',
+  'publicProfile.confirmRemoveFriend':
+    'Usunąć tego artystę ze znajomych?',
+  'publicProfile.friendRemoved': 'Usunięto ze znajomych',
   'publicProfile.actionError': 'Nie udało się wykonać akcji. Spróbuj ponownie.',
   'publicProfile.noBio': 'Brak bio.',
   'publicProfile.works': 'Prace',
@@ -506,7 +552,13 @@ export const plDictionary: Dictionary = {
   'social.notifFriendAccept': '{who} zaakceptował Twoje zaproszenie.',
   'social.notifMessage': '{who}: {preview}',
   'social.notifMessageNoPreview': '{who} wysłał wiadomość.',
+  'social.notifGroupInvite': '{who} zaprasza Cię do grupy „{group}".',
   'social.notifDefault': 'Nowe powiadomienie.',
+  'social.acceptGroupInvite': 'Dołącz do grupy',
+  'social.declineGroupInvite': 'Odrzuć',
+  'social.groupInviteAccepted': 'Dołączono do grupy',
+  'social.groupInviteDeclined': 'Zaproszenie odrzucone',
+  'social.groupInviteActionError': 'Nie udało się wykonać akcji.',
 
   // ---- Thoughts ("myśli", 24h jak notatki Messenger/Instagram) ----
   'thoughts.sectionTitle': 'Twoja myśl',

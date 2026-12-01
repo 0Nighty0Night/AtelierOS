@@ -1,5 +1,7 @@
 'use client';
 
+import { createClient } from '@/lib/supabase/client';
+
 export type NotificationType =
   | 'like'
   | 'comment'
@@ -306,6 +308,573 @@ export async function toggleMessageLike(
     };
   } catch {
     return null;
+  }
+}
+
+// --- HIDE (per-user) ----------------------------------------------------
+
+/**
+ * „Usuń czat" z listy rozmów — chowamy rozmowę wyłącznie u siebie. Wpis
+ * trafia do `chat_hidden_conversations` (migracja 0011), a lista rozmów
+ * w `SocialHub` powinna go filtrować (patrz `loadHiddenConversationIds`).
+ */
+export async function hideConversation(peerId: string): Promise<boolean> {
+  if (!peerId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from('chat_hidden_conversations')
+      .upsert(
+        { user_id: user.id, peer_id: peerId },
+        { onConflict: 'user_id,peer_id' }
+      );
+    if (error) {
+      console.error('[social] hideConversation:', error.message);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Odwrotność `hideConversation` — gdy user chce przywrócić rozmowę. */
+export async function unhideConversation(peerId: string): Promise<boolean> {
+  if (!peerId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from('chat_hidden_conversations')
+      .delete()
+      .eq('user_id', user.id)
+      .eq('peer_id', peerId);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+/** Zbiór peer_id, z którymi zalogowany user „ukrył" rozmowę. */
+export async function loadHiddenConversationIds(): Promise<Set<string>> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return new Set();
+    const { data, error } = await supabase
+      .from('chat_hidden_conversations')
+      .select('peer_id')
+      .eq('user_id', user.id);
+    if (error || !data) return new Set();
+    return new Set((data as { peer_id: string }[]).map((r) => r.peer_id));
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * „Usuń wiadomość" w rozmowie 1:1 — chowamy pojedynczą wiadomość wyłącznie
+ * u siebie. Drugiej stronie zostaje. Przed wyświetleniem wątku pobierz
+ * `loadHiddenMessageIds` i odfiltruj.
+ */
+export async function hideMessage(messageId: string): Promise<boolean> {
+  if (!messageId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from('chat_hidden_messages')
+      .upsert(
+        { user_id: user.id, message_id: messageId },
+        { onConflict: 'user_id,message_id' }
+      );
+    if (error) {
+      console.error('[social] hideMessage:', error.message);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadHiddenMessageIds(): Promise<Set<string>> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return new Set();
+    const { data, error } = await supabase
+      .from('chat_hidden_messages')
+      .select('message_id')
+      .eq('user_id', user.id);
+    if (error || !data) return new Set();
+    return new Set(
+      (data as { message_id: string }[]).map((r) => r.message_id)
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+// --- GRUPY --------------------------------------------------------------
+
+export const GROUP_MAX_MEMBERS = 15;
+
+export interface ChatGroup {
+  id: string;
+  name: string;
+  created_by: string;
+  created_at: string;
+  /** Opcjonalne — wypełnia `loadMyGroups()`. */
+  member_count?: number;
+  /** Opcjonalne — Twoja rola w grupie. */
+  my_role?: 'owner' | 'member';
+}
+
+export interface ChatGroupMember {
+  group_id: string;
+  user_id: string;
+  role: 'owner' | 'member';
+  joined_at: string;
+  /** Profil do awatara/nazwy — doładowywany po `loadGroupMembers`. */
+  user: SocialActor | null;
+}
+
+export interface ChatGroupInvite {
+  id: string;
+  group_id: string;
+  invited_user_id: string;
+  invited_by: string;
+  status: 'pending' | 'accepted' | 'declined';
+  created_at: string;
+  /** Doładowywane po `loadPendingGroupInvites`. */
+  group?: { id: string; name: string } | null;
+  inviter?: SocialActor | null;
+}
+
+export interface GroupMessage {
+  id: string;
+  group_id: string;
+  sender_id: string;
+  content: string;
+  image_data: string | null;
+  created_at: string;
+  deleted_at: string | null;
+  /** Profil nadawcy — do awatara przy każdej wiadomości. */
+  sender: SocialActor | null;
+}
+
+/**
+ * Tworzy grupę + dopisuje twórcę jako `owner` i wysyła zaproszenia
+ * (`status='pending'`) do wybranych osób. `memberIds` NIE zawierają
+ * właściciela — limit to `memberCount + 1 <= GROUP_MAX_MEMBERS`.
+ */
+export async function createGroup(input: {
+  name: string;
+  memberIds: string[];
+}): Promise<ChatGroup | null> {
+  const trimmed = input.name.trim();
+  if (!trimmed) return null;
+  const uniqueIds = Array.from(new Set(input.memberIds.filter(Boolean)));
+  if (uniqueIds.length > GROUP_MAX_MEMBERS - 1) return null;
+
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data: group, error: gErr } = await supabase
+      .from('chat_groups')
+      .insert({ name: trimmed, created_by: user.id })
+      .select('id, name, created_by, created_at')
+      .single();
+    if (gErr || !group) {
+      console.error('[social] createGroup:', gErr?.message);
+      return null;
+    }
+
+    // Właściciel od razu w grupie.
+    const { error: ownerErr } = await supabase
+      .from('chat_group_members')
+      .insert({ group_id: group.id, user_id: user.id, role: 'owner' });
+    if (ownerErr) {
+      console.error('[social] createGroup(owner):', ownerErr.message);
+      return null;
+    }
+
+    // Zaproszenia — każdy musi je zaakceptować osobno.
+    if (uniqueIds.length > 0) {
+      const invites = uniqueIds.map((uid) => ({
+        group_id: group.id,
+        invited_user_id: uid,
+        invited_by: user.id,
+      }));
+      const { error: iErr } = await supabase
+        .from('chat_group_invites')
+        .insert(invites);
+      if (iErr) {
+        console.error('[social] createGroup(invites):', iErr.message);
+      }
+    }
+
+    return group as ChatGroup;
+  } catch (e) {
+    console.error('[social] createGroup(throw):', e);
+    return null;
+  }
+}
+
+export async function loadMyGroups(): Promise<ChatGroup[]> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+
+    const { data: memberships, error: mErr } = await supabase
+      .from('chat_group_members')
+      .select('group_id, role')
+      .eq('user_id', user.id);
+    if (mErr || !memberships || memberships.length === 0) return [];
+
+    const ids = (memberships as { group_id: string }[]).map((m) => m.group_id);
+
+    const { data: groups, error: gErr } = await supabase
+      .from('chat_groups')
+      .select('id, name, created_by, created_at')
+      .in('id', ids);
+    if (gErr || !groups) return [];
+
+    // Zlicz członków i dołóż role.
+    const { data: counts } = await supabase
+      .from('chat_group_members')
+      .select('group_id')
+      .in('group_id', ids);
+    const countMap = new Map<string, number>();
+    (counts ?? []).forEach((row: { group_id: string }) => {
+      countMap.set(row.group_id, (countMap.get(row.group_id) ?? 0) + 1);
+    });
+
+    const roleMap = new Map<string, 'owner' | 'member'>();
+    (memberships as { group_id: string; role: string }[]).forEach((m) => {
+      roleMap.set(m.group_id, m.role === 'owner' ? 'owner' : 'member');
+    });
+
+    return (groups as ChatGroup[]).map((g) => ({
+      ...g,
+      member_count: countMap.get(g.id) ?? 0,
+      my_role: roleMap.get(g.id) ?? 'member',
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function loadGroupMembers(
+  groupId: string
+): Promise<ChatGroupMember[]> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('chat_group_members')
+      .select('group_id, user_id, role, joined_at')
+      .eq('group_id', groupId);
+    if (error || !data) return [];
+
+    const rows = data as ChatGroupMember[];
+    const ids = rows.map((r) => r.user_id);
+    if (ids.length === 0) return [];
+
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .in('id', ids);
+
+    const profileMap = new Map<string, SocialActor>();
+    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+
+    return rows.map((r) => ({
+      ...r,
+      user: profileMap.get(r.user_id) ?? null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function inviteToGroup(
+  groupId: string,
+  userId: string
+): Promise<boolean> {
+  if (!groupId || !userId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { error } = await supabase
+      .from('chat_group_invites')
+      .insert({
+        group_id: groupId,
+        invited_user_id: userId,
+        invited_by: user.id,
+      });
+    if (error) {
+      console.error('[social] inviteToGroup:', error.message);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadPendingGroupInvites(): Promise<ChatGroupInvite[]> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return [];
+    const { data, error } = await supabase
+      .from('chat_group_invites')
+      .select('id, group_id, invited_user_id, invited_by, status, created_at')
+      .eq('invited_user_id', user.id)
+      .eq('status', 'pending')
+      .order('created_at', { ascending: false });
+    if (error || !data) return [];
+
+    const rows = data as ChatGroupInvite[];
+    if (rows.length === 0) return [];
+
+    const groupIds = Array.from(new Set(rows.map((r) => r.group_id)));
+    const inviterIds = Array.from(new Set(rows.map((r) => r.invited_by)));
+
+    const { data: groups } = await supabase
+      .from('chat_groups')
+      .select('id, name')
+      .in('id', groupIds);
+    const groupMap = new Map<string, { id: string; name: string }>();
+    (groups ?? []).forEach((g: { id: string; name: string }) =>
+      groupMap.set(g.id, g)
+    );
+
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .in('id', inviterIds);
+    const profileMap = new Map<string, SocialActor>();
+    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+
+    return rows.map((r) => ({
+      ...r,
+      group: groupMap.get(r.group_id) ?? null,
+      inviter: profileMap.get(r.invited_by) ?? null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Akceptacja zaproszenia: insert do członków z rolą `member`, potem
+ * status = `accepted`. Kolejność ma znaczenie — jeśli insert członka padnie
+ * (np. limit 15), zaproszenie zostaje `pending` i można spróbować ponownie
+ * / odrzucić.
+ */
+export async function acceptGroupInvite(inviteId: string): Promise<boolean> {
+  if (!inviteId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { data: invite, error: readErr } = await supabase
+      .from('chat_group_invites')
+      .select('id, group_id, invited_user_id, status')
+      .eq('id', inviteId)
+      .single();
+    if (readErr || !invite) return false;
+    if (invite.invited_user_id !== user.id) return false;
+    if (invite.status !== 'pending') return false;
+
+    const { error: memErr } = await supabase
+      .from('chat_group_members')
+      .insert({
+        group_id: invite.group_id,
+        user_id: user.id,
+        role: 'member',
+      });
+    if (memErr) {
+      console.error('[social] acceptGroupInvite(member):', memErr.message);
+      return false;
+    }
+
+    const { error: upErr } = await supabase
+      .from('chat_group_invites')
+      .update({ status: 'accepted' })
+      .eq('id', inviteId);
+    if (upErr) {
+      console.error('[social] acceptGroupInvite(status):', upErr.message);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function declineGroupInvite(inviteId: string): Promise<boolean> {
+  if (!inviteId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from('chat_group_invites')
+      .update({ status: 'declined' })
+      .eq('id', inviteId)
+      .eq('invited_user_id', user.id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function leaveGroup(groupId: string): Promise<boolean> {
+  if (!groupId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    const { error } = await supabase
+      .from('chat_group_members')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('user_id', user.id);
+    return !error;
+  } catch {
+    return false;
+  }
+}
+
+export async function loadGroupMessages(
+  groupId: string
+): Promise<GroupMessage[]> {
+  try {
+    const supabase = createClient();
+    const { data, error } = await supabase
+      .from('chat_group_messages')
+      .select(
+        'id, group_id, sender_id, content, image_data, created_at, deleted_at'
+      )
+      .eq('group_id', groupId)
+      .order('created_at', { ascending: true });
+    if (error || !data) return [];
+
+    const rows = data as GroupMessage[];
+    const senderIds = Array.from(new Set(rows.map((r) => r.sender_id)));
+    if (senderIds.length === 0) {
+      return rows.map((r) => ({ ...r, sender: null }));
+    }
+
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, display_name, avatar_url')
+      .in('id', senderIds);
+    const profileMap = new Map<string, SocialActor>();
+    (profiles ?? []).forEach((p: SocialActor) => profileMap.set(p.id, p));
+
+    return rows.map((r) => ({
+      ...r,
+      sender: profileMap.get(r.sender_id) ?? null,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function sendGroupMessage(
+  groupId: string,
+  content: string,
+  imageData?: string
+): Promise<GroupMessage | null> {
+  if (!groupId) return null;
+  const trimmed = content.trim();
+  if (!trimmed && !imageData) return null;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data, error } = await supabase
+      .from('chat_group_messages')
+      .insert({
+        group_id: groupId,
+        sender_id: user.id,
+        content: trimmed,
+        image_data: imageData ?? null,
+      })
+      .select(
+        'id, group_id, sender_id, content, image_data, created_at, deleted_at'
+      )
+      .single();
+    if (error || !data) {
+      console.error('[social] sendGroupMessage:', error?.message);
+      return null;
+    }
+    return { ...(data as GroupMessage), sender: null };
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteGroupMessage(
+  messageId: string
+): Promise<boolean> {
+  if (!messageId) return false;
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+    // Soft-delete — sender_id = auth.uid() pilnuje RLS z 0011.
+    const { error } = await supabase
+      .from('chat_group_messages')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', messageId)
+      .eq('sender_id', user.id);
+    return !error;
+  } catch {
+    return false;
   }
 }
 
