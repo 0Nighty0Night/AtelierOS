@@ -350,13 +350,21 @@ export function SocialHub() {
     if ((!text && !attachment) || !activeUser || sendBusy) return;
 
     setSendBusy(true);
-    let imageData: string | undefined;
+    // Czyścimy stary komunikat — inaczej użytkownik po nieudanej próbie i
+    // ponowieniu widzi błąd z poprzedniej próby, mimo że teraz może pójść.
+    setAttachNotice(null);
 
+    let imageData: string | undefined;
     if (attachment) {
       try {
         imageData = await fileToResizedDataUrl(attachment.file, 1400, 0.85);
       } catch {
-        imageData = undefined;
+        // Kompresja padła (canvas niedostępny, uszkodzony obraz). Nie
+        // wysyłamy "połowy wiadomości" — user spodziewa się zdjęcia
+        // w środku. Zostawiamy załącznik, żeby mógł wybrać inny plik.
+        setAttachNotice(t('social.sendImageError'));
+        setSendBusy(false);
+        return;
       }
     }
 
@@ -372,8 +380,15 @@ export function SocialHub() {
       setInput('');
       clearAttachment();
       refreshConversations();
-    } else if (imageData) {
-      setAttachNotice(t('social.sendImageError'));
+    } else {
+      // Serwer mógł odrzucić z wielu powodów (walidacja, rate limit, błąd).
+      // Nie zgadujemy — pokazujemy komunikat dopasowany do tego, czy w
+      // wiadomości było zdjęcie, żeby user wiedział, co nie poszło.
+      setAttachNotice(
+        attachment
+          ? t('social.sendImageError')
+          : t('social.sendMessageError')
+      );
     }
 
     setSendBusy(false);

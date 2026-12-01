@@ -485,6 +485,7 @@ const en = {
   'social.imageTooLarge': 'Photo is too large (max 20 MB).',
   'social.notImage': 'The selected file is not an image.',
   'social.sendImageError': 'Could not send the photo.',
+  'social.sendMessageError': 'Could not send the message.',
   'social.likeMessage': 'Like message',
   'social.unlikeMessage': 'Remove like',
   'social.notifLike': '{who} liked your work.',

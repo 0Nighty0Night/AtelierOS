@@ -16,6 +16,7 @@ import {
   CHAT_IMAGE_MAX_BASE64_CHARS,
   CHAT_MESSAGE_MAX_IMAGES,
   CHAT_REQUEST_MAX_MESSAGES,
+  MESSAGE_IMAGE_MAX_CHARS,
   MODEL_NAME_MAX_CHARS,
 } from '@/lib/constants';
 
@@ -230,11 +231,31 @@ describe('thoughtBodySchema', () => {
 });
 
 describe('createMessageSchema', () => {
-  it('accepts a valid message', () => {
+  const TO = '00000000-0000-4000-8000-000000000000';
+  const JPEG_PREFIX = 'data:image/jpeg;base64,';
+  const PNG_PREFIX = 'data:image/png;base64,';
+
+  it('accepts a text-only message', () => {
+    expect(
+      createMessageSchema.safeParse({ to: TO, content: 'hi' }).success
+    ).toBe(true);
+  });
+
+  it('accepts an image-only message (content defaults to "")', () => {
     expect(
       createMessageSchema.safeParse({
-        to: '00000000-0000-4000-8000-000000000000',
+        to: TO,
+        imageData: `${JPEG_PREFIX}/9j/AAAA`,
+      }).success
+    ).toBe(true);
+  });
+
+  it('accepts a message with both text and image', () => {
+    expect(
+      createMessageSchema.safeParse({
+        to: TO,
         content: 'hi',
+        imageData: `${PNG_PREFIX}iVBORw0KGgo=`,
       }).success
     ).toBe(true);
   });
@@ -245,20 +266,60 @@ describe('createMessageSchema', () => {
     ).toBe(false);
   });
 
-  it('rejects empty content', () => {
+  it('rejects empty content with no image', () => {
     expect(
-      createMessageSchema.safeParse({
-        to: '00000000-0000-4000-8000-000000000000',
-        content: '',
-      }).success
+      createMessageSchema.safeParse({ to: TO, content: '' }).success
     ).toBe(false);
+  });
+
+  it('rejects whitespace-only content with no image', () => {
+    expect(
+      createMessageSchema.safeParse({ to: TO, content: '   ' }).success
+    ).toBe(false);
+  });
+
+  it('rejects a body with neither text nor image', () => {
+    expect(createMessageSchema.safeParse({ to: TO }).success).toBe(false);
   });
 
   it('rejects content over 1000 characters', () => {
     expect(
       createMessageSchema.safeParse({
-        to: '00000000-0000-4000-8000-000000000000',
+        to: TO,
         content: 'a'.repeat(1001),
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects an unsupported image MIME prefix', () => {
+    expect(
+      createMessageSchema.safeParse({
+        to: TO,
+        content: '',
+        imageData: 'data:application/pdf;base64,JVBERi0=',
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects an image payload that is not a data URL at all', () => {
+    expect(
+      createMessageSchema.safeParse({
+        to: TO,
+        content: '',
+        imageData: 'https://evil.example/x.png',
+      }).success
+    ).toBe(false);
+  });
+
+  it('rejects an oversized image data URL', () => {
+    // The prefix alone plus one extra byte already exceeds the cap, so the
+    // `max` on `messageImageSchema` fails before `refine` even gets to run.
+    const huge = `${JPEG_PREFIX}${'A'.repeat(MESSAGE_IMAGE_MAX_CHARS)}`;
+    expect(
+      createMessageSchema.safeParse({
+        to: TO,
+        content: '',
+        imageData: huge,
       }).success
     ).toBe(false);
   });

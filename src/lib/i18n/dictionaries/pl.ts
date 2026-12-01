@@ -481,6 +481,7 @@ export const plDictionary: Dictionary = {
   'social.imageTooLarge': 'Zdjęcie jest za duże (max 20 MB).',
   'social.notImage': 'Wybrany plik nie jest obrazem.',
   'social.sendImageError': 'Nie udało się wysłać zdjęcia.',
+  'social.sendMessageError': 'Nie udało się wysłać wiadomości.',
   'social.likeMessage': 'Polub wiadomość',
   'social.unlikeMessage': 'Usuń polubienie',
   'social.notifLike': '{who} polubił Twoją pracę.',
