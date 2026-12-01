@@ -5,6 +5,8 @@ import {
   CHAT_MESSAGE_MAX_CHARS,
   CHAT_MESSAGE_MAX_IMAGES,
   CHAT_REQUEST_MAX_MESSAGES,
+  MESSAGE_IMAGE_MAX_CHARS,
+  MESSAGE_IMAGE_PREFIXES,
   MODEL_NAME_MAX_CHARS,
 } from '@/lib/constants';
 
@@ -104,10 +106,35 @@ export const commentBodySchema = z.object({
 
 /* Messages --------------------------------------------------------------- */
 
-export const createMessageSchema = z.object({
-  to: uuidSchema,
-  content: z.string().trim().min(1).max(1000),
-});
+/**
+ * Zdjęcie w prywatnej wiadomości. Walidujemy pełny prefiks MIME (a nie tylko
+ * `data:image/`), żeby klient nie mógł przemycić `data:application/…` do
+ * kolumny `image_data` i później renderować tego jako `<img>` u odbiorcy.
+ */
+export const messageImageSchema = z
+  .string()
+  .max(MESSAGE_IMAGE_MAX_CHARS)
+  .refine(
+    (value) =>
+      MESSAGE_IMAGE_PREFIXES.some((prefix) => value.startsWith(prefix)),
+    'unsupported image payload'
+  );
+
+/**
+ * Prywatna wiadomość niesie tekst, zdjęcie, albo jedno i drugie. Sam tekst
+ * (bez zdjęcia) jest wymagany gdy nie ma obrazka — `refine` na dole pilnuje,
+ * żeby nie dało się wysłać pustej wiadomości.
+ */
+export const createMessageSchema = z
+  .object({
+    to: uuidSchema,
+    content: z.string().trim().max(1000).default(''),
+    imageData: messageImageSchema.optional(),
+  })
+  .refine((value) => value.content.length > 0 || !!value.imageData, {
+    message: 'message must contain text or an image',
+    path: ['content'],
+  });
 
 export const messagesQuerySchema = z.object({
   with: uuidSchema.optional(),

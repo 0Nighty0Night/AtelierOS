@@ -16,13 +16,22 @@ import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
+const MESSAGE_COLUMNS =
+  'id, sender_id, recipient_id, content, image_data, created_at, read_at';
+
 interface MessageRow {
   id: string;
   sender_id: string;
   recipient_id: string;
   content: string;
+  image_data: string | null;
   created_at: string;
   read_at: string | null;
+}
+
+interface LikeRow {
+  message_id: string;
+  user_id: string;
 }
 
 function pairFilter(a: string, b: string): string {
@@ -70,6 +79,51 @@ async function loadActors(
   return map;
 }
 
+/**
+ * Zbiera `message_likes` do sum per wiadomość + flaga "czy moje".
+ * Zrobione w JS (nie w widoku Postgresa), żeby klient dostawał dokładnie ten
+ * sam `DirectMessage` shape co dotąd i żeby liczby miały jedno źródło prawdy.
+ */
+async function loadLikeSummary(
+  admin: SupabaseClient,
+  messageIds: string[],
+  viewerId: string
+): Promise<Record<string, { count: number; mine: boolean }>> {
+  const summary: Record<string, { count: number; mine: boolean }> = {};
+  if (messageIds.length === 0) return summary;
+
+  const { data, error } = await admin
+    .from('message_likes')
+    .select('message_id, user_id')
+    .in('message_id', messageIds);
+
+  if (error) {
+    // Brak tabeli (migration 0011 nieruchomiona) nie może wywalić całego
+    // wątku — wiadomości renderują się dalej, tylko bez serduszek.
+    logServerError('api/messages:likes', error);
+    return summary;
+  }
+
+  for (const row of (data ?? []) as LikeRow[]) {
+    const entry = summary[row.message_id] ?? { count: 0, mine: false };
+    entry.count += 1;
+    if (row.user_id === viewerId) entry.mine = true;
+    summary[row.message_id] = entry;
+  }
+  return summary;
+}
+
+function withLikes(
+  rows: MessageRow[],
+  summary: Record<string, { count: number; mine: boolean }>
+) {
+  return rows.map((row) => ({
+    ...row,
+    like_count: summary[row.id]?.count ?? 0,
+    liked_by_me: summary[row.id]?.mine ?? false,
+  }));
+}
+
 export async function GET(req: Request) {
   const supabase = await createServerSupabaseClient();
   const {
@@ -97,7 +151,7 @@ export async function GET(req: Request) {
   if (other) {
     const { data: messages, error: listError } = await admin
       .from('messages')
-      .select('id, sender_id, recipient_id, content, created_at, read_at')
+      .select(MESSAGE_COLUMNS)
       .or(
         `and(sender_id.eq.${user.id},recipient_id.eq.${other}),` +
           `and(sender_id.eq.${other},recipient_id.eq.${user.id})`
@@ -118,17 +172,23 @@ export async function GET(req: Request) {
       .eq('sender_id', other)
       .is('read_at', null);
 
+    const rows = (messages ?? []) as MessageRow[];
     const actors = await loadActors(admin, [other]);
+    const likes = await loadLikeSummary(
+      admin,
+      rows.map((row) => row.id),
+      user.id
+    );
 
     return NextResponse.json({
-      messages: (messages ?? []) as MessageRow[],
+      messages: withLikes(rows, likes),
       user: actors[other] ?? null,
     });
   }
 
   const { data: messages, error: listError } = await admin
     .from('messages')
-    .select('id, sender_id, recipient_id, content, created_at, read_at')
+    .select(MESSAGE_COLUMNS)
     .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
     .order('created_at', { ascending: false })
     .limit(400);
@@ -140,17 +200,23 @@ export async function GET(req: Request) {
 
   const byOther = new Map<
     string,
-    { lastMessage: string; lastAt: string; unread: number }
+    {
+      lastMessage: string;
+      lastHasImage: boolean;
+      lastAt: string;
+      unread: number;
+    }
   >();
 
   for (const m of (messages ?? []) as MessageRow[]) {
-    const other = m.sender_id === user.id ? m.recipient_id : m.sender_id;
-    const entry = byOther.get(other);
+    const otherId = m.sender_id === user.id ? m.recipient_id : m.sender_id;
+    const entry = byOther.get(otherId);
     const isUnread = m.recipient_id === user.id && !m.read_at;
 
     if (!entry) {
-      byOther.set(other, {
+      byOther.set(otherId, {
         lastMessage: m.content,
+        lastHasImage: !!m.image_data,
         lastAt: m.created_at,
         unread: isUnread ? 1 : 0,
       });
@@ -194,7 +260,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }
 
-  const { to, content } = parsed.data;
+  const { to, content, imageData } = parsed.data;
 
   if (to === user.id) {
     return NextResponse.json(
@@ -214,8 +280,13 @@ export async function POST(req: NextRequest) {
 
   const { data: message, error: insertError } = await admin
     .from('messages')
-    .insert({ sender_id: user.id, recipient_id: to, content })
-    .select('id, sender_id, recipient_id, content, created_at, read_at')
+    .insert({
+      sender_id: user.id,
+      recipient_id: to,
+      content,
+      image_data: imageData ?? null,
+    })
+    .select(MESSAGE_COLUMNS)
     .single();
 
   if (insertError || !message) {
@@ -240,5 +311,11 @@ export async function POST(req: NextRequest) {
     payload: { preview: content.slice(0, 80) },
   });
 
-  return NextResponse.json({ message });
+  return NextResponse.json({
+    message: {
+      ...(message as MessageRow),
+      like_count: 0,
+      liked_by_me: false,
+    },
+  });
 }

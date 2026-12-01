@@ -31,6 +31,8 @@ export interface SocialNotifications {
 export interface Conversation {
   user: SocialActor;
   lastMessage: string;
+  /** `true` gdy ostatnia wiadomość to zdjęcie (sam obraz, bez tekstu). */
+  lastHasImage: boolean;
   lastAt: string;
   unread: number;
 }
@@ -40,8 +42,14 @@ export interface DirectMessage {
   sender_id: string;
   recipient_id: string;
   content: string;
+  /** Pełny `data:image/…;base64,…` URL albo `null` dla wiadomości tekstowej. */
+  image_data: string | null;
   created_at: string;
   read_at: string | null;
+  /** Liczba serduszek pod tą wiadomością. */
+  like_count: number;
+  /** Czy zalogowany użytkownik już ją polubił. */
+  liked_by_me: boolean;
 }
 
 export interface PostComment {
@@ -200,19 +208,47 @@ export async function loadThread(userId: string): Promise<{
   }
 }
 
+/**
+ * Wysyła wiadomość prywatną — tekst, zdjęcie, albo jedno i drugie.
+ *
+ * `imageData` to kompletny `data:image/…;base64,…` URL. Serwer waliduje
+ * prefiks MIME i limit długości (patrz `createMessageSchema`), więc klient
+ * nie może przemycić dowolnego stringa do kolumny `image_data`.
+ */
 export async function sendMessage(
   to: string,
-  content: string
+  content: string,
+  imageData?: string
 ): Promise<DirectMessage | null> {
   try {
     const res = await fetch('/api/messages', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, content }),
+      body: JSON.stringify({ to, content, imageData }),
     });
     if (!res.ok) return null;
     const data = await res.json();
     return (data.message ?? null) as DirectMessage | null;
+  } catch {
+    return null;
+  }
+}
+
+/** Przełącza serduszko pod wiadomością i zwraca nowy stan licznika. */
+export async function toggleMessageLike(
+  messageId: string
+): Promise<{ liked: boolean; count: number } | null> {
+  try {
+    const res = await fetch(
+      `/api/messages/${encodeURIComponent(messageId)}/like`,
+      { method: 'POST' }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return {
+      liked: !!data.liked,
+      count: typeof data.count === 'number' ? data.count : 0,
+    };
   } catch {
     return null;
   }

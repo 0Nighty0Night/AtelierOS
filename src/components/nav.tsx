@@ -80,63 +80,68 @@ export function Nav() {
     <>
       <header className="fixed inset-x-0 top-0 z-50">
         <div className="border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
-          <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
-            <Link href="/stats" className="group flex items-baseline gap-2">
-              <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
-                Atelier
-              </span>
-              <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
-                OS
-              </span>
-              <span className="ml-1 hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70 sm:inline">
-                ({VERSION})
-              </span>
-            </Link>
+          {/* Ten sam offset co w <main> (patrz layout.tsx) — header, dolny
+              pasek i treść startują z tej samej osi, więc na xl+ logo i
+              akcje siedzą dokładnie nad kolumną treści. */}
+          <div className="w-full xl:pr-64">
+            <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+              <Link href="/stats" className="group flex items-baseline gap-2">
+                <span className="font-serif text-2xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary">
+                  Atelier
+                </span>
+                <span className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
+                  OS
+                </span>
+                <span className="ml-1 hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70 sm:inline">
+                  ({VERSION})
+                </span>
+              </Link>
 
-            <div className="flex items-center gap-1.5">
-              <StatusBadge />
-              {user && <SocialHub />}
-              {user ? (
-                <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5">
+                <StatusBadge />
+                {user && <SocialHub />}
+                {user ? (
+                  <div className="flex items-center gap-1.5">
+                    <Link
+                      href="/profile"
+                      className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full font-mono text-xs text-white transition hover:opacity-90"
+                      style={{
+                        background: avatarUrl
+                          ? undefined
+                          : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                      }}
+                      title={user.email}
+                      aria-label={t('a11y.profile')}
+                    >
+                      {avatarUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={avatarUrl}
+                          alt=""
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        initial
+                      )}
+                    </Link>
+                    <button
+                      onClick={signOut}
+                      aria-label={t('a11y.logout')}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+                    >
+                      <LogOut size={14} strokeWidth={1.75} />
+                    </button>
+                  </div>
+                ) : (
                   <Link
-                    href="/profile"
-                    className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full font-mono text-xs text-white transition hover:opacity-90"
-                    style={{
-                      background: avatarUrl
-                        ? undefined
-                        : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                    }}
-                    title={user.email}
-                    aria-label={t('a11y.profile')}
+                    href="/login"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
                   >
-                    {avatarUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={avatarUrl}
-                        alt=""
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      initial
-                    )}
+                    <LogIn size={12} strokeWidth={2} />
+                    <span>{t('auth.login')}</span>
                   </Link>
-                  <button
-                    onClick={signOut}
-                    aria-label={t('a11y.logout')}
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
-                  >
-                    <LogOut size={14} strokeWidth={1.75} />
-                  </button>
-                </div>
-              ) : (
-                <Link
-                  href="/login"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-line/60 bg-surface/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
-                >
-                  <LogIn size={12} strokeWidth={2} />
-                  <span>{t('auth.login')}</span>
-                </Link>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>
@@ -149,50 +154,54 @@ export function Nav() {
           className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          <div className="mx-auto flex max-w-lg items-center justify-around gap-0 px-1 py-2">
-            {items.map((it) => {
-              const active = path?.startsWith(it.href);
-              const Icon = it.icon;
-              return (
-                <Link
-                  key={it.href}
-                  href={it.href}
-                  aria-current={active ? 'page' : undefined}
-                  className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[9px] font-medium sm:text-[11px]"
-                >
-                  <span
-                    className={[
-                      'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all',
-                      active
-                        ? 'text-white shadow-lg'
-                        : 'text-ink-muted group-hover:bg-surface-2/60 group-hover:text-ink',
-                    ].join(' ')}
-                    style={
-                      active
-                        ? {
-                            background:
-                              'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                            boxShadow:
-                              '0 6px 18px color-mix(in srgb, var(--c-primary) 35%, transparent)',
-                          }
-                        : undefined
-                    }
+          {/* Dolny pasek ma tę samą rezerwację co <main> — jego środek
+              pokrywa się ze środkiem treści, a nie viewportu. */}
+          <div className="w-full xl:pr-64">
+            <div className="mx-auto flex w-full max-w-lg items-center justify-around gap-0 px-1 py-2">
+              {items.map((it) => {
+                const active = path?.startsWith(it.href);
+                const Icon = it.icon;
+                return (
+                  <Link
+                    key={it.href}
+                    href={it.href}
+                    aria-current={active ? 'page' : undefined}
+                    className="group flex min-w-0 flex-1 flex-col items-center gap-1 rounded-2xl px-0.5 py-1.5 text-[9px] font-medium sm:text-[11px]"
                   >
-                    <Icon size={18} strokeWidth={active ? 2 : 1.75} />
-                  </span>
-                  <span
-                    className={[
-                      'max-w-full truncate',
-                      active
-                        ? 'text-ink'
-                        : 'text-ink-muted transition-colors group-hover:text-ink',
-                    ].join(' ')}
-                  >
-                    {t(it.labelKey)}
-                  </span>
-                </Link>
-              );
-            })}
+                    <span
+                      className={[
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-all',
+                        active
+                          ? 'text-white shadow-lg'
+                          : 'text-ink-muted group-hover:bg-surface-2/60 group-hover:text-ink',
+                      ].join(' ')}
+                      style={
+                        active
+                          ? {
+                              background:
+                                'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+                              boxShadow:
+                                '0 6px 18px color-mix(in srgb, var(--c-primary) 35%, transparent)',
+                            }
+                          : undefined
+                      }
+                    >
+                      <Icon size={18} strokeWidth={active ? 2 : 1.75} />
+                    </span>
+                    <span
+                      className={[
+                        'max-w-full truncate',
+                        active
+                          ? 'text-ink'
+                          : 'text-ink-muted transition-colors group-hover:text-ink',
+                      ].join(' ')}
+                    >
+                      {t(it.labelKey)}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
           </div>
         </div>
       </nav>

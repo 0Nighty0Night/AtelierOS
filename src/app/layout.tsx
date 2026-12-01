@@ -66,11 +66,23 @@ export default async function RootLayout({
               <StatusProvider>
                 <StatusDim />
                 <Nav />
-                {/* Right rail dla panelu znajomych (fixed, prawa strona).
-                    Rezerwujemy 16rem (256 px) już od xl, żeby treść się nie
-                    nachodziła na wąskich desktopach (~1280 px). */}
-                <div className="xl:pr-64">
-                  <main className="mx-auto max-w-5xl px-4 pb-32 pt-20 sm:px-6">
+                {/* WYŚRODKOWANIE UI
+                    ─────────────────
+                    `FriendsRail` (prawy panel znajomych) jest `fixed` i od
+                    breakpointu `xl` zajmuje ok. 16rem szerokości po prawej
+                    krawędzi. Bez rezerwacji tej przestrzeni header, dolny
+                    pasek i `<main>` centrowałyby się względem CAŁEGO viewportu
+                    — czyli byłyby przesunięte w lewo o 8rem względem siebie.
+
+                    Rozwiązanie: dokładnie ta sama rezerwacja (`xl:pr-64`)
+                    siedzi na:
+                      • <main>             — tutaj,
+                      • górnym <header>    — patrz components/nav.tsx,
+                      • dolnym <nav>       — patrz components/nav.tsx.
+                    Dzięki temu wszystkie trzy leżą na jednej osi, a treść
+                    wygląda idealnie symetrycznie względem nagłówka. */}
+                <div className="w-full xl:pr-64">
+                  <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-20 sm:px-6">
                     <AuthGate>{children}</AuthGate>
                   </main>
                 </div>

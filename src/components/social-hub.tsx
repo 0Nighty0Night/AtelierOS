@@ -8,13 +8,15 @@ import {
   Bell,
   Check,
   ChevronLeft,
+  Heart,
+  ImagePlus,
   Loader2,
   MessageSquare,
   Send,
   X,
 } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
-import { timeAgo } from '@/lib/community-client';
+import { fileToResizedDataUrl, timeAgo } from '@/lib/community-client';
 import {
   Conversation,
   DirectMessage,
@@ -27,6 +29,7 @@ import {
   markAllNotificationsRead,
   sendFriendAction,
   sendMessage,
+  toggleMessageLike,
 } from '@/lib/social-client';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -35,6 +38,14 @@ type TranslateFn = (
   key: TranslationKey,
   vars?: Record<string, string | number>
 ) => string;
+
+/** Zdjęcie musi się zmieścić w limicie zanim trafi do kompresji. */
+const MAX_IMAGE_SIZE = 20 * 1024 * 1024;
+
+interface PendingAttachment {
+  file: File;
+  previewUrl: string;
+}
 
 function describeNotification(n: SocialNotification, t: TranslateFn): string {
   const who = n.actor?.display_name?.trim() || t('common.artist');
@@ -111,6 +122,11 @@ export function SocialHub() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [input, setInput] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
+  const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
+  const [attachNotice, setAttachNotice] = useState<string | null>(null);
+  // Set zamiast pojedynczego id — pozwala polubić kilka wiadomości naraz
+  // bez blokowania się wzajemnie (jedno kliknięcie to jeden request).
+  const [likingIds, setLikingIds] = useState<Set<string>>(new Set());
 
   const [toast, setToast] = useState<SocialNotification | null>(null);
   const [friendBusyId, setFriendBusyId] = useState<string | null>(null);
@@ -118,6 +134,7 @@ export function SocialHub() {
   const seenRef = useRef<Set<string>>(new Set());
   const primedRef = useRef(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -144,6 +161,14 @@ export function SocialHub() {
     setConversations(list);
   }, []);
 
+  const clearAttachment = useCallback(() => {
+    setAttachment((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    setAttachNotice(null);
+  }, []);
+
   useEffect(() => {
     if (!user) {
       setNotifications([]);
@@ -154,6 +179,7 @@ export function SocialHub() {
       setNotifOpen(false);
       setChatOpen(false);
       setToast(null);
+      setAttachment(null);
       primedRef.current = false;
       seenRef.current.clear();
       return;
@@ -176,6 +202,17 @@ export function SocialHub() {
     const timer = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Sprzątanie podglądu załącznika przy odmontowaniu panelu.
+  useEffect(
+    () => () => {
+      setAttachment((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl);
+        return null;
+      });
+    },
+    []
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -280,18 +317,92 @@ export function SocialHub() {
     setChatOpen((v) => !v);
   }
 
+  function backToConversations() {
+    setActiveUser(null);
+    setThread([]);
+    setInput('');
+    clearAttachment();
+  }
+
+  function onPickFile(files: FileList | null) {
+    const file = files?.[0];
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setAttachNotice(t('social.notImage'));
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      setAttachNotice(t('social.imageTooLarge'));
+      return;
+    }
+
+    setAttachNotice(null);
+    setAttachment((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return { file, previewUrl: URL.createObjectURL(file) };
+    });
+  }
+
   async function submitMessage() {
     const text = input.trim();
-    if (!text || !activeUser || sendBusy) return;
+    if ((!text && !attachment) || !activeUser || sendBusy) return;
 
     setSendBusy(true);
-    const sent = await sendMessage(activeUser.id, text);
-    if (sent) {
-      setThread((prev) => [...prev, sent]);
-      setInput('');
-      refreshConversations();
+    let imageData: string | undefined;
+
+    if (attachment) {
+      try {
+        imageData = await fileToResizedDataUrl(attachment.file, 1400, 0.85);
+      } catch {
+        imageData = undefined;
+      }
     }
+
+    const sent = await sendMessage(activeUser.id, text, imageData);
+
+    if (sent) {
+      // Deduplikacja: poller (interval 6 s) mógł zobaczyć wiadomość po jej
+      // zapisaniu na serwerze, ale zanim `sendMessage` zwrócił. Bez tej
+      // ochrony `sent` dołożyłby ją drugi raz.
+      setThread((prev) =>
+        prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+      );
+      setInput('');
+      clearAttachment();
+      refreshConversations();
+    } else if (imageData) {
+      setAttachNotice(t('social.sendImageError'));
+    }
+
     setSendBusy(false);
+  }
+
+  async function handleLikeMessage(messageId: string) {
+    if (likingIds.has(messageId)) return;
+    setLikingIds((prev) => {
+      const next = new Set(prev);
+      next.add(messageId);
+      return next;
+    });
+
+    const result = await toggleMessageLike(messageId);
+    if (result) {
+      setThread((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? { ...m, liked_by_me: result.liked, like_count: result.count }
+            : m
+        )
+      );
+    }
+
+    setLikingIds((prev) => {
+      const next = new Set(prev);
+      next.delete(messageId);
+      return next;
+    });
   }
 
   async function handleFriendAction(
@@ -513,11 +624,7 @@ export function SocialHub() {
                   <div className="flex min-w-0 items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveUser(null);
-                        setThread([]);
-                        setInput('');
-                      }}
+                      onClick={backToConversations}
                       aria-label={t('a11y.backToList')}
                       className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
                     >
@@ -582,7 +689,11 @@ export function SocialHub() {
                                 {c.user.display_name ?? t('common.artist')}
                               </p>
                               <p className="truncate text-xs text-ink-muted">
-                                {c.lastMessage}
+                                {c.lastMessage.trim()
+                                  ? c.lastMessage
+                                  : c.lastHasImage
+                                  ? `📷 ${t('social.photoPreview')}`
+                                  : ''}
                               </p>
                             </div>
                             <div className="flex shrink-0 flex-col items-end gap-1">
@@ -619,31 +730,86 @@ export function SocialHub() {
                     )}
                     {thread.map((m) => {
                       const mine = m.sender_id === user.id;
+                      const isLiking = likingIds.has(m.id);
                       return (
                         <div
                           key={m.id}
-                          className={mine ? 'flex justify-end' : 'flex justify-start'}
+                          className={[
+                            'flex flex-col gap-0.5',
+                            mine ? 'items-end' : 'items-start',
+                          ].join(' ')}
                         >
                           <div
                             className={[
-                              'max-w-[80%] rounded-2xl px-3 py-2 text-sm',
+                              'max-w-[80%] overflow-hidden rounded-2xl text-sm',
                               mine
                                 ? 'bg-primary text-white'
                                 : 'bg-surface-2 text-ink',
                             ].join(' ')}
                           >
-                            <p className="whitespace-pre-wrap break-words">
-                              {m.content}
-                            </p>
+                            {m.image_data && (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={m.image_data}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                className="max-h-64 w-full object-cover"
+                              />
+                            )}
+                            {m.content && (
+                              <p
+                                className={[
+                                  'whitespace-pre-wrap break-words',
+                                  m.image_data
+                                    ? 'px-3 pb-1 pt-1.5'
+                                    : 'px-3 py-2',
+                                ].join(' ')}
+                              >
+                                {m.content}
+                              </p>
+                            )}
                             <p
                               className={[
-                                'mt-0.5 font-mono text-[9px]',
+                                'px-3 pb-1.5 font-mono text-[9px]',
                                 mine ? 'text-white/70' : 'text-ink-muted/70',
                               ].join(' ')}
                             >
                               {timeAgo(m.created_at, language)}
                             </p>
                           </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleLikeMessage(m.id)}
+                            disabled={isLiking}
+                            aria-pressed={m.liked_by_me}
+                            aria-label={
+                              m.liked_by_me
+                                ? t('social.unlikeMessage')
+                                : t('social.likeMessage')
+                            }
+                            title={
+                              m.liked_by_me
+                                ? t('social.unlikeMessage')
+                                : t('social.likeMessage')
+                            }
+                            className={[
+                              'inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] transition disabled:opacity-40',
+                              m.liked_by_me
+                                ? 'text-accent'
+                                : 'text-ink-muted hover:text-accent',
+                            ].join(' ')}
+                          >
+                            <Heart
+                              size={11}
+                              strokeWidth={m.liked_by_me ? 0 : 1.75}
+                              fill={m.liked_by_me ? 'currentColor' : 'none'}
+                            />
+                            {m.like_count > 0 && (
+                              <span className="font-mono">{m.like_count}</span>
+                            )}
+                          </button>
                         </div>
                       );
                     })}
@@ -654,33 +820,82 @@ export function SocialHub() {
                       e.preventDefault();
                       submitMessage();
                     }}
-                    className="flex items-end gap-2 border-t border-line p-2"
+                    className="border-t border-line p-2"
                   >
-                    <textarea
-                      value={input}
-                      onChange={(e) => setInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          submitMessage();
+                    {attachment && (
+                      <div className="mb-2 flex items-start gap-2">
+                        <div className="relative">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={attachment.previewUrl}
+                            alt=""
+                            className="h-16 w-16 rounded-xl border border-line object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={clearAttachment}
+                            aria-label={t('social.removeImage')}
+                            title={t('social.removeImage')}
+                            className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted transition hover:text-accent"
+                          >
+                            <X size={10} strokeWidth={2.5} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {attachNotice && (
+                      <p className="mb-1 px-1 text-[11px] text-accent">
+                        {attachNotice}
+                      </p>
+                    )}
+
+                    <div className="flex items-end gap-2">
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        onChange={(e) => onPickFile(e.target.files)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        aria-label={t('social.attachImage')}
+                        title={t('social.attachImage')}
+                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
+                      >
+                        <ImagePlus size={16} strokeWidth={1.75} />
+                      </button>
+
+                      <textarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            submitMessage();
+                          }
+                        }}
+                        rows={1}
+                        placeholder={t('social.placeholder')}
+                        className="min-h-[40px] flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          sendBusy || (!input.trim() && !attachment)
                         }
-                      }}
-                      rows={1}
-                      placeholder={t('social.placeholder')}
-                      className="min-h-[40px] flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sendBusy || !input.trim()}
-                      aria-label={t('a11y.send')}
-                      className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
-                    >
-                      {sendBusy ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Send size={14} strokeWidth={2} />
-                      )}
-                    </button>
+                        aria-label={t('a11y.send')}
+                        className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
+                      >
+                        {sendBusy ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Send size={14} strokeWidth={2} />
+                        )}
+                      </button>
+                    </div>
                   </form>
                 </>
               )}
