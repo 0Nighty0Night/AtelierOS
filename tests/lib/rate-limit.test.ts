@@ -42,6 +42,14 @@ describe('checkRateLimit', () => {
       windowMs: HOUR,
       max: 20,
     });
+    expect(RATE_LIMITS.aiKeys.policies[0]).toEqual({
+      windowMs: HOUR,
+      max: 10,
+    });
+    expect(RATE_LIMITS.likes.policies[0]).toEqual({
+      windowMs: HOUR,
+      max: 120,
+    });
   });
 
   it('allows requests under the limit', () => {

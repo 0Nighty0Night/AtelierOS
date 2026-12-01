@@ -30,6 +30,8 @@ interface RateLimitsMap {
   messages: RateLimitRule;
   friendRequests: RateLimitRule;
   thoughts: RateLimitRule;
+  aiKeys: RateLimitRule;
+  likes: RateLimitRule;
 }
 
 const MINUTE = 60 * 1000;
@@ -53,6 +55,17 @@ export const RATE_LIMITS: RateLimitsMap = {
   messages: { policies: [{ windowMs: HOUR, max: 100 }] },
   friendRequests: { policies: [{ windowMs: HOUR, max: 30 }] },
   thoughts: { policies: [{ windowMs: HOUR, max: 20 }] },
+  /**
+   * Saving / clearing an AI provider key. Deliberately tight: the key is
+   * encrypted and written to `profiles`, so a legitimate user needs a
+   * handful of calls, never a stream.
+   */
+  aiKeys: { policies: [{ windowMs: HOUR, max: 10 }] },
+  /**
+   * Like/unlike is a toggle hit on every tap; the cap is generous on purpose
+   * and only exists to stop scripted hammering.
+   */
+  likes: { policies: [{ windowMs: HOUR, max: 120 }] },
 };
 
 export type RateLimitScope = keyof RateLimitsMap;

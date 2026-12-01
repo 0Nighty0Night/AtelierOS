@@ -9,6 +9,8 @@ import {
   logServerError,
 } from '@/lib/api-errors';
 import { uuidSchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
@@ -139,6 +141,11 @@ export async function POST(req: NextRequest) {
 
   if (!user) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
+  }
+
+  const limitResult = checkRateLimit('thoughts', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
   }
 
   const body = await req.json().catch(() => ({}));

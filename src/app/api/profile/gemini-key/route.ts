@@ -10,41 +10,19 @@ import {
   logServerError,
 } from '@/lib/api-errors';
 import { aiKeySchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
-const MISSING_TABLE_HINT =
-  'Brak tabeli "public.profiles" w bazie Supabase. Uruchom migrację z pliku ' +
-  'supabase/migrations/0001_init.pgsql w Supabase → SQL Editor → Run, potem ' +
-  'wykonaj "select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.';
-
-const MISSING_GROQ_COLUMNS_HINT =
-  'Brak kolumn Groq w tabeli profiles. Uruchom migrację ' +
-  "supabase/migrations/0006_groq.pgsql w Supabase → SQL Editor, potem " +
-  '"select pg_notify(\'pgrst\', \'reload schema\');" i odśwież stronę.';
-
 /**
- * Turns a raw Postgres/PostgREST error into a short, user-safe operator hint.
- * The raw message is NEVER returned to the client — it is logged separately
- * via `logServerError`. Unknown errors fall back to `GENERIC_ERROR`.
+ * Diagnostics for this endpoint deliberately never reach the client. Earlier
+ * versions returned operator hints that quoted table ("profiles") and column
+ * ("gemini_api_key_encrypted", "ai_provider") names — useful during setup,
+ * but that is schema disclosure for anyone with an account. The raw error is
+ * logged server-side via `logServerError`; the user always gets a generic
+ * Polish message.
  */
-function describeError(message: string): string {
-  if (
-    message.includes('Could not find the table') ||
-    message.includes('schema cache') ||
-    message.includes('relation "public.profiles" does not exist')
-  ) {
-    return MISSING_TABLE_HINT;
-  }
-  if (
-    message.includes('column') &&
-    message.includes('does not exist') &&
-    (message.includes('groq') || message.includes('ai_provider'))
-  ) {
-    return MISSING_GROQ_COLUMNS_HINT;
-  }
-  return GENERIC_ERROR;
-}
 
 interface KeysState {
   gemini: boolean;
@@ -72,10 +50,7 @@ export async function GET() {
 
     if (error) {
       logServerError('api/profile/gemini-key:GET', error);
-      return NextResponse.json(
-        { error: describeError(error.message) },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
     }
 
     // The encrypted blobs stay on the server — only presence flags go out.
@@ -87,11 +62,7 @@ export async function GET() {
     return NextResponse.json(state);
   } catch (e) {
     logServerError('api/profile/gemini-key:GET:unhandled', e);
-    const message = e instanceof Error ? e.message : '';
-    return NextResponse.json(
-      { error: describeError(message) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 }
 
@@ -103,6 +74,11 @@ export async function POST(req: NextRequest) {
 
   if (!user) {
     return NextResponse.json({ error: 'Nie zalogowany' }, { status: 401 });
+  }
+
+  const limitResult = checkRateLimit('aiKeys', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
   }
 
   const rawBody = await req.json().catch(() => null);
@@ -131,20 +107,13 @@ export async function POST(req: NextRequest) {
 
     if (error) {
       logServerError('api/profile/gemini-key:POST:upsert', error);
-      return NextResponse.json(
-        { error: describeError(error.message) },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
     }
 
     // Never echo the key (or its ciphertext) back.
     return NextResponse.json({ ok: true });
   } catch (e) {
     logServerError('api/profile/gemini-key:POST:unhandled', e);
-    const message = e instanceof Error ? e.message : '';
-    return NextResponse.json(
-      { error: describeError(message) },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 }

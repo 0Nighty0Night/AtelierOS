@@ -4,6 +4,7 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { logServerError } from '@/lib/api-errors';
+import { escapeLikePattern } from '@/lib/like-escape';
 
 export const runtime = 'nodejs';
 
@@ -35,7 +36,9 @@ export async function GET(req: Request) {
   }
 
   const admin = createServiceClient();
-  const pattern = `%${q}%`;
+  // `%` and `_` inside the query are literal characters the user typed, not
+  // wildcards — escape them before wrapping in `%…%`.
+  const pattern = `%${escapeLikePattern(q)}%`;
 
   const { data, error } = await admin
     .from('profiles')
