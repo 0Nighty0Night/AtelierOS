@@ -138,6 +138,14 @@ export interface BilingualLabel {
   pl: string;
 }
 
+/**
+ * Miękki limit długości nicku (`profiles.display_name`). Egzekwowany w UI
+ * przez `maxLength`; kolumna w bazie to `text` bez limitu, więc to jedyne
+ * miejsce, które trzyma długość w ryzach. Wpisany również do patcha przez
+ * `profile-customizer`, gdzie puste pole zapisujemy jako `null`.
+ */
+export const DISPLAY_NAME_MAX_LENGTH = 40;
+
 export const PROFILE_UI: Record<string, BilingualLabel> = {
   customize: { en: 'Customize profile', pl: 'Dostosuj profil' },
   save: { en: 'Save profile', pl: 'Zapisz profil' },
@@ -156,8 +164,8 @@ export const PROFILE_UI: Record<string, BilingualLabel> = {
 
   sectionIdentity: { en: 'Identity', pl: 'Tożsamość' },
   sectionIdentityDesc: {
-    en: 'Tagline, location and links that identify you.',
-    pl: 'Krótkie motto, lokalizacja i linki, które Cię identyfikują.',
+    en: 'Name, tagline, location and links that identify you.',
+    pl: 'Nazwa, krótkie motto, lokalizacja i linki, które Cię identyfikują.',
   },
   sectionCraft: { en: 'Craft', pl: 'Warsztat' },
   sectionCraftDesc: {
@@ -191,6 +199,21 @@ export const PROFILE_UI: Record<string, BilingualLabel> = {
   sectionFeaturedSkillsDesc: {
     en: 'Pick up to 3 skills to emphasize.',
     pl: 'Wybierz do 3 umiejętności do wyróżnienia.',
+  },
+
+  displayNameLabel: { en: 'Display name', pl: 'Nazwa wyświetlana' },
+  displayNamePlaceholder: { en: 'Your name', pl: 'Twoje imię lub nick' },
+  displayNameHint: {
+    en: 'Shown on your profile, on posts and in chat.',
+    pl: 'Widoczna na profilu, przy postach i w czacie.',
+  },
+  displayNameEmpty: {
+    en: 'No display name yet.',
+    pl: 'Brak nazwy wyświetlanej.',
+  },
+  displayNameTooLong: {
+    en: 'Display name can be at most {max} characters.',
+    pl: 'Nazwa może mieć maksymalnie {max} znaków.',
   },
 
   taglineLabel: { en: 'Tagline', pl: 'Motto' },

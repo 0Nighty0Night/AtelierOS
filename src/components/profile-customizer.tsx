@@ -9,6 +9,7 @@ import { fileToResizedDataUrl } from '@/lib/community-client';
 import {
   BANNER_PATTERNS,
   BannerPattern,
+  DISPLAY_NAME_MAX_LENGTH,
   MEDIUM_OPTIONS,
   STYLE_OPTIONS,
   optionLabel,
@@ -49,6 +50,12 @@ export function ProfileCustomizer({
 }) {
   const { language } = useI18n();
 
+  // Nick (`profiles.display_name`). Wcześniej edytowalny w starym menu,
+  // zniknął przy przeróbce na `ProfileCustomizer` — przywracamy go jako
+  // pierwsze pole sekcji „Tożsamość", bo to najbardziej podstawowy element
+  // profilu. Puste pole zapisujemy jako `null` (kolumna jest nullable), a UI
+  // profilu pokazuje wtedy fallback `t('common.artist')` = „Artysta".
+  const [displayName, setDisplayName] = useState(profile.display_name ?? '');
   const [tagline, setTagline] = useState(profile.tagline ?? '');
   const [location, setLocation] = useState(profile.location ?? '');
   const [website, setWebsite] = useState(profile.website_url ?? '');
@@ -144,7 +151,20 @@ export function ProfileCustomizer({
     setSaving(true);
     setError(null);
     try {
+      // `maxLength` na inpucie blokuje przekroczenie limitu w UI, ale
+      // sprawdzamy też programowo — wklejka ze schowka i autofill potrafią
+      // obejść atrybut w niektórych przeglądarkach.
+      const trimmedName = displayName.trim();
+      if (trimmedName.length > DISPLAY_NAME_MAX_LENGTH) {
+        throw new Error(
+          ta(language, 'displayNameTooLong', {
+            max: DISPLAY_NAME_MAX_LENGTH,
+          })
+        );
+      }
+
       await onSave({
+        display_name: trimmedName || null,
         tagline: tagline.trim() || null,
         location: location.trim() || null,
         website_url: website.trim() || null,
@@ -271,7 +291,8 @@ export function ProfileCustomizer({
                 className="h-full w-full object-cover"
               />
             ) : (
-              (profile.display_name?.[0] ?? '?').toUpperCase()
+              (displayName.trim()?.[0] ?? profile.display_name?.[0] ?? '?')
+                .toUpperCase()
             )}
           </span>
           <div className="flex flex-col gap-1">
@@ -353,6 +374,30 @@ export function ProfileCustomizer({
         <p className="text-xs text-ink-muted">
           {ta(language, 'sectionIdentityDesc')}
         </p>
+
+        {/* Nick — pierwsze pole sekcji, bo to najbardziej podstawowy element
+            tożsamości. Wcześniej edytowalny w starym menu; po przeróbce na
+            `ProfileCustomizer` zniknął i został przywrócony tutaj. */}
+        <label className="block space-y-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <FieldLabel>{ta(language, 'displayNameLabel')}</FieldLabel>
+            <span className="font-mono text-[10px] tabular-nums text-ink-muted/70">
+              {displayName.length}/{DISPLAY_NAME_MAX_LENGTH}
+            </span>
+          </div>
+          <input
+            type="text"
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            maxLength={DISPLAY_NAME_MAX_LENGTH}
+            placeholder={ta(language, 'displayNamePlaceholder')}
+            autoComplete="nickname"
+            className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+          />
+          <p className="text-[11px] text-ink-muted/70">
+            {ta(language, 'displayNameHint')}
+          </p>
+        </label>
 
         <label className="block space-y-2">
           <FieldLabel>{ta(language, 'taglineLabel')}</FieldLabel>
