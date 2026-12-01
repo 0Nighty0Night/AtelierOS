@@ -27,6 +27,7 @@ import { fileToResizedDataUrl, timeAgo } from '@/lib/community-client';
 import {
   ChatGroup,
   ChatGroupInvite,
+  ChatGroupMember,
   Conversation,
   DirectMessage,
   GROUP_MAX_MEMBERS,
@@ -36,13 +37,16 @@ import {
   SocialActor,
   SocialNotification,
   acceptGroupInvite,
+  addGroupMember,
   createGroup,
   declineGroupInvite,
+  deleteGroup,
   hideConversation,
   hideMessage,
   leaveGroup,
   loadConversations,
   loadFriendsOverview,
+  loadGroupMembers,
   loadGroupMessages,
   loadHiddenConversationIds,
   loadHiddenMessageIds,
@@ -51,6 +55,7 @@ import {
   loadPendingGroupInvites,
   loadThread,
   markAllNotificationsRead,
+  removeGroupMember,
   sendFriendAction,
   sendGroupMessage,
   sendMessageWithError,
@@ -236,6 +241,12 @@ export function SocialHub() {
   );
   const [manageBusy, setManageBusy] = useState(false);
   const [manageNotice, setManageNotice] = useState<string | null>(null);
+  const [manageMembers, setManageMembers] = useState<ChatGroupMember[]>([]);
+  const [manageMembersLoading, setManageMembersLoading] = useState(false);
+  const [manageAddUserId, setManageAddUserId] = useState('');
+  const [manageRemovingId, setManageRemovingId] = useState<string | null>(
+    null
+  );
 
   // ---- Refs -------------------------------------------------------------
   const seenRef = useRef<Set<string>>(new Set());
@@ -320,6 +331,10 @@ export function SocialHub() {
       });
       setManageNotice(null);
       setManageBusy(false);
+      setManageMembers([]);
+      setManageMembersLoading(false);
+      setManageAddUserId('');
+      setManageRemovingId(null);
       primedRef.current = false;
       seenRef.current.clear();
       return;
@@ -513,6 +528,10 @@ export function SocialHub() {
     0
   );
   const unreadTotal = unreadNotif + groupInvites.length;
+  const manageMemberIds = new Set(manageMembers.map((m) => m.user_id));
+  const manageAvailableFriends = friends.filter(
+    (f) => !manageMemberIds.has(f.id)
+  );
 
   // ---- Notification actions --------------------------------------------
   function openNotifications() {
@@ -816,6 +835,18 @@ export function SocialHub() {
     });
     setManageNotice(null);
     setManageBusy(false);
+    setManageAddUserId('');
+    setManageRemovingId(null);
+    setManageMembers([]);
+    setManageMembersLoading(true);
+    // Członkowie + lista znajomych idą równolegle — panel ma być gotowy od razu.
+    Promise.all([loadGroupMembers(g.id), loadFriendsOverview()]).then(
+      ([members, overview]) => {
+        setManageMembers(members);
+        setFriends(overview.friends);
+        setManageMembersLoading(false);
+      }
+    );
   }
 
   function closeManageGroup() {
@@ -827,6 +858,21 @@ export function SocialHub() {
     setManageName('');
     setManageNotice(null);
     setManageBusy(false);
+    setManageMembers([]);
+    setManageMembersLoading(false);
+    setManageAddUserId('');
+    setManageRemovingId(null);
+  }
+
+  function setGroupMemberCount(groupId: string, count: number) {
+    setMyGroups((prev) =>
+      prev.map((g) =>
+        g.id === groupId ? { ...g, member_count: count } : g
+      )
+    );
+    setActiveGroup((prev) =>
+      prev && prev.id === groupId ? { ...prev, member_count: count } : prev
+    );
   }
 
   function onPickGroupPhoto(files: FileList | null) {
@@ -907,6 +953,92 @@ export function SocialHub() {
         : prev
     );
 
+    closeManageGroup();
+  }
+
+  async function handleRemoveMember(
+    userId: string,
+    displayName: string | null
+  ) {
+    if (!manageGroup) return;
+    if (manageRemovingId) return;
+    const name = displayName?.trim() || t('common.artist');
+    if (!window.confirm(t('chat.group.removeMemberConfirm', { name }))) {
+      return;
+    }
+
+    setManageRemovingId(userId);
+    const ok = await removeGroupMember(manageGroup.id, userId);
+    setManageRemovingId(null);
+
+    if (!ok) {
+      setManageNotice(t('chat.group.removeMemberError'));
+      return;
+    }
+
+    const next = manageMembers.filter((m) => m.user_id !== userId);
+    setManageMembers(next);
+    setGroupMemberCount(manageGroup.id, next.length);
+  }
+
+  async function handleAddMember() {
+    if (!manageGroup) return;
+    if (!manageAddUserId || manageBusy) return;
+    if (manageMembers.some((m) => m.user_id === manageAddUserId)) return;
+
+    const friend = friends.find((f) => f.id === manageAddUserId);
+    if (!friend) return;
+
+    setManageBusy(true);
+    const ok = await addGroupMember(manageGroup.id, manageAddUserId);
+    setManageBusy(false);
+
+    if (!ok) {
+      setManageNotice(t('chat.group.addMemberError'));
+      return;
+    }
+
+    const next: ChatGroupMember[] = [
+      ...manageMembers,
+      {
+        group_id: manageGroup.id,
+        user_id: friend.id,
+        role: 'member',
+        joined_at: new Date().toISOString(),
+        user: friend,
+      },
+    ];
+    setManageMembers(next);
+    setManageAddUserId('');
+    setManageNotice(t('chat.group.addMemberSuccess'));
+    setGroupMemberCount(manageGroup.id, next.length);
+  }
+
+  async function handleDeleteGroup() {
+    if (!manageGroup) return;
+    if (manageBusy) return;
+    if (
+      !window.confirm(
+        t('chat.group.deleteConfirm', { name: manageGroup.name })
+      )
+    ) {
+      return;
+    }
+
+    const groupId = manageGroup.id;
+    setManageBusy(true);
+    const ok = await deleteGroup(groupId);
+    setManageBusy(false);
+
+    if (!ok) {
+      setManageNotice(t('chat.group.deleteError'));
+      return;
+    }
+
+    setMyGroups((prev) => prev.filter((g) => g.id !== groupId));
+    if (activeGroup?.id === groupId) {
+      backToConversations();
+    }
     closeManageGroup();
   }
 
@@ -2039,7 +2171,7 @@ export function SocialHub() {
               onClick={closeManageGroup}
               className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             />
-            <div className="relative w-full max-w-sm rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
+            <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
               <header className="mb-3 flex items-center justify-between">
                 <p className="font-serif text-lg text-ink">
                   {t('chat.group.editTitle')}
@@ -2096,31 +2228,161 @@ export function SocialHub() {
                 className="mb-3 w-full rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
               />
 
+              {/* ----- Członkowie: podgląd + usuwanie ----- */}
+              <div className="mb-3">
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                    {t('chat.group.members')}
+                  </span>
+                  <span className="font-mono text-[10px] text-ink-muted">
+                    {t('chat.group.capacity', {
+                      n: manageMembers.length,
+                      max: GROUP_MAX_MEMBERS,
+                    })}
+                  </span>
+                </div>
+
+                <div className="max-h-40 overflow-y-auto rounded-xl border border-line bg-surface-2/40">
+                  {manageMembersLoading ? (
+                    <p className="p-3 text-xs text-ink-muted">
+                      {t('common.loading')}
+                    </p>
+                  ) : manageMembers.length === 0 ? (
+                    <p className="p-3 text-xs text-ink-muted">
+                      {t('common.noResults')}
+                    </p>
+                  ) : (
+                    <ul>
+                      {manageMembers.map((m) => {
+                        const removing = manageRemovingId === m.user_id;
+                        const canRemove =
+                          m.role !== 'owner' && m.user_id !== user.id;
+                        return (
+                          <li
+                            key={m.user_id}
+                            className="flex items-center gap-2 border-b border-line/40 px-2 py-1.5 last:border-b-0"
+                          >
+                            <Avatar actor={m.user} size={24} />
+                            <span className="min-w-0 flex-1 truncate text-xs text-ink">
+                              {m.user?.display_name ?? t('common.artist')}
+                            </span>
+                            {m.role === 'owner' && (
+                              <span className="font-mono text-[9px] uppercase tracking-[0.16em] text-primary">
+                                {t('chat.group.founder')}
+                              </span>
+                            )}
+                            {canRemove && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  handleRemoveMember(
+                                    m.user_id,
+                                    m.user?.display_name ?? null
+                                  )
+                                }
+                                disabled={removing}
+                                aria-label={t('chat.group.removeMember')}
+                                title={t('chat.group.removeMember')}
+                                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-muted transition hover:bg-accent/10 hover:text-accent disabled:opacity-40"
+                              >
+                                {removing ? (
+                                  <Loader2
+                                    size={11}
+                                    className="animate-spin"
+                                  />
+                                ) : (
+                                  <X size={11} strokeWidth={2.5} />
+                                )}
+                              </button>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              </div>
+
+              {/* ----- Dodaj członka ----- */}
+              <div className="mb-3">
+                <label className="mb-1 block font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                  {t('chat.group.addMember')}
+                </label>
+                {manageAvailableFriends.length === 0 ? (
+                  <p className="text-[11px] text-ink-muted">
+                    {t('chat.group.addMemberEmpty')}
+                  </p>
+                ) : (
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={manageAddUserId}
+                      onChange={(e) => setManageAddUserId(e.target.value)}
+                      disabled={
+                        manageBusy ||
+                        manageMembers.length >= GROUP_MAX_MEMBERS
+                      }
+                      className="min-w-0 flex-1 rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none focus:border-primary/60 disabled:opacity-40"
+                    >
+                      <option value="">
+                        {t('chat.group.addMemberPlaceholder')}
+                      </option>
+                      {manageAvailableFriends.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.display_name ?? t('common.artist')}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleAddMember}
+                      disabled={manageBusy || !manageAddUserId}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                    >
+                      {manageBusy ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : (
+                        <Plus size={11} strokeWidth={2.5} />
+                      )}
+                      {t('chat.group.addMember')}
+                    </button>
+                  </div>
+                )}
+              </div>
+
               {manageNotice && (
-                <p className="mb-2 text-[11px] text-accent">
-                  {manageNotice}
-                </p>
+                <p className="mb-2 text-[11px] text-accent">{manageNotice}</p>
               )}
 
-              <div className="flex justify-end gap-2">
+              <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
-                  onClick={closeManageGroup}
-                  className="rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+                  onClick={handleDeleteGroup}
+                  disabled={manageBusy}
+                  className="inline-flex items-center gap-1 rounded-full border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs text-accent transition hover:bg-accent/20 disabled:opacity-40"
                 >
-                  {t('common.cancel')}
+                  <Trash2 size={11} strokeWidth={2} />
+                  {t('chat.group.delete')}
                 </button>
-                <button
-                  type="button"
-                  onClick={submitManageGroup}
-                  disabled={manageBusy || !manageName.trim()}
-                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-                >
-                  {manageBusy && (
-                    <Loader2 size={11} className="animate-spin" />
-                  )}
-                  {manageBusy ? t('common.saving') : t('common.save')}
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={closeManageGroup}
+                    className="rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+                  >
+                    {t('common.cancel')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={submitManageGroup}
+                    disabled={manageBusy || !manageName.trim()}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                  >
+                    {manageBusy && (
+                      <Loader2 size={11} className="animate-spin" />
+                    )}
+                    {manageBusy ? t('common.saving') : t('common.save')}
+                  </button>
+                </div>
               </div>
             </div>
           </div>,
