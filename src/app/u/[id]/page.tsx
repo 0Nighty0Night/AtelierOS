@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   ArrowLeft,
+  AtSign,
   Award,
   Check,
   Clock,
@@ -63,6 +64,7 @@ export default function PublicProfilePage() {
   const [relation, setRelation] = useState<FriendRelation | null>(null);
   const [relationBusy, setRelationBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [handleCopied, setHandleCopied] = useState(false);
   const [toast, setToast] = useState<{
     kind: 'ok' | 'error';
     text: string;
@@ -170,6 +172,15 @@ export default function PublicProfilePage() {
       );
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  }
+
+  async function copyHandle() {
+    if (!profile.handle) return;
+    try {
+      await navigator.clipboard.writeText(profile.handle);
+      setHandleCopied(true);
+      setTimeout(() => setHandleCopied(false), 1800);
     } catch {}
   }
 
@@ -305,7 +316,36 @@ export default function PublicProfilePage() {
         </button>
       </header>
 
-      <ProfileIdentity profile={profile} headerRight={headerActions} />
+      <div className="space-y-2">
+        <ProfileIdentity profile={profile} headerRight={headerActions} />
+
+        {/*
+          Stabilne ID konta — `handle` z migracji 0012. Pole jest opcjonalne
+          (PublicProfile.handle?), bo na bazie bez migracji `/api/users/[id]`
+          zwraca profil bez tego klucza i chip po prostu się nie pojawia.
+          Klik = kopiowanie do schowka.
+        */}
+        {profile.handle && (
+          <button
+            type="button"
+            onClick={copyHandle}
+            title={profile.handle}
+            className={[
+              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] transition',
+              handleCopied
+                ? 'border-primary/60 bg-primary/10 text-primary'
+                : 'border-line bg-surface-2/40 text-ink-muted hover:border-primary/40 hover:text-ink',
+            ].join(' ')}
+          >
+            {handleCopied ? (
+              <Check size={11} strokeWidth={2.5} />
+            ) : (
+              <AtSign size={11} strokeWidth={2} className="text-primary" />
+            )}
+            <span className="tracking-[0.02em]">{profile.handle}</span>
+          </button>
+        )}
+      </div>
 
       {toast && (
         <div
