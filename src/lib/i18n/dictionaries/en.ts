@@ -91,18 +91,18 @@ const en = {
   'settings.hideInstructions': 'Hide instructions',
   'settings.geminiKeyHelpTitle': 'How to get a Gemini API key:',
   'settings.geminiKeyStep1Prefix': 'Open',
-  'settings.geminiKeyStep2': 'Sign in with your Google account.',
-  'settings.geminiKeyStep3': 'Click Create API key.',
-  'settings.geminiKeyStep4': 'Copy the key (usually starts with AIza).',
-  'settings.geminiKeyStep5': 'Paste it above and save.',
+  'settings.geminiKeyHelpStep2': 'Sign in with your Google account.',
+  'settings.geminiKeyHelpStep3': 'Click Create API key.',
+  'settings.geminiKeyHelpStep4': 'Copy the key (usually starts with AIza).',
+  'settings.geminiKeyHelpStep5': 'Paste it above and save.',
   'settings.groqKeyHelpTitle': 'How to get a Groq API key:',
   'settings.groqKeyStep1Prefix': 'Open',
-  'settings.groqKeyStep2': 'Sign in with Google, GitHub, or email.',
-  'settings.groqKeyStep3':
+  'settings.groqKeyHelpStep2': 'Sign in with Google, GitHub, or email.',
+  'settings.groqKeyHelpStep3':
     'Click Create API Key (any name, e.g. "Atelier OS").',
-  'settings.groqKeyStep4':
+  'settings.groqKeyHelpStep4':
     'Copy the key — starts with gsk_… It is shown only once.',
-  'settings.groqKeyStep5': 'Paste it above and save.',
+  'settings.groqKeyHelpStep5': 'Paste it above and save.',
   'settings.groqKeyHelpNote':
     'The Groq free tier has a daily request and token limit — enough for daily mentor sessions. Qwen and Muse Spark support images, so the mentor can review your work just like with Gemini.',
   'settings.modelLabel': 'Model ({provider})',
@@ -275,12 +275,13 @@ const en = {
   'community.module': 'Module · 02',
   'community.title': 'Community',
   'community.subtitle':
-    'Community works, their mentor review, hearts and comments. Search for an artist by name.',
+    'Community works, their mentor review, hearts and comments. Search for an artist by name or account ID.',
   'community.addWork': 'Add work',
   'community.sortNew': 'New',
   'community.sortHot': 'Hot',
   'community.sortRandom': 'Random',
-  'community.searchPlaceholder': 'Artist name (min. 2 characters)…',
+  'community.searchPlaceholder': 'Artist name or ID (min. 2 characters)…',
+  'community.yourId': 'Your ID: {handle}',
   'community.closeSearch': 'Close search',
   'community.searching': 'searching…',
   'community.emptyTitle': 'Empty board',

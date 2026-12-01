@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  AtSign,
+  Check,
   Flame,
   Loader2,
   Plus,
@@ -12,10 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
+import { useSession } from '@/components/session-provider';
 import {
   FeedSort,
   PostRecord,
   loadFeed,
+  loadMyHandle,
   searchUsers,
   UserSearchResult,
 } from '@/lib/community-client';
@@ -62,6 +66,7 @@ function FeedSkeleton() {
 
 export default function CommunityPage() {
   const { t } = useI18n();
+  const { user } = useSession();
   const [feed, setFeed] = useState<PostRecord[]>([]);
   const [feedError, setFeedError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -76,6 +81,12 @@ export default function CommunityPage() {
   const [results, setResults] = useState<UserSearchResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+
+  // Własne ID konta (migracja 0013). Pokazujemy je w nagłówku, żeby każdy
+  // mógł je zobaczyć i udostępnić bez wejścia na /profile. `null` = brak
+  // sesji / brak migracji / offline — chip po prostu się nie renderuje.
+  const [myHandle, setMyHandle] = useState<string | null>(null);
+  const [handleCopied, setHandleCopied] = useState(false);
 
   // Initial load + sort change.
   useEffect(() => {
@@ -98,6 +109,21 @@ export default function CommunityPage() {
       cancelled = true;
     };
   }, [sort]);
+
+  // Handle ładujemy raz na zmianę zalogowanego użytkownika.
+  useEffect(() => {
+    if (!user) {
+      setMyHandle(null);
+      return;
+    }
+    let cancelled = false;
+    loadMyHandle().then((h) => {
+      if (!cancelled) setMyHandle(h);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
 
   const loadMore = useCallback(async () => {
     if (loadingMore || !hasMore || !cursor) return;
@@ -155,6 +181,18 @@ export default function CommunityPage() {
     };
   }, [query, searchOpen]);
 
+  async function copyHandle() {
+    if (!myHandle) return;
+    try {
+      await navigator.clipboard.writeText(myHandle);
+      setHandleCopied(true);
+      setTimeout(() => setHandleCopied(false), 1800);
+    } catch {
+      // Brak Clipboard API (HTTP LAN, stara przeglądarka) — chip pozostaje
+      // widoczny i zaznaczalny; kopiowanie jest tylko wygodą, nie funkcją.
+    }
+  }
+
   function closeSearch() {
     setSearchOpen(false);
     setQuery('');
@@ -175,7 +213,29 @@ export default function CommunityPage() {
           <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
             {t('community.title')}
           </h1>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {myHandle && (
+              <button
+                type="button"
+                onClick={copyHandle}
+                title={myHandle}
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] transition',
+                  handleCopied
+                    ? 'border-primary/60 bg-primary/10 text-primary'
+                    : 'border-line bg-surface-2/40 text-ink-muted hover:border-primary/40 hover:text-ink',
+                ].join(' ')}
+              >
+                {handleCopied ? (
+                  <Check size={11} strokeWidth={2.5} />
+                ) : (
+                  <AtSign size={11} strokeWidth={2} className="text-primary" />
+                )}
+                <span className="tracking-[0.02em]">
+                  {t('community.yourId', { handle: myHandle })}
+                </span>
+              </button>
+            )}
             <button
               onClick={() => setSearchOpen((v) => !v)}
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
@@ -283,9 +343,16 @@ export default function CommunityPage() {
                               initial
                             )}
                           </span>
-                          <p className="min-w-0 truncate text-sm text-ink">
-                            {r.display_name ?? t('common.artist')}
-                          </p>
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm text-ink">
+                              {r.display_name ?? t('common.artist')}
+                            </p>
+                            {r.handle && (
+                              <p className="truncate font-mono text-[10px] tracking-[0.02em] text-ink-muted">
+                                {r.handle}
+                              </p>
+                            )}
+                          </div>
                         </Link>
                       </li>
                     );
