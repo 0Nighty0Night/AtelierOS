@@ -17,7 +17,7 @@ import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
-import { BuyMeACoffee } from '@/components/buy-me-a-coffee';
+import { BuyMeACoffee } from '@/components/buy-me-coffee';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
