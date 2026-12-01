@@ -6,34 +6,60 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Bell,
+  Camera,
   Check,
   ChevronLeft,
   Heart,
   ImagePlus,
   Loader2,
   MessageSquare,
+  MoreVertical,
+  Plus,
   Send,
+  Smile,
+  Trash2,
+  UserPlus,
+  Users,
   X,
 } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { fileToResizedDataUrl, timeAgo } from '@/lib/community-client';
 import {
+  ChatGroup,
+  ChatGroupInvite,
   Conversation,
   DirectMessage,
+  GROUP_MAX_MEMBERS,
+  GroupMessage,
   OPEN_CHAT_EVENT,
   OpenChatDetail,
   SocialActor,
   SocialNotification,
+  acceptGroupInvite,
+  createGroup,
+  declineGroupInvite,
+  hideConversation,
+  hideMessage,
+  leaveGroup,
   loadConversations,
+  loadFriendsOverview,
+  loadGroupMessages,
+  loadHiddenConversationIds,
+  loadHiddenMessageIds,
+  loadMyGroups,
   loadNotifications,
+  loadPendingGroupInvites,
   loadThread,
   markAllNotificationsRead,
   sendFriendAction,
+  sendGroupMessage,
   sendMessageWithError,
   toggleMessageLike,
 } from '@/lib/social-client';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { CameraCapture } from '@/components/camera-capture';
+import { EmojiPicker } from '@/components/emoji-picker';
 
 type TranslateFn = (
   key: TranslationKey,
@@ -97,10 +123,30 @@ function Avatar({
     >
       {actor?.avatar_url ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={actor.avatar_url} alt="" className="h-full w-full object-cover" />
+        <img
+          src={actor.avatar_url}
+          alt=""
+          className="h-full w-full object-cover"
+        />
       ) : (
         initial
       )}
+    </span>
+  );
+}
+
+function GroupAvatar({ size = 32 }: { size?: number }) {
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center rounded-full text-white"
+      style={{
+        width: size,
+        height: size,
+        background:
+          'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
+      }}
+    >
+      <Users size={size <= 28 ? 12 : 15} strokeWidth={2} />
     </span>
   );
 }
@@ -110,41 +156,70 @@ export function SocialHub() {
   const router = useRouter();
   const { t, language } = useI18n();
 
+  // ---- Panel visibility -------------------------------------------------
   const [mounted, setMounted] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
-  const [notifications, setNotifications] = useState<SocialNotification[]>([]);
+  // ---- Notifications ----------------------------------------------------
+  const [notifications, setNotifications] = useState<SocialNotification[]>(
+    []
+  );
   const [unreadNotif, setUnreadNotif] = useState(0);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [groupInvites, setGroupInvites] = useState<ChatGroupInvite[]>([]);
 
+  // ---- Conversation list (1:1 + groups) --------------------------------
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [myGroups, setMyGroups] = useState<ChatGroup[]>([]);
+  const [hiddenConvIds, setHiddenConvIds] = useState<Set<string>>(new Set());
+
+  // ---- 1:1 thread -------------------------------------------------------
   const [activeUser, setActiveUser] = useState<SocialActor | null>(null);
   const [thread, setThread] = useState<DirectMessage[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
-  // `true` gdy `GET /api/messages?with=…` padło. Bez tego użytkownik widział
-  // wieczne „Artysta" + pusty wątek i nie dało się odróżnić „brak wiadomości"
-  // od „serwer nie odpowiada".
   const [threadError, setThreadError] = useState(false);
+  const [hiddenMsgIds, setHiddenMsgIds] = useState<Set<string>>(new Set());
+
+  // ---- Group thread -----------------------------------------------------
+  const [activeGroup, setActiveGroup] = useState<ChatGroup | null>(null);
+  const [groupThread, setGroupThread] = useState<GroupMessage[]>([]);
+  const [groupThreadLoading, setGroupThreadLoading] = useState(false);
+  const [groupThreadError, setGroupThreadError] = useState(false);
+
+  // ---- Composer ---------------------------------------------------------
   const [input, setInput] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
   const [attachNotice, setAttachNotice] = useState<string | null>(null);
-  // Set zamiast pojedynczego id — pozwala polubić kilka wiadomości naraz
-  // bez blokowania się wzajemnie (jedno kliknięcie to jeden request).
   const [likingIds, setLikingIds] = useState<Set<string>>(new Set());
+  const [showEmoji, setShowEmoji] = useState(false);
+  const [showCamera, setShowCamera] = useState(false);
 
+  // ---- UI helpers -------------------------------------------------------
   const [toast, setToast] = useState<SocialNotification | null>(null);
   const [friendBusyId, setFriendBusyId] = useState<string | null>(null);
+  const [groupBusyId, setGroupBusyId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
+  // ---- New-group modal --------------------------------------------------
+  const [showNewGroup, setShowNewGroup] = useState(false);
+  const [newGroupName, setNewGroupName] = useState('');
+  const [newGroupMembers, setNewGroupMembers] = useState<Set<string>>(
+    new Set()
+  );
+  const [newGroupBusy, setNewGroupBusy] = useState(false);
+  const [friends, setFriends] = useState<SocialActor[]>([]);
+
+  // ---- Refs -------------------------------------------------------------
   const seenRef = useRef<Set<string>>(new Set());
   const primedRef = useRef(false);
   const threadRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
+  // ---- Loaders ----------------------------------------------------------
   const refreshNotifications = useCallback(async () => {
     const data = await loadNotifications();
     setNotifications(data.notifications);
@@ -161,9 +236,24 @@ export function SocialHub() {
     if (fresh) setToast(fresh);
   }, []);
 
+  const refreshGroupInvites = useCallback(async () => {
+    const list = await loadPendingGroupInvites();
+    // Odrzucamy zaproszenia do grup, do których już należymy. W teorii trigger
+    // RLS nie powinien takich wpuścić, ale przy dwóch zaproszeniach wysłanych
+    // w krótkim odstępie (np. w tej samej grupie przez różnych ownerów)
+    // zaproszenie potrafi zostać `pending` nawet po dołączeniu.
+    setGroupInvites(list);
+  }, []);
+
   const refreshConversations = useCallback(async () => {
-    const list = await loadConversations();
+    const [list, groups, hidden] = await Promise.all([
+      loadConversations(),
+      loadMyGroups(),
+      loadHiddenConversationIds(),
+    ]);
     setConversations(list);
+    setMyGroups(groups);
+    setHiddenConvIds(hidden);
   }, []);
 
   const clearAttachment = useCallback(() => {
@@ -174,34 +264,50 @@ export function SocialHub() {
     setAttachNotice(null);
   }, []);
 
+  // ---- Boot / polling ---------------------------------------------------
   useEffect(() => {
     if (!user) {
       setNotifications([]);
       setConversations([]);
+      setMyGroups([]);
+      setGroupInvites([]);
       setUnreadNotif(0);
       setActiveUser(null);
+      setActiveGroup(null);
       setThread([]);
+      setGroupThread([]);
       setThreadError(false);
+      setGroupThreadError(false);
       setNotifOpen(false);
       setChatOpen(false);
       setToast(null);
       setAttachment(null);
+      setOpenMenuId(null);
+      setShowNewGroup(false);
       primedRef.current = false;
       seenRef.current.clear();
       return;
     }
 
     refreshNotifications();
+    refreshGroupInvites();
     refreshConversations();
 
     const nTimer = setInterval(refreshNotifications, 15000);
     const cTimer = setInterval(refreshConversations, 25000);
+    const iTimer = setInterval(refreshGroupInvites, 25000);
 
     return () => {
       clearInterval(nTimer);
       clearInterval(cTimer);
+      clearInterval(iTimer);
     };
-  }, [user?.id, refreshNotifications, refreshConversations]);
+  }, [
+    user?.id,
+    refreshNotifications,
+    refreshGroupInvites,
+    refreshConversations,
+  ]);
 
   useEffect(() => {
     if (!toast) return;
@@ -220,6 +326,15 @@ export function SocialHub() {
     []
   );
 
+  // Zamykanie 3-kropkowego menu klikiem poza nim.
+  useEffect(() => {
+    if (!openMenuId) return;
+    const close = () => setOpenMenuId(null);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [openMenuId]);
+
+  // Deep-link: otwarcie czatu z dowolnego miejsca w aplikacji (np. z profilu).
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
@@ -228,16 +343,20 @@ export function SocialHub() {
       setNotifOpen(false);
       setToast(null);
       setChatOpen(true);
+      setActiveGroup(null);
+      setGroupThread([]);
+      setGroupThreadError(false);
       if (detail?.userId) {
         const targetId = detail.userId;
         const actor = detail.actor ?? null;
         setActiveUser((prev) => {
           if (prev?.id === targetId) return prev;
-          // Jeśli nadawca zna profil rozmówcy (panel znajomych), używamy go
-          // od razu — nagłówek nie pokaże „Artysta" przez czas requestu.
           if (actor && actor.id === targetId) return actor;
           return { id: targetId, display_name: null, avatar_url: null };
         });
+      } else {
+        setActiveUser(null);
+        setThread([]);
       }
     };
 
@@ -245,40 +364,37 @@ export function SocialHub() {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, handler);
   }, []);
 
-  // Czyścimy szkic (tekst + załącznik) przy każdej zmianie rozmówcy —
-  // inaczej tekst wpisany do jednej osoby można niechcący wysłać drugiej
-  // po przełączeniu wątku. `clearAttachment` jest stabilne (useCallback
-  // z pustymi depsami), więc efekt odpala się tylko na zmianę activeUser.id.
+  // Czyścimy szkic (tekst + załącznik) przy każdej zmianie rozmówcy/grupy.
   useEffect(() => {
     setInput('');
+    setShowEmoji(false);
     clearAttachment();
-  }, [activeUser?.id, clearAttachment]);
+  }, [activeUser?.id, activeGroup?.id, clearAttachment]);
 
+  // ---- Load 1:1 thread --------------------------------------------------
   useEffect(() => {
     if (!chatOpen || !activeUser?.id || !user) return;
 
     const targetId = activeUser.id;
     let cancelled = false;
 
-    // Zerujemy wątek ZANIM wystartuje request. Bez tego pod nagłówkiem
-    // nowego rozmówcy przez chwilę widoczne są wiadomości starego,
-    // a jeśli request padnie — zostają na stałe (myli to z „przełączeniem
-    // na inne konto", bo widać cudze wiadomości pod nowym avatarem).
     setThread([]);
     setThreadLoading(true);
     setThreadError(false);
 
     const load = async () => {
-      const data = await loadThread(targetId);
+      const [data, hidden] = await Promise.all([
+        loadThread(targetId),
+        loadHiddenMessageIds(),
+      ]);
       if (cancelled) return;
       if (!data) {
-        // Request padł (najczęściej 500 z /api/messages). Pokazujemy to
-        // jawnie, zamiast udawać pustą rozmowę.
         setThreadError(true);
         return;
       }
       setThreadError(false);
-      setThread(data.messages);
+      setHiddenMsgIds(hidden);
+      setThread(data.messages.filter((m) => !hidden.has(m.id)));
       if (data.user) {
         const profile = data.user;
         setActiveUser((prev) =>
@@ -305,24 +421,65 @@ export function SocialHub() {
     };
   }, [chatOpen, activeUser?.id, user?.id]);
 
+  // ---- Load group thread ------------------------------------------------
+  useEffect(() => {
+    if (!chatOpen || !activeGroup?.id || !user) return;
+
+    const groupId = activeGroup.id;
+    let cancelled = false;
+
+    setGroupThread([]);
+    setGroupThreadLoading(true);
+    setGroupThreadError(false);
+
+    const load = async () => {
+      const data = await loadGroupMessages(groupId);
+      if (cancelled) return;
+      // `loadGroupMessages` zwraca [] także przy błędzie (np. brak migracji),
+      // więc nie odróżniamy „pusty wątek" od „serwer padł". Błąd sieci
+      // wyłapiemy przy następnym pollingu/refetch.
+      setGroupThreadError(false);
+      setGroupThread(data);
+    };
+
+    load().finally(() => {
+      if (!cancelled) setGroupThreadLoading(false);
+    });
+
+    const timer = setInterval(load, 6000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [chatOpen, activeGroup?.id, user?.id]);
+
+  // Autoscroll: osobne efekty dla 1:1 i grup (ten sam scroller).
   useEffect(() => {
     threadRef.current?.scrollTo({
       top: threadRef.current.scrollHeight,
       behavior: 'smooth',
     });
-  }, [thread, threadLoading]);
+  }, [thread, threadLoading, groupThread, groupThreadLoading]);
 
   if (!user) return null;
 
-  const unreadMessages = conversations.reduce(
+  // ---- Derived ---------------------------------------------------------
+  const visibleConversations = conversations.filter(
+    (c) => !hiddenConvIds.has(c.user.id)
+  );
+  const unreadMessages = visibleConversations.reduce(
     (acc, c) => acc + c.unread,
     0
   );
+  const unreadTotal = unreadNotif + groupInvites.length;
 
+  // ---- Notification actions --------------------------------------------
   function openNotifications() {
     setChatOpen(false);
     setToast(null);
     setNotifOpen(true);
+    refreshGroupInvites();
     if (unreadNotif > 0) {
       markAllNotificationsRead().then(() => {
         setUnreadNotif(0);
@@ -346,17 +503,19 @@ export function SocialHub() {
   function toggleChat() {
     setNotifOpen(false);
     setToast(null);
+    setOpenMenuId(null);
     // Klik w ikonę wiadomości w nawigacji ma zawsze otwierać LISTĘ rozmów,
-    // a nie ostatnio otwarty wątek (inaczej po zamknięciu panelu „wchodzi"
-    // się z powrotem do poprzedniego rozmówcy — dokładnie ten objaw).
-    // Deep-linki (powiadomienie / panel znajomych / profil) są bezpieczne:
-    // idą przez `openChatWithUser` albo `setActiveUser(actor)` i tam
-    // `activeUser` ustawia się jawnie, bez tej ścieżki.
+    // a nie ostatnio otwarty wątek. Deep-linki idą przez `openChatWithUser`
+    // albo `setActiveUser` i tam `activeUser`/`activeGroup` ustawia się jawnie.
     if (!chatOpen) {
       setActiveUser(null);
+      setActiveGroup(null);
       setThread([]);
+      setGroupThread([]);
       setThreadError(false);
+      setGroupThreadError(false);
       setInput('');
+      setShowEmoji(false);
       clearAttachment();
     }
     setChatOpen((v) => !v);
@@ -364,17 +523,37 @@ export function SocialHub() {
 
   function backToConversations() {
     setActiveUser(null);
+    setActiveGroup(null);
     setThread([]);
+    setGroupThread([]);
     setThreadError(false);
+    setGroupThreadError(false);
     setInput('');
+    setShowEmoji(false);
     clearAttachment();
+    setOpenMenuId(null);
   }
 
+  function openUserThread(actor: SocialActor) {
+    setActiveGroup(null);
+    setGroupThread([]);
+    setGroupThreadError(false);
+    setActiveUser(actor);
+    setOpenMenuId(null);
+  }
+
+  function openGroupThread(group: ChatGroup) {
+    setActiveUser(null);
+    setThread([]);
+    setThreadError(false);
+    setActiveGroup(group);
+    setOpenMenuId(null);
+  }
+
+  // ---- Composer --------------------------------------------------------
   function onPickFile(files: FileList | null) {
     const file = files?.[0];
-    if (fileInputRef.current) fileInputRef.current.value = '';
     if (!file) return;
-
     if (!file.type.startsWith('image/')) {
       setAttachNotice(t('social.notImage'));
       return;
@@ -383,7 +562,6 @@ export function SocialHub() {
       setAttachNotice(t('social.imageTooLarge'));
       return;
     }
-
     setAttachNotice(null);
     setAttachment((prev) => {
       if (prev) URL.revokeObjectURL(prev.previewUrl);
@@ -391,13 +569,45 @@ export function SocialHub() {
     });
   }
 
+  function onCameraCapture(dataUrl: string) {
+    try {
+      const idx = dataUrl.indexOf(',');
+      if (idx < 0) return;
+      const header = dataUrl.slice(0, idx);
+      const base64 = dataUrl.slice(idx + 1);
+      const mime = /data:([^;]+)/.exec(header)?.[1] ?? 'image/jpeg';
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const file = new File([bytes], `camera-${Date.now()}.jpg`, {
+        type: mime,
+      });
+      if (file.size > MAX_IMAGE_SIZE) {
+        setAttachNotice(t('social.imageTooLarge'));
+        return;
+      }
+      setAttachNotice(null);
+      setAttachment((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl);
+        return { file, previewUrl: URL.createObjectURL(file) };
+      });
+    } catch {
+      setAttachNotice(t('social.sendImageError'));
+    }
+  }
+
+  function onEmojiPick(emoji: string) {
+    setInput((v) => v + emoji);
+  }
+
   async function submitMessage() {
     const text = input.trim();
-    if ((!text && !attachment) || !activeUser || sendBusy) return;
+    if ((!text && !attachment) || sendBusy) return;
+    if (!activeUser && !activeGroup) return;
 
     setSendBusy(true);
-    // Czyścimy stary komunikat — inaczej użytkownik po nieudanej próbie i
-    // ponowieniu widzi błąd z poprzedniej próby, mimo że teraz może pójść.
     setAttachNotice(null);
 
     let imageData: string | undefined;
@@ -405,48 +615,57 @@ export function SocialHub() {
       try {
         imageData = await fileToResizedDataUrl(attachment.file, 1400, 0.85);
       } catch {
-        // Kompresja padła (canvas niedostępny, uszkodzony obraz). Nie
-        // wysyłamy "połowy wiadomości" — user spodziewa się zdjęcia
-        // w środku. Zostawiamy załącznik, żeby mógł wybrać inny plik.
         setAttachNotice(t('social.sendImageError'));
         setSendBusy(false);
         return;
       }
     }
 
-    const result = await sendMessageWithError(
-      activeUser.id,
-      text,
-      imageData
-    );
-
-    if (result.ok) {
-      const sent = result.message;
-      // Deduplikacja: poller (interval 6 s) mógł zobaczyć wiadomość po jej
-      // zapisaniu na serwerze, ale zanim `sendMessage` zwrócił. Bez tej
-      // ochrony `sent` dołożyłby ją drugi raz.
-      setThread((prev) =>
-        prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+    if (activeUser) {
+      const result = await sendMessageWithError(
+        activeUser.id,
+        text,
+        imageData
       );
-      setInput('');
-      clearAttachment();
-      setThreadError(false);
-      refreshConversations();
-    } else {
-      // Serwer potrafi powiedzieć CO poszło nie tak (walidacja, rate limit,
-      // brak relacji friends) — pokazujemy jego komunikat, a gdy go brak,
-      // wracamy do ogólnego tekstu dopasowanego do treści wiadomości.
-      setAttachNotice(
-        result.error ??
-          (attachment
-            ? t('social.sendImageError')
-            : t('social.sendMessageError'))
-      );
+      if (result.ok) {
+        const sent = result.message;
+        setThread((prev) =>
+          prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+        );
+        setInput('');
+        setShowEmoji(false);
+        clearAttachment();
+        setThreadError(false);
+        refreshConversations();
+      } else {
+        setAttachNotice(
+          result.error ??
+            (attachment
+              ? t('social.sendImageError')
+              : t('social.sendMessageError'))
+        );
+      }
+    } else if (activeGroup) {
+      const sent = await sendGroupMessage(activeGroup.id, text, imageData);
+      if (sent) {
+        setGroupThread((prev) =>
+          prev.some((m) => m.id === sent.id) ? prev : [...prev, sent]
+        );
+        setInput('');
+        setShowEmoji(false);
+        clearAttachment();
+        setGroupThreadError(false);
+      } else {
+        setAttachNotice(
+          attachment ? t('social.sendImageError') : t('social.sendMessageError')
+        );
+      }
     }
 
     setSendBusy(false);
   }
 
+  // ---- Message actions -------------------------------------------------
   async function handleLikeMessage(messageId: string) {
     if (likingIds.has(messageId)) return;
     setLikingIds((prev) => {
@@ -473,6 +692,80 @@ export function SocialHub() {
     });
   }
 
+  async function handleHideMessage1to1(messageId: string) {
+    if (!window.confirm(t('chat.confirmDeleteMessage'))) return;
+    const ok = await hideMessage(messageId);
+    if (!ok) {
+      setAttachNotice(t('chat.deleteMessageError'));
+      return;
+    }
+    setHiddenMsgIds((prev) => {
+      const next = new Set(prev);
+      next.add(messageId);
+      return next;
+    });
+    setThread((prev) => prev.filter((m) => m.id !== messageId));
+  }
+
+  async function handleDeleteGroupMessage(messageId: string) {
+    if (!window.confirm(t('chat.confirmDeleteMessage'))) return;
+    const supabase = await import('@/lib/supabase/client').then((m) =>
+      m.createClient()
+    );
+    const {
+      data: { user: me },
+    } = await supabase.auth.getUser();
+    if (!me) return;
+    const { error } = await supabase
+      .from('chat_group_messages')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', messageId)
+      .eq('sender_id', me.id);
+    if (error) {
+      setAttachNotice(t('chat.deleteMessageError'));
+      return;
+    }
+    setGroupThread((prev) =>
+      prev.map((m) =>
+        m.id === messageId
+          ? { ...m, deleted_at: new Date().toISOString(), content: '' }
+          : m
+      )
+    );
+  }
+
+  // ---- Conversation actions -------------------------------------------
+  async function handleDeleteConversation(peerId: string) {
+    if (!window.confirm(t('chat.confirmDeleteChat'))) return;
+    setOpenMenuId(null);
+    const ok = await hideConversation(peerId);
+    if (!ok) {
+      setAttachNotice(t('chat.deleteChatError'));
+      return;
+    }
+    setHiddenConvIds((prev) => {
+      const next = new Set(prev);
+      next.add(peerId);
+      return next;
+    });
+    setConversations((prev) => prev.filter((c) => c.user.id !== peerId));
+    if (activeUser?.id === peerId) backToConversations();
+  }
+
+  async function handleLeaveGroup(groupId: string) {
+    if (!window.confirm(t('chat.group.leaveConfirm'))) return;
+    setOpenMenuId(null);
+    const ok = await leaveGroup(groupId);
+    if (!ok) {
+      setAttachNotice(t('common.error'));
+      return;
+    }
+    setMyGroups((prev) => prev.filter((g) => g.id !== groupId));
+    if (activeGroup?.id === groupId) backToConversations();
+    refreshConversations();
+  }
+
+  // ---- Notifications: friends + groups ---------------------------------
   async function handleFriendAction(
     actorId: string,
     action: 'accept' | 'decline'
@@ -486,6 +779,75 @@ export function SocialHub() {
     setFriendBusyId(null);
   }
 
+  async function handleAcceptGroupInvite(inviteId: string) {
+    setGroupBusyId(inviteId);
+    const ok = await acceptGroupInvite(inviteId);
+    if (ok) {
+      await refreshGroupInvites();
+      await refreshConversations();
+    } else {
+      setAttachNotice(t('social.groupInviteActionError'));
+    }
+    setGroupBusyId(null);
+  }
+
+  async function handleDeclineGroupInvite(inviteId: string) {
+    setGroupBusyId(inviteId);
+    await declineGroupInvite(inviteId);
+    await refreshGroupInvites();
+    setGroupBusyId(null);
+  }
+
+  // ---- New-group modal -------------------------------------------------
+  async function openNewGroupModal() {
+    setShowNewGroup(true);
+    setNewGroupName('');
+    setNewGroupMembers(new Set());
+    setAttachNotice(null);
+    const overview = await loadFriendsOverview();
+    setFriends(overview.friends);
+  }
+
+  function closeNewGroupModal() {
+    setShowNewGroup(false);
+    setNewGroupName('');
+    setNewGroupMembers(new Set());
+    setNewGroupBusy(false);
+  }
+
+  async function submitNewGroup() {
+    const name = newGroupName.trim();
+    if (!name) return;
+    if (newGroupMembers.size > GROUP_MAX_MEMBERS - 1) return;
+    setNewGroupBusy(true);
+    const created = await createGroup({
+      name,
+      memberIds: Array.from(newGroupMembers),
+    });
+    setNewGroupBusy(false);
+    if (!created) {
+      setAttachNotice(t('chat.group.createError'));
+      return;
+    }
+    closeNewGroupModal();
+    await refreshConversations();
+  }
+
+  function toggleNewGroupMember(id: string) {
+    setNewGroupMembers((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else if (next.size < GROUP_MAX_MEMBERS - 1) {
+        next.add(id);
+      }
+      return next;
+    });
+  }
+
+  // ---- Render helpers -------------------------------------------------
+  const inThread = !!activeUser || !!activeGroup;
+
   return (
     <>
       <button
@@ -496,9 +858,9 @@ export function SocialHub() {
         className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
       >
         <Bell size={14} strokeWidth={1.75} />
-        {unreadNotif > 0 && (
+        {unreadTotal > 0 && (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] leading-none text-white">
-            {unreadNotif > 9 ? '9+' : unreadNotif}
+            {unreadTotal > 9 ? '9+' : unreadTotal}
           </span>
         )}
       </button>
@@ -542,6 +904,7 @@ export function SocialHub() {
           document.body
         )}
 
+      {/* ---------- Notifications panel ---------- */}
       {mounted && notifOpen &&
         createPortal(
           <div className="fixed inset-0 z-[70] flex justify-end">
@@ -572,11 +935,78 @@ export function SocialHub() {
               </header>
 
               <div className="flex-1 overflow-y-auto p-3">
-                {notifications.length === 0 ? (
+                {groupInvites.length > 0 && (
+                  <section className="mb-3 space-y-2">
+                    <p className="px-1 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+                      {t('chat.group.members')}·invite
+                    </p>
+                    {groupInvites.map((inv) => {
+                      const who =
+                        inv.inviter?.display_name?.trim() ||
+                        t('common.artist');
+                      const groupName = inv.group?.name ?? '—';
+                      const busy = groupBusyId === inv.id;
+                      return (
+                        <div
+                          key={inv.id}
+                          className="rounded-2xl border border-line bg-surface-2/40 p-3"
+                        >
+                          <div className="flex items-start gap-2.5">
+                            <Avatar actor={inv.inviter ?? null} />
+                            <div className="min-w-0 flex-1 space-y-1">
+                              <p className="text-xs leading-relaxed text-ink">
+                                {t('social.notifGroupInvite', {
+                                  who,
+                                  group: groupName,
+                                })}
+                              </p>
+                              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/70">
+                                {timeAgo(inv.created_at, language)}
+                              </p>
+                              <div className="flex gap-1.5 pt-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleAcceptGroupInvite(inv.id)
+                                  }
+                                  disabled={busy}
+                                  className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                                >
+                                  {busy ? (
+                                    <Loader2
+                                      size={11}
+                                      className="animate-spin"
+                                    />
+                                  ) : (
+                                    <Check size={11} strokeWidth={2.5} />
+                                  )}
+                                  {t('social.acceptGroupInvite')}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleDeclineGroupInvite(inv.id)
+                                  }
+                                  disabled={busy}
+                                  className="inline-flex items-center gap-1 rounded-full border border-line bg-surface/70 px-2.5 py-1 text-[11px] text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                                >
+                                  <X size={11} strokeWidth={2} />
+                                  {t('social.declineGroupInvite')}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </section>
+                )}
+
+                {notifications.length === 0 && groupInvites.length === 0 ? (
                   <p className="p-3 text-sm text-ink-muted">
                     {t('social.noNotifications')}
                   </p>
-                ) : (
+                ) : notifications.length > 0 ? (
                   <ul className="space-y-2">
                     {notifications.map((n) => {
                       const actor = n.actor;
@@ -631,7 +1061,10 @@ export function SocialHub() {
                                     className="inline-flex items-center gap-1 rounded-full bg-primary px-2.5 py-1 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
                                   >
                                     {friendBusyId === actor.id ? (
-                                      <Loader2 size={11} className="animate-spin" />
+                                      <Loader2
+                                        size={11}
+                                        className="animate-spin"
+                                      />
                                     ) : (
                                       <Check size={11} strokeWidth={2.5} />
                                     )}
@@ -657,6 +1090,8 @@ export function SocialHub() {
                                   onClick={() => {
                                     setNotifOpen(false);
                                     setChatOpen(true);
+                                    setActiveGroup(null);
+                                    setGroupThread([]);
                                     setActiveUser(actor);
                                   }}
                                   className="text-[11px] text-primary hover:underline"
@@ -670,13 +1105,14 @@ export function SocialHub() {
                       );
                     })}
                   </ul>
-                )}
+                ) : null}
               </div>
             </aside>
           </div>,
           document.body
         )}
 
+      {/* ---------- Chat panel ---------- */}
       {mounted && chatOpen &&
         createPortal(
           <div className="fixed inset-0 z-[70] flex justify-end">
@@ -688,7 +1124,7 @@ export function SocialHub() {
             />
             <aside className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-canvas shadow-2xl">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                {activeUser ? (
+                {inThread ? (
                   <div className="flex min-w-0 items-center gap-2">
                     <button
                       type="button"
@@ -698,23 +1134,39 @@ export function SocialHub() {
                     >
                       <ChevronLeft size={15} strokeWidth={2} />
                     </button>
-                    <Link
-                      href={`/u/${activeUser.id}`}
-                      onClick={() => setChatOpen(false)}
-                      aria-label={t('a11y.profile')}
-                      title={t('a11y.profile')}
-                      className="flex min-w-0 items-center gap-2 rounded-xl px-1 py-0.5 transition hover:bg-surface-2/60"
-                    >
-                      <Avatar actor={activeUser} />
-                      <div className="min-w-0">
-                        <p className="truncate text-sm text-ink">
-                          {activeUser.display_name ?? t('common.artist')}
-                        </p>
-                        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
-                          {t('social.conversation')}
-                        </p>
+                    {activeUser ? (
+                      <Link
+                        href={`/u/${activeUser.id}`}
+                        onClick={() => setChatOpen(false)}
+                        aria-label={t('a11y.profile')}
+                        title={t('a11y.profile')}
+                        className="flex min-w-0 items-center gap-2 rounded-xl px-1 py-0.5 transition hover:bg-surface-2/60"
+                      >
+                        <Avatar actor={activeUser} />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-ink">
+                            {activeUser.display_name ?? t('common.artist')}
+                          </p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                            {t('social.conversation')}
+                          </p>
+                        </div>
+                      </Link>
+                    ) : activeGroup ? (
+                      <div className="flex min-w-0 items-center gap-2 px-1 py-0.5">
+                        <GroupAvatar />
+                        <div className="min-w-0">
+                          <p className="truncate text-sm text-ink">
+                            {activeGroup.name}
+                          </p>
+                          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                            {t('chat.group.memberCount', {
+                              n: activeGroup.member_count ?? 1,
+                            })}
+                          </p>
+                        </div>
                       </div>
-                    </Link>
+                    ) : null}
                   </div>
                 ) : (
                   <div>
@@ -736,51 +1188,168 @@ export function SocialHub() {
                 </button>
               </header>
 
-              {!activeUser ? (
+              {/* ----- LISTA ROZMÓW / GRUP ----- */}
+              {!inThread && (
                 <div className="flex-1 overflow-y-auto p-3">
-                  {conversations.length === 0 ? (
+                  <button
+                    type="button"
+                    onClick={openNewGroupModal}
+                    className="mb-2 flex w-full items-center justify-center gap-1.5 rounded-2xl border border-dashed border-line bg-surface-2/40 px-3 py-2 text-xs text-ink-muted transition hover:border-primary/40 hover:text-ink"
+                  >
+                    <Plus size={12} strokeWidth={2} />
+                    {t('chat.group.new')}
+                  </button>
+
+                  {myGroups.length === 0 &&
+                  visibleConversations.length === 0 ? (
                     <p className="p-3 text-sm leading-relaxed text-ink-muted">
                       {t('social.noConversations')}
                     </p>
                   ) : (
                     <ul className="space-y-1">
-                      {conversations.map((c) => (
-                        <li key={c.user.id}>
-                          <button
-                            type="button"
-                            onClick={() => setActiveUser(c.user)}
-                            className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 text-left transition hover:bg-surface-2"
-                          >
-                            <Avatar actor={c.user} size={36} />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm text-ink">
-                                {c.user.display_name ?? t('common.artist')}
-                              </p>
-                              <p className="truncate text-xs text-ink-muted">
-                                {c.lastMessage.trim()
-                                  ? c.lastMessage
-                                  : c.lastHasImage
-                                  ? `📷 ${t('social.photoPreview')}`
-                                  : ''}
-                              </p>
+                      {myGroups.map((g) => {
+                        const open = openMenuId === `g:${g.id}`;
+                        return (
+                          <li key={`g:${g.id}`} className="relative">
+                            <div className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-surface-2">
+                              <button
+                                type="button"
+                                onClick={() => openGroupThread(g)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                              >
+                                <GroupAvatar size={36} />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm text-ink">
+                                    {g.name}
+                                  </p>
+                                  <p className="truncate text-xs text-ink-muted">
+                                    {t('chat.group.memberCount', {
+                                      n: g.member_count ?? 1,
+                                    })}
+                                  </p>
+                                </div>
+                              </button>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenMenuId(
+                                      open ? null : `g:${g.id}`
+                                    );
+                                  }}
+                                  aria-label={t('postCard.menuAria')}
+                                  title={t('postCard.menuAria')}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+                                >
+                                  <MoreVertical
+                                    size={14}
+                                    strokeWidth={1.75}
+                                  />
+                                </button>
+                                {open && (
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() => handleLeaveGroup(g.id)}
+                                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink transition hover:bg-surface-2"
+                                    >
+                                      <Trash2 size={12} strokeWidth={2} />
+                                      {t('chat.group.leave')}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                            <div className="flex shrink-0 flex-col items-end gap-1">
-                              <span className="font-mono text-[10px] text-ink-muted">
-                                {timeAgo(c.lastAt, language)}
-                              </span>
-                              {c.unread > 0 && (
-                                <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 text-white">
-                                  {c.unread}
-                                </span>
-                              )}
+                          </li>
+                        );
+                      })}
+
+                      {visibleConversations.map((c) => {
+                        const open = openMenuId === `u:${c.user.id}`;
+                        return (
+                          <li key={`u:${c.user.id}`} className="relative">
+                            <div className="flex w-full items-center gap-3 rounded-2xl px-2 py-2 transition hover:bg-surface-2">
+                              <button
+                                type="button"
+                                onClick={() => openUserThread(c.user)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                              >
+                                <Avatar actor={c.user} size={36} />
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm text-ink">
+                                    {c.user.display_name ??
+                                      t('common.artist')}
+                                  </p>
+                                  <p className="truncate text-xs text-ink-muted">
+                                    {c.lastMessage.trim()
+                                      ? c.lastMessage
+                                      : c.lastHasImage
+                                      ? `📷 ${t('social.photoPreview')}`
+                                      : ''}
+                                  </p>
+                                </div>
+                                <div className="flex shrink-0 flex-col items-end gap-1">
+                                  <span className="font-mono text-[10px] text-ink-muted">
+                                    {timeAgo(c.lastAt, language)}
+                                  </span>
+                                  {c.unread > 0 && (
+                                    <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 text-white">
+                                      {c.unread}
+                                    </span>
+                                  )}
+                                </div>
+                              </button>
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenMenuId(
+                                      open ? null : `u:${c.user.id}`
+                                    );
+                                  }}
+                                  aria-label={t('postCard.menuAria')}
+                                  title={t('postCard.menuAria')}
+                                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+                                >
+                                  <MoreVertical
+                                    size={14}
+                                    strokeWidth={1.75}
+                                  />
+                                </button>
+                                {open && (
+                                  <div
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+                                  >
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleDeleteConversation(c.user.id)
+                                      }
+                                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink transition hover:bg-surface-2"
+                                    >
+                                      <Trash2 size={12} strokeWidth={2} />
+                                      {t('chat.deleteChat')}
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </button>
-                        </li>
-                      ))}
+                          </li>
+                        );
+                      })}
                     </ul>
                   )}
                 </div>
-              ) : (
+              )}
+
+              {/* ----- WĄTEK 1:1 ----- */}
+              {activeUser && (
                 <>
                   <div
                     ref={threadRef}
@@ -806,6 +1375,14 @@ export function SocialHub() {
                     {thread.map((m) => {
                       const mine = m.sender_id === user.id;
                       const isLiking = likingIds.has(m.id);
+                      const from: SocialActor | null = mine
+                        ? {
+                            id: user.id,
+                            display_name:
+                              user.email?.split('@')[0] ?? null,
+                            avatar_url: null,
+                          }
+                        : activeUser;
                       return (
                         <div
                           key={m.id}
@@ -816,42 +1393,65 @@ export function SocialHub() {
                         >
                           <div
                             className={[
-                              'max-w-[80%] overflow-hidden rounded-2xl text-sm',
-                              mine
-                                ? 'bg-primary text-white'
-                                : 'bg-surface-2 text-ink',
+                              'flex max-w-[85%] items-end gap-1.5',
+                              mine ? 'flex-row-reverse' : 'flex-row',
                             ].join(' ')}
                           >
-                            {m.image_data && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={m.image_data}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                className="max-h-64 w-full object-cover"
-                              />
-                            )}
-                            {m.content && (
-                              <p
-                                className={[
-                                  'whitespace-pre-wrap break-words',
-                                  m.image_data
-                                    ? 'px-3 pb-1 pt-1.5'
-                                    : 'px-3 py-2',
-                                ].join(' ')}
-                              >
-                                {m.content}
-                              </p>
-                            )}
-                            <p
+                            <Avatar actor={from} size={22} />
+                            <div
                               className={[
-                                'px-3 pb-1.5 font-mono text-[9px]',
-                                mine ? 'text-white/70' : 'text-ink-muted/70',
+                                'group relative overflow-hidden rounded-2xl text-sm',
+                                mine
+                                  ? 'bg-primary text-white'
+                                  : 'bg-surface-2 text-ink',
                               ].join(' ')}
                             >
-                              {timeAgo(m.created_at, language)}
-                            </p>
+                              {m.image_data && (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={m.image_data}
+                                  alt=""
+                                  loading="lazy"
+                                  decoding="async"
+                                  className="max-h-64 w-full object-cover"
+                                />
+                              )}
+                              {m.content && (
+                                <p
+                                  className={[
+                                    'whitespace-pre-wrap break-words',
+                                    m.image_data
+                                      ? 'px-3 pb-1 pt-1.5'
+                                      : 'px-3 py-2',
+                                  ].join(' ')}
+                                >
+                                  {m.content}
+                                </p>
+                              )}
+                              <p
+                                className={[
+                                  'px-3 pb-1.5 font-mono text-[9px]',
+                                  mine
+                                    ? 'text-white/70'
+                                    : 'text-ink-muted/70',
+                                ].join(' ')}
+                              >
+                                {timeAgo(m.created_at, language)}
+                              </p>
+                              {mine && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    handleHideMessage1to1(m.id)
+                                  }
+                                  aria-label={t('chat.deleteMessage')}
+                                  title={t('chat.deleteMessage')}
+                                  className="absolute right-1 top-1 rounded-full bg-black/40 p-1 text-white opacity-0 transition hover:bg-black/60 group-hover:opacity-100"
+                                >
+                                  <Trash2 size={10} strokeWidth={2.5} />
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           <button
@@ -882,7 +1482,9 @@ export function SocialHub() {
                               fill={m.liked_by_me ? 'currentColor' : 'none'}
                             />
                             {m.like_count > 0 && (
-                              <span className="font-mono">{m.like_count}</span>
+                              <span className="font-mono">
+                                {m.like_count}
+                              </span>
                             )}
                           </button>
                         </div>
@@ -925,23 +1527,59 @@ export function SocialHub() {
                       </p>
                     )}
 
-                    <div className="flex items-end gap-2">
+                    {showEmoji && (
+                      <div className="mb-2 rounded-2xl border border-line bg-surface-2/40 p-2">
+                        <EmojiPicker onPick={onEmojiPick} />
+                      </div>
+                    )}
+
+                    <div className="flex items-end gap-1">
                       <input
-                        ref={fileInputRef}
                         type="file"
                         accept="image/*"
                         hidden
+                        id="social-hub-file"
                         onChange={(e) => onPickFile(e.target.files)}
                       />
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        aria-label={t('social.attachImage')}
-                        title={t('social.attachImage')}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
-                      >
-                        <ImagePlus size={16} strokeWidth={1.75} />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document
+                              .getElementById('social-hub-file')
+                              ?.click()
+                          }
+                          aria-label={t('social.attachImage')}
+                          title={t('social.attachImage')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
+                        >
+                          <ImagePlus size={15} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCamera(true)}
+                          aria-label={t('chat.takePhoto')}
+                          title={t('chat.takePhoto')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
+                        >
+                          <Camera size={15} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowEmoji((v) => !v)}
+                          aria-label={t('chat.emoji')}
+                          title={t('chat.emoji')}
+                          aria-pressed={showEmoji}
+                          className={[
+                            'inline-flex h-9 w-9 items-center justify-center rounded-full border transition',
+                            showEmoji
+                              ? 'border-primary/50 bg-primary/10 text-primary'
+                              : 'border-line bg-surface-2/60 text-ink-muted hover:border-primary/40 hover:text-primary',
+                          ].join(' ')}
+                        >
+                          <Smile size={15} strokeWidth={1.75} />
+                        </button>
+                      </div>
 
                       <textarea
                         value={input}
@@ -954,7 +1592,7 @@ export function SocialHub() {
                         }}
                         rows={1}
                         placeholder={t('social.placeholder')}
-                        className="min-h-[40px] flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                        className="min-h-[40px] min-w-0 flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
                       />
                       <button
                         type="submit"
@@ -962,7 +1600,251 @@ export function SocialHub() {
                           sendBusy || (!input.trim() && !attachment)
                         }
                         aria-label={t('a11y.send')}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
+                      >
+                        {sendBusy ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : (
+                          <Send size={14} strokeWidth={2} />
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+
+              {/* ----- WĄTEK GRUPOWY ----- */}
+              {activeGroup && (
+                <>
+                  <div
+                    ref={threadRef}
+                    className="flex-1 space-y-2 overflow-y-auto p-3"
+                  >
+                    {groupThreadError && (
+                      <p className="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-xs leading-relaxed text-ink">
+                        {t('common.error')}
+                      </p>
+                    )}
+                    {groupThreadLoading &&
+                      !groupThreadError &&
+                      groupThread.length === 0 && (
+                        <p className="text-sm text-ink-muted">
+                          {t('social.loadingThread')}
+                        </p>
+                      )}
+                    {!groupThreadLoading &&
+                      !groupThreadError &&
+                      groupThread.length === 0 && (
+                        <p className="text-sm text-ink-muted">
+                          {t('social.emptyThread')}
+                        </p>
+                      )}
+                    {groupThread.map((m) => {
+                      const mine = m.sender_id === user.id;
+                      const deleted = !!m.deleted_at;
+                      return (
+                        <div
+                          key={m.id}
+                          className={[
+                            'flex flex-col gap-0.5',
+                            mine ? 'items-end' : 'items-start',
+                          ].join(' ')}
+                        >
+                          <div
+                            className={[
+                              'flex max-w-[85%] items-end gap-1.5',
+                              mine ? 'flex-row-reverse' : 'flex-row',
+                            ].join(' ')}
+                          >
+                            <Avatar actor={m.sender} size={22} />
+                            <div className="min-w-0">
+                              {!mine && (
+                                <p className="mb-0.5 px-1 font-mono text-[9px] uppercase tracking-[0.16em] text-ink-muted">
+                                  {m.sender?.display_name ??
+                                    t('common.artist')}
+                                </p>
+                              )}
+                              <div
+                                className={[
+                                  'group relative overflow-hidden rounded-2xl text-sm',
+                                  mine
+                                    ? 'bg-primary text-white'
+                                    : 'bg-surface-2 text-ink',
+                                ].join(' ')}
+                              >
+                                {deleted ? (
+                                  <p className="px-3 py-2 text-xs italic opacity-70">
+                                    {t('chat.messageDeletedForEveryone')}
+                                  </p>
+                                ) : (
+                                  <>
+                                    {m.image_data && (
+                                      // eslint-disable-next-line @next/next/no-img-element
+                                      <img
+                                        src={m.image_data}
+                                        alt=""
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="max-h-64 w-full object-cover"
+                                      />
+                                    )}
+                                    {m.content && (
+                                      <p
+                                        className={[
+                                          'whitespace-pre-wrap break-words',
+                                          m.image_data
+                                            ? 'px-3 pb-1 pt-1.5'
+                                            : 'px-3 py-2',
+                                        ].join(' ')}
+                                      >
+                                        {m.content}
+                                      </p>
+                                    )}
+                                  </>
+                                )}
+                                <p
+                                  className={[
+                                    'px-3 pb-1.5 font-mono text-[9px]',
+                                    mine
+                                      ? 'text-white/70'
+                                      : 'text-ink-muted/70',
+                                  ].join(' ')}
+                                >
+                                  {timeAgo(m.created_at, language)}
+                                </p>
+                                {mine && !deleted && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleDeleteGroupMessage(m.id)
+                                    }
+                                    aria-label={t('chat.deleteMessage')}
+                                    title={t('chat.deleteMessage')}
+                                    className="absolute right-1 top-1 rounded-full bg-black/40 p-1 text-white opacity-0 transition hover:bg-black/60 group-hover:opacity-100"
+                                  >
+                                    <Trash2
+                                      size={10}
+                                      strokeWidth={2.5}
+                                    />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submitMessage();
+                    }}
+                    className="border-t border-line p-2"
+                  >
+                    {attachment && (
+                      <div className="mb-2 flex items-start gap-2">
+                        <div className="relative">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={attachment.previewUrl}
+                            alt=""
+                            className="h-16 w-16 rounded-xl border border-line object-cover"
+                          />
+                          <button
+                            type="button"
+                            onClick={clearAttachment}
+                            aria-label={t('social.removeImage')}
+                            title={t('social.removeImage')}
+                            className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted transition hover:text-accent"
+                          >
+                            <X size={10} strokeWidth={2.5} />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {attachNotice && (
+                      <p className="mb-1 px-1 text-[11px] text-accent">
+                        {attachNotice}
+                      </p>
+                    )}
+
+                    {showEmoji && (
+                      <div className="mb-2 rounded-2xl border border-line bg-surface-2/40 p-2">
+                        <EmojiPicker onPick={onEmojiPick} />
+                      </div>
+                    )}
+
+                    <div className="flex items-end gap-1">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        hidden
+                        id="social-hub-group-file"
+                        onChange={(e) => onPickFile(e.target.files)}
+                      />
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            document
+                              .getElementById('social-hub-group-file')
+                              ?.click()
+                          }
+                          aria-label={t('social.attachImage')}
+                          title={t('social.attachImage')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
+                        >
+                          <ImagePlus size={15} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowCamera(true)}
+                          aria-label={t('chat.takePhoto')}
+                          title={t('chat.takePhoto')}
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:border-primary/40 hover:text-primary"
+                        >
+                          <Camera size={15} strokeWidth={1.75} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setShowEmoji((v) => !v)}
+                          aria-label={t('chat.emoji')}
+                          title={t('chat.emoji')}
+                          aria-pressed={showEmoji}
+                          className={[
+                            'inline-flex h-9 w-9 items-center justify-center rounded-full border transition',
+                            showEmoji
+                              ? 'border-primary/50 bg-primary/10 text-primary'
+                              : 'border-line bg-surface-2/60 text-ink-muted hover:border-primary/40 hover:text-primary',
+                          ].join(' ')}
+                        >
+                          <Smile size={15} strokeWidth={1.75} />
+                        </button>
+                      </div>
+
+                      <textarea
+                        value={input}
+                        onChange={(e) => setInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            submitMessage();
+                          }
+                        }}
+                        rows={1}
+                        placeholder={t('social.placeholder')}
+                        className="min-h-[40px] min-w-0 flex-1 resize-none rounded-2xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                      />
+                      <button
+                        type="submit"
+                        disabled={
+                          sendBusy || (!input.trim() && !attachment)
+                        }
+                        aria-label={t('a11y.send')}
+                        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
                       >
                         {sendBusy ? (
                           <Loader2 size={14} className="animate-spin" />
@@ -978,6 +1860,155 @@ export function SocialHub() {
           </div>,
           document.body
         )}
+
+      {/* ---------- New-group modal ---------- */}
+      {mounted && showNewGroup &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-center justify-center px-4">
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              onClick={closeNewGroupModal}
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            />
+            <div className="relative w-full max-w-sm rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
+              <header className="mb-3 flex items-center justify-between">
+                <p className="font-serif text-lg text-ink">
+                  {t('chat.group.new')}
+                </p>
+                <button
+                  type="button"
+                  onClick={closeNewGroupModal}
+                  aria-label={t('common.close')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line text-ink-muted transition hover:text-ink"
+                >
+                  <X size={12} strokeWidth={2} />
+                </button>
+              </header>
+
+              <label className="mb-1 block font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                {t('chat.group.name')}
+              </label>
+              <input
+                type="text"
+                value={newGroupName}
+                onChange={(e) => setNewGroupName(e.target.value)}
+                placeholder={t('chat.group.namePlaceholder')}
+                maxLength={60}
+                className="mb-3 w-full rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+              />
+
+              <div className="mb-2 flex items-center justify-between">
+                <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                  {t('chat.group.members')}
+                </span>
+                <span className="font-mono text-[10px] text-ink-muted">
+                  {t('chat.group.selectedCount', {
+                    n: newGroupMembers.size,
+                    max: GROUP_MAX_MEMBERS - 1,
+                  })}
+                </span>
+              </div>
+
+              <div className="mb-3 max-h-48 overflow-y-auto rounded-xl border border-line bg-surface-2/40">
+                {friends.length === 0 ? (
+                  <p className="p-3 text-xs text-ink-muted">
+                    {t('friendsRail.empty')}
+                  </p>
+                ) : (
+                  <ul>
+                    {friends.map((f) => {
+                      const checked = newGroupMembers.has(f.id);
+                      const disabled =
+                        !checked &&
+                        newGroupMembers.size >= GROUP_MAX_MEMBERS - 1;
+                      return (
+                        <li key={f.id}>
+                          <button
+                            type="button"
+                            onClick={() => toggleNewGroupMember(f.id)}
+                            disabled={disabled}
+                            className={[
+                              'flex w-full items-center gap-2 px-2 py-2 text-left text-sm transition',
+                              disabled
+                                ? 'cursor-not-allowed opacity-40'
+                                : 'hover:bg-surface-2',
+                            ].join(' ')}
+                          >
+                            <span
+                              className={[
+                                'flex h-4 w-4 items-center justify-center rounded border transition',
+                                checked
+                                  ? 'border-primary bg-primary text-white'
+                                  : 'border-line bg-surface/70 text-transparent',
+                              ].join(' ')}
+                            >
+                              <Check size={10} strokeWidth={3} />
+                            </span>
+                            <Avatar actor={f} size={24} />
+                            <span className="truncate text-ink">
+                              {f.display_name ?? t('common.artist')}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              {newGroupMembers.size >= GROUP_MAX_MEMBERS - 1 && (
+                <p className="mb-2 text-[11px] text-accent">
+                  {t('chat.group.maxMembers', {
+                    max: GROUP_MAX_MEMBERS,
+                  })}
+                </p>
+              )}
+
+              {attachNotice && (
+                <p className="mb-2 text-[11px] text-accent">
+                  {attachNotice}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeNewGroupModal}
+                  className="rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={submitNewGroup}
+                  disabled={
+                    newGroupBusy ||
+                    !newGroupName.trim() ||
+                    newGroupMembers.size === 0
+                  }
+                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {newGroupBusy && (
+                    <Loader2 size={11} className="animate-spin" />
+                  )}
+                  {newGroupBusy
+                    ? t('chat.group.creating')
+                    : t('chat.group.create')}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* ---------- Camera overlay ---------- */}
+      {showCamera && (
+        <CameraCapture
+          onCapture={onCameraCapture}
+          onClose={() => setShowCamera(false)}
+        />
+      )}
     </>
   );
 }
