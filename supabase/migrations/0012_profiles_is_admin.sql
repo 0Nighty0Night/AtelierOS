@@ -22,16 +22,16 @@ create index if not exists profiles_is_admin_idx
   where is_admin;
 
 -- 3) Helper sprawdzający, czy zalogowany użytkownik jest adminem.
---    SECURITY DEFINER + search_path = public, żeby uniknąć rekurencji RLS
---    przy politykach typu: using (public.is_admin()).
---    Jeśli w repo istnieje już helper o tej nazwie z inną sygnaturą,
---    usuń tę sekcję i użyj istniejącego.
+--    SECURITY DEFINER + pusty search_path (''), żeby zapobiec search_path injection
+--    (Supabase linter: 0029_function_search_path_mutable).
+--    Wszystkie odwołania w ciele funkcji są w pełni kwalifikowane
+--    (auth.uid(), public.profiles), więc pusty search_path jest bezpieczny.
 create or replace function public.is_admin()
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
+set search_path = ''
 as $$
   select coalesce(
     (select p.is_admin from public.profiles p where p.id = auth.uid()),
@@ -39,10 +39,15 @@ as $$
   );
 $$;
 
+-- 4) Uprawnienia: domyślnie EXECUTE trafia do PUBLIC — odbieramy to,
+--    żeby ograniczyć dostęp wyłącznie do zalogowanych użytkowników (i service_role
+--    dla wywołań SSR/RPC z backendu, np. supabase.rpc('is_admin') w kontekście service_role).
 revoke all on function public.is_admin() from public;
+revoke all on function public.is_admin() from anon;
 grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to service_role;
 
--- 4) Wzór grantowania admina po naprawie (uruchamiaj RĘCZNIE w SQL Editorze,
+-- 5) Wzór grantowania admina po naprawie (uruchamiaj RĘCZNIE w SQL Editorze,
 --    nie przez migrację — dlatego jest zakomentowany).
 --
 --    Zastąp <UUID_USERA> identyfikatorem użytkownika z auth.users / public.profiles:
