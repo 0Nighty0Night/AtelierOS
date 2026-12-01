@@ -283,6 +283,17 @@ export default function SettingsPage() {
         </p>
       </header>
 
+      <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Coffee size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">{t('support.title')}</h2>
+        </div>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {t('support.description')}
+        </p>
+        <BuyMeACoffee />
+      </section>
+
       <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <Languages size={16} className="text-primary" strokeWidth={1.75} />
@@ -684,17 +695,6 @@ export default function SettingsPage() {
             })}
           </div>
         </div>
-      </section>
-
-      <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="flex items-center gap-2">
-          <Coffee size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">{t('support.title')}</h2>
-        </div>
-        <p className="text-sm leading-relaxed text-ink-muted">
-          {t('support.description')}
-        </p>
-        <BuyMeACoffee />
       </section>
 
       <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
