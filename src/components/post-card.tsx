@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  Check,
   ChevronDown,
   ChevronUp,
   Heart,
@@ -23,6 +24,8 @@ import {
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 
+type ShareStatus = 'idle' | 'copied' | 'error';
+
 function scoreColor(v: number): string {
   if (v <= 3) return '#e11d48';
   if (v <= 6) return '#f59e0b';
@@ -32,6 +35,55 @@ function scoreColor(v: number): string {
 
 function initialOf(name: string | null | undefined): string {
   return (name?.[0] ?? '?').toUpperCase();
+}
+
+/**
+ * Legacy, synchronous copy path. Needed because `navigator.clipboard` only
+ * exists in a secure context (https / localhost) — on a plain `http://` LAN
+ * address (used during device testing) it is `undefined`, and on older iOS
+ * Safari `writeText()` rejects. `execCommand('copy')` still works there as
+ * long as the call happens inside the user gesture, which it does.
+ */
+function fallbackCopy(text: string): boolean {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.width = '1px';
+    ta.style.height = '1px';
+    ta.style.padding = '0';
+    ta.style.border = 'none';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    // iOS Safari needs an explicit range, otherwise nothing gets selected.
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (
+    typeof navigator !== 'undefined' &&
+    typeof navigator.clipboard?.writeText === 'function'
+  ) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // NotAllowedError (brak focusu / uprawnień), NotSupportedError itd.
+      // Nie jest to powód, żeby poddać się bez spróbowania fallbacku.
+    }
+  }
+  return fallbackCopy(text);
 }
 
 export function PostCard({
@@ -61,7 +113,7 @@ export function PostCard({
   const [postBusy, setPostBusy] = useState(false);
 
   const [menuOpen, setMenuOpen] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
   const [imageLoaded, setImageLoaded] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(
     variant === 'detail'
@@ -70,6 +122,7 @@ export function PostCard({
   const [heartPop, setHeartPop] = useState(false);
 
   const menuRef = useRef<HTMLDivElement>(null);
+  const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOwner = user?.id === post.user_id;
   const hasReview =
@@ -104,6 +157,20 @@ export function PostCard({
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, [menuOpen]);
+
+  // Sprzątanie timera potwierdzenia przy odmontowaniu karty.
+  useEffect(
+    () => () => {
+      if (shareTimer.current) clearTimeout(shareTimer.current);
+    },
+    []
+  );
+
+  function flashShareStatus(status: Exclude<ShareStatus, 'idle'>) {
+    setShareStatus(status);
+    if (shareTimer.current) clearTimeout(shareTimer.current);
+    shareTimer.current = setTimeout(() => setShareStatus('idle'), 1800);
+  }
 
   async function handleLike() {
     if (likeBusy) return;
@@ -146,14 +213,31 @@ export function PostCard({
     setPostBusy(false);
   }
 
-  async function copyLink() {
-    try {
-      const url = `${window.location.origin}/p/${post.id}`;
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } catch {}
+  async function sharePost() {
     setMenuOpen(false);
+
+    const url = `${window.location.origin}/p/${post.id}`;
+    const title = caption.trim() || authorName;
+
+    // 1) Systemowy arkusz udostępniania (mobile, Windows). Wymaga gestu
+    //    użytkownika i bezpiecznego kontekstu — na `http://` po prostu go nie ma.
+    if (
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function'
+    ) {
+      try {
+        await navigator.share({ title, url });
+        return;
+      } catch (e) {
+        // Zamknięcie arkusza przez użytkownika nie jest błędem — kończymy.
+        if (e instanceof Error && e.name === 'AbortError') return;
+        // NotAllowedError / brak wsparcia dla `url` itp. → schodzimy do kopiowania.
+      }
+    }
+
+    // 2) Kopiowanie do schowka: Clipboard API, a gdy padnie — execCommand.
+    const ok = await copyTextToClipboard(url);
+    flashShareStatus(ok ? 'copied' : 'error');
   }
 
   async function handleDelete() {
@@ -226,11 +310,13 @@ export function PostCard({
             <div className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
               <button
                 type="button"
-                onClick={copyLink}
+                onClick={sharePost}
                 className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-xs text-ink transition hover:bg-surface-2"
               >
                 <Share2 size={13} strokeWidth={1.75} />
-                {copied ? t('postCard.copied') : t('postCard.copyLink')}
+                {shareStatus === 'copied'
+                  ? t('postCard.copied')
+                  : t('postCard.copyLink')}
               </button>
               {variant === 'feed' && (
                 <Link
@@ -335,12 +421,36 @@ export function PostCard({
 
           <button
             type="button"
-            onClick={copyLink}
+            onClick={sharePost}
             aria-label={t('postCard.shareAria')}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-ink-muted transition hover:text-primary"
+            className={[
+              'inline-flex h-9 w-9 items-center justify-center rounded-full transition',
+              shareStatus === 'copied'
+                ? 'text-primary'
+                : 'text-ink-muted hover:text-primary',
+            ].join(' ')}
           >
-            <Share2 size={20} strokeWidth={1.75} />
+            {shareStatus === 'copied' ? (
+              <Check size={20} strokeWidth={2} />
+            ) : (
+              <Share2 size={20} strokeWidth={1.75} />
+            )}
           </button>
+
+          {shareStatus !== 'idle' && (
+            <span
+              role="status"
+              aria-live="polite"
+              className={[
+                'ml-1 text-xs',
+                shareStatus === 'copied' ? 'text-primary' : 'text-accent',
+              ].join(' ')}
+            >
+              {shareStatus === 'copied'
+                ? t('postCard.copied')
+                : t('common.errorLabel')}
+            </span>
+          )}
         </div>
 
         {likeCount > 0 && (
