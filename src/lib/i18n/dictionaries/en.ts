@@ -248,6 +248,9 @@ const en = {
   'chat.group.left': 'You left the group',
   'chat.group.memberCount': '{n} members',
   'chat.group.inviteSent': 'Invitation sent',
+  'chat.group.edit': 'Edit group',
+  'chat.group.editTitle': 'Edit group',
+  'chat.group.changePhoto': 'Change photo',
 
   // ---- Stats ----
   'stats.module': 'Module · 01',

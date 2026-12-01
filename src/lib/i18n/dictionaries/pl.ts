@@ -246,6 +246,9 @@ export const plDictionary: Dictionary = {
   'chat.group.left': 'Opuszczono grupę',
   'chat.group.memberCount': '{n} osób',
   'chat.group.inviteSent': 'Zaproszenie wysłane',
+  'chat.group.edit': 'Edytuj grupę',
+  'chat.group.editTitle': 'Edytuj grupę',
+  'chat.group.changePhoto': 'Zmień zdjęcie',
 
   // ---- Stats ----
   'stats.module': 'Moduł · 01',

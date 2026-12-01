@@ -14,11 +14,11 @@ import {
   Loader2,
   MessageSquare,
   MoreVertical,
+  Pencil,
   Plus,
   Send,
   Smile,
   Trash2,
-  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -55,6 +55,7 @@ import {
   sendGroupMessage,
   sendMessageWithError,
   toggleMessageLike,
+  updateGroupMeta,
 } from '@/lib/social-client';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -135,7 +136,24 @@ function Avatar({
   );
 }
 
-function GroupAvatar({ size = 32 }: { size?: number }) {
+function GroupAvatar({
+  url,
+  size = 32,
+}: {
+  url?: string | null;
+  size?: number;
+}) {
+  if (url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        className="shrink-0 rounded-full border border-line/60 object-cover"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   return (
     <span
       className="flex shrink-0 items-center justify-center rounded-full text-white"
@@ -210,10 +228,20 @@ export function SocialHub() {
   const [newGroupBusy, setNewGroupBusy] = useState(false);
   const [friends, setFriends] = useState<SocialActor[]>([]);
 
+  // ---- Edit-group modal (owner-only) ------------------------------------
+  const [manageGroup, setManageGroup] = useState<ChatGroup | null>(null);
+  const [manageName, setManageName] = useState('');
+  const [managePhoto, setManagePhoto] = useState<PendingAttachment | null>(
+    null
+  );
+  const [manageBusy, setManageBusy] = useState(false);
+  const [manageNotice, setManageNotice] = useState<string | null>(null);
+
   // ---- Refs -------------------------------------------------------------
   const seenRef = useRef<Set<string>>(new Set());
   const primedRef = useRef(false);
   const threadRef = useRef<HTMLDivElement>(null);
+  const manageFileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setMounted(true);
@@ -284,6 +312,14 @@ export function SocialHub() {
       setAttachment(null);
       setOpenMenuId(null);
       setShowNewGroup(false);
+      setManageGroup(null);
+      setManageName('');
+      setManagePhoto((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl);
+        return null;
+      });
+      setManageNotice(null);
+      setManageBusy(false);
       primedRef.current = false;
       seenRef.current.clear();
       return;
@@ -315,10 +351,14 @@ export function SocialHub() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Sprzątanie podglądu załącznika przy odmontowaniu panelu.
+  // Sprzątanie podglądów (attachments + zdjęcie grupy) przy odmontowaniu.
   useEffect(
     () => () => {
       setAttachment((prev) => {
+        if (prev) URL.revokeObjectURL(prev.previewUrl);
+        return null;
+      });
+      setManagePhoto((prev) => {
         if (prev) URL.revokeObjectURL(prev.previewUrl);
         return null;
       });
@@ -765,6 +805,111 @@ export function SocialHub() {
     refreshConversations();
   }
 
+  // ---- Edit-group modal (owner-only) -----------------------------------
+  function openManageGroup(g: ChatGroup) {
+    setOpenMenuId(null);
+    setManageGroup(g);
+    setManageName(g.name);
+    setManagePhoto((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    setManageNotice(null);
+    setManageBusy(false);
+  }
+
+  function closeManageGroup() {
+    setManagePhoto((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return null;
+    });
+    setManageGroup(null);
+    setManageName('');
+    setManageNotice(null);
+    setManageBusy(false);
+  }
+
+  function onPickGroupPhoto(files: FileList | null) {
+    const file = files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      setManageNotice(t('social.notImage'));
+      return;
+    }
+    if (file.size > MAX_IMAGE_SIZE) {
+      setManageNotice(t('social.imageTooLarge'));
+      return;
+    }
+    setManageNotice(null);
+    setManagePhoto((prev) => {
+      if (prev) URL.revokeObjectURL(prev.previewUrl);
+      return { file, previewUrl: URL.createObjectURL(file) };
+    });
+  }
+
+  async function submitManageGroup() {
+    if (!manageGroup) return;
+    const name = manageName.trim();
+    if (!name) return;
+
+    setManageBusy(true);
+    setManageNotice(null);
+
+    let avatarDataUrl: string | undefined;
+    if (managePhoto) {
+      try {
+        // Zdjęcie grupy trafia do `chat_groups.avatar_url` jako data URL,
+        // tak jak `image_data` w wiadomościach — bez osobnego bucketa.
+        avatarDataUrl = await fileToResizedDataUrl(
+          managePhoto.file,
+          512,
+          0.85
+        );
+      } catch {
+        setManageNotice(t('social.sendImageError'));
+        setManageBusy(false);
+        return;
+      }
+    }
+
+    const ok = await updateGroupMeta(manageGroup.id, {
+      name,
+      avatar_url: avatarDataUrl,
+    });
+    setManageBusy(false);
+
+    if (!ok) {
+      setManageNotice(t('common.error'));
+      return;
+    }
+
+    // Lokalny patch — nie czekamy na kolejny polling.
+    setMyGroups((prev) =>
+      prev.map((g) =>
+        g.id === manageGroup.id
+          ? {
+              ...g,
+              name,
+              avatar_url:
+                avatarDataUrl !== undefined ? avatarDataUrl : g.avatar_url,
+            }
+          : g
+      )
+    );
+    setActiveGroup((prev) =>
+      prev && prev.id === manageGroup.id
+        ? {
+            ...prev,
+            name,
+            avatar_url:
+              avatarDataUrl !== undefined ? avatarDataUrl : prev.avatar_url,
+          }
+        : prev
+    );
+
+    closeManageGroup();
+  }
+
   // ---- Notifications: friends + groups ---------------------------------
   async function handleFriendAction(
     actorId: string,
@@ -1154,7 +1299,7 @@ export function SocialHub() {
                       </Link>
                     ) : activeGroup ? (
                       <div className="flex min-w-0 items-center gap-2 px-1 py-0.5">
-                        <GroupAvatar />
+                        <GroupAvatar url={activeGroup.avatar_url} />
                         <div className="min-w-0">
                           <p className="truncate text-sm text-ink">
                             {activeGroup.name}
@@ -1178,14 +1323,27 @@ export function SocialHub() {
                     </p>
                   </div>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(false)}
-                  aria-label={t('a11y.close')}
-                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
-                >
-                  <X size={14} strokeWidth={2} />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {activeGroup && activeGroup.my_role === 'owner' && (
+                    <button
+                      type="button"
+                      onClick={() => openManageGroup(activeGroup)}
+                      aria-label={t('chat.group.editTitle')}
+                      title={t('chat.group.editTitle')}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+                    >
+                      <Pencil size={12} strokeWidth={2} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setChatOpen(false)}
+                    aria-label={t('a11y.close')}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+                  >
+                    <X size={14} strokeWidth={2} />
+                  </button>
+                </div>
               </header>
 
               {/* ----- LISTA ROZMÓW / GRUP ----- */}
@@ -1217,7 +1375,7 @@ export function SocialHub() {
                                 onClick={() => openGroupThread(g)}
                                 className="flex min-w-0 flex-1 items-center gap-3 text-left"
                               >
-                                <GroupAvatar size={36} />
+                                <GroupAvatar url={g.avatar_url} size={36} />
                                 <div className="min-w-0 flex-1">
                                   <p className="truncate text-sm text-ink">
                                     {g.name}
@@ -1252,6 +1410,16 @@ export function SocialHub() {
                                     onClick={(e) => e.stopPropagation()}
                                     className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
                                   >
+                                    {g.my_role === 'owner' && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openManageGroup(g)}
+                                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-ink transition hover:bg-surface-2"
+                                      >
+                                        <Pencil size={12} strokeWidth={2} />
+                                        {t('chat.group.edit')}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       onClick={() => handleLeaveGroup(g.id)}
@@ -1857,6 +2025,104 @@ export function SocialHub() {
                 </>
               )}
             </aside>
+          </div>,
+          document.body
+        )}
+
+      {/* ---------- Edit-group modal (owner-only) ---------- */}
+      {mounted && manageGroup &&
+        createPortal(
+          <div className="fixed inset-0 z-[90] flex items-center justify-center px-4">
+            <button
+              type="button"
+              aria-label={t('common.close')}
+              onClick={closeManageGroup}
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
+            />
+            <div className="relative w-full max-w-sm rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
+              <header className="mb-3 flex items-center justify-between">
+                <p className="font-serif text-lg text-ink">
+                  {t('chat.group.editTitle')}
+                </p>
+                <button
+                  type="button"
+                  onClick={closeManageGroup}
+                  aria-label={t('common.close')}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line text-ink-muted transition hover:text-ink"
+                >
+                  <X size={12} strokeWidth={2} />
+                </button>
+              </header>
+
+              <div className="mb-3 flex items-center gap-3">
+                <GroupAvatar
+                  url={managePhoto?.previewUrl ?? manageGroup.avatar_url}
+                  size={56}
+                />
+                <div className="flex flex-col items-start gap-1">
+                  <input
+                    ref={manageFileRef}
+                    type="file"
+                    accept="image/*"
+                    hidden
+                    onChange={(e) => {
+                      onPickGroupPhoto(e.target.files);
+                      if (manageFileRef.current) {
+                        manageFileRef.current.value = '';
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => manageFileRef.current?.click()}
+                    disabled={manageBusy}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-[11px] text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                  >
+                    <ImagePlus size={11} strokeWidth={2} />
+                    {t('chat.group.changePhoto')}
+                  </button>
+                </div>
+              </div>
+
+              <label className="mb-1 block font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                {t('chat.group.name')}
+              </label>
+              <input
+                type="text"
+                value={manageName}
+                onChange={(e) => setManageName(e.target.value)}
+                placeholder={t('chat.group.namePlaceholder')}
+                maxLength={60}
+                className="mb-3 w-full rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+              />
+
+              {manageNotice && (
+                <p className="mb-2 text-[11px] text-accent">
+                  {manageNotice}
+                </p>
+              )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeManageGroup}
+                  className="rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-xs text-ink transition hover:bg-surface-2"
+                >
+                  {t('common.cancel')}
+                </button>
+                <button
+                  type="button"
+                  onClick={submitManageGroup}
+                  disabled={manageBusy || !manageName.trim()}
+                  className="inline-flex items-center gap-1 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {manageBusy && (
+                    <Loader2 size={11} className="animate-spin" />
+                  )}
+                  {manageBusy ? t('common.saving') : t('common.save')}
+                </button>
+              </div>
+            </div>
           </div>,
           document.body
         )}

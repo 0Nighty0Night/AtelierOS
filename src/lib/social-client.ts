@@ -131,8 +131,8 @@ const PUBLIC_ACTORS_CHUNK = 50;
  * Klient przeglądarkowy nie odczyta więc profilu innej osoby — zapytanie
  * zwraca 0 wierszy **bez błędu**, a UI pokazuje `t('common.artist')` / „—".
  * Dlatego wszędzie, gdzie renderujemy drugą osobę (członkowie grupy, autor
- * zaproszenia, nadawca wiadomości grupowej), idziemy przez endpoint
- * serwerowy, który czyta tylko `id, display_name, avatar_url`.
+ * zaproszenia, nadawca wiadomości grupowej), idziemy przez endpoint serwerowy,
+ * który czyta tylko `id, display_name, avatar_url`.
  *
  * Chunkowanie po `PUBLIC_ACTORS_CHUNK` — duża grupa nie przekroczy limitu
  * żądania. Błąd pojedynczego chunka nie wywala całej listy: osoby z niego
@@ -492,6 +492,13 @@ export interface ChatGroup {
   name: string;
   created_by: string;
   created_at: string;
+  /**
+   * Zdjęcie grupy jako `data:image/…;base64,…` albo URL. `null`/`undefined`
+   * oznacza brak — UI pokaże domyślną ikonę. Pole dodane w migracji 0012;
+   * na starszych bazach `loadMyGroups` użyje fallbacku i zostawi to pole
+   * nieustawione.
+   */
+  avatar_url?: string | null;
   /** Opcjonalne — wypełnia `loadMyGroups()`. */
   member_count?: number;
   /** Opcjonalne — Twoja rola w grupie. */
@@ -609,11 +616,28 @@ export async function loadMyGroups(): Promise<ChatGroup[]> {
 
     const ids = (memberships as { group_id: string }[]).map((m) => m.group_id);
 
-    const { data: groups, error: gErr } = await supabase
+    // Preferowana ścieżka: z kolumną avatar_url (po migracji 0012).
+    const primary = await supabase
       .from('chat_groups')
-      .select('id, name, created_by, created_at')
+      .select('id, name, created_by, created_at, avatar_url')
       .in('id', ids);
-    if (gErr || !groups) return [];
+
+    let groups: ChatGroup[] | null =
+      (primary.data as ChatGroup[] | null) ?? null;
+
+    if (primary.error) {
+      // Fallback dla baz sprzed migracji 0012. Bez niego cała lista grup
+      // znikałaby po cichu („column avatar_url does not exist").
+      if (!/avatar_url/i.test(primary.error.message)) return [];
+      const fallback = await supabase
+        .from('chat_groups')
+        .select('id, name, created_by, created_at')
+        .in('id', ids);
+      if (fallback.error || !fallback.data) return [];
+      groups = fallback.data as ChatGroup[];
+    }
+
+    if (!groups) return [];
 
     // Zlicz członków i dołóż role.
     const { data: counts } = await supabase
@@ -630,13 +654,66 @@ export async function loadMyGroups(): Promise<ChatGroup[]> {
       roleMap.set(m.group_id, m.role === 'owner' ? 'owner' : 'member');
     });
 
-    return (groups as ChatGroup[]).map((g) => ({
+    return groups.map((g) => ({
       ...g,
       member_count: countMap.get(g.id) ?? 0,
       my_role: roleMap.get(g.id) ?? 'member',
     }));
   } catch {
     return [];
+  }
+}
+
+/**
+ * Aktualizuje metadane grupy — nazwę i/lub zdjęcie.
+ *
+ * Uprawnienia pilnuje baza: polityka `chat_groups owner update` oraz trigger
+ * `chat_groups_owner_only_fields_trg` z migracji 0012. Trigger rzuca błąd
+ * `42501`, gdy nie-owner próbuje zmienić name/avatar_url — więc ten helper
+ * może zwrócić `false` i UI pokaże `t('common.error')`.
+ *
+ * `avatar_url`: `undefined` = nie ruszaj, `null` = usuń zdjęcie,
+ * string = nowy `data:image/…` URL.
+ */
+export async function updateGroupMeta(
+  groupId: string,
+  patch: { name?: string; avatar_url?: string | null }
+): Promise<boolean> {
+  if (!groupId) return false;
+
+  const update: Record<string, string | null> = {};
+
+  if (typeof patch.name === 'string') {
+    const trimmed = patch.name.trim();
+    if (!trimmed) return false;
+    if (trimmed.length > 60) return false;
+    update.name = trimmed;
+  }
+
+  if (patch.avatar_url !== undefined) {
+    update.avatar_url = patch.avatar_url;
+  }
+
+  if (Object.keys(update).length === 0) return true;
+
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return false;
+
+    const { error } = await supabase
+      .from('chat_groups')
+      .update(update)
+      .eq('id', groupId);
+    if (error) {
+      console.error('[social] updateGroupMeta:', error.message);
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
   }
 }
 
