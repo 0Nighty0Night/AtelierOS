@@ -668,9 +668,13 @@ export async function loadMyGroups(): Promise<ChatGroup[]> {
  * Aktualizuje metadane grupy — nazwę i/lub zdjęcie.
  *
  * Uprawnienia pilnuje baza: polityka `chat_groups owner update` oraz trigger
- * `chat_groups_owner_only_fields_trg` z migracji 0012. Trigger rzuca błąd
- * `42501`, gdy nie-owner próbuje zmienić name/avatar_url — więc ten helper
- * może zwrócić `false` i UI pokaże `t('common.error')`.
+ * `chat_groups_owner_only_fields_trg` z migracji 0012.
+ *
+ * `.select('id').single()` na końcu jest KONIECZNE, żeby odróżnić
+ * „zaktualizowano dokładnie 1 wiersz” od „RLS wyfiltrował wiersz, więc
+ * 0 wierszy zmieniono”. Bez selecta Supabase zwraca `{data: null, error:
+ * null}` w obu przypadkach i UI pokazuje fałszywy sukces — a po kolejnym
+ * pollingu (`loadMyGroups` co 25 s) nazwa/zdjęcie wracają do starej wersji.
  *
  * `avatar_url`: `undefined` = nie ruszaj, `null` = usuń zdjęcie,
  * string = nowy `data:image/…` URL.
@@ -703,12 +707,21 @@ export async function updateGroupMeta(
     } = await supabase.auth.getUser();
     if (!user) return false;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('chat_groups')
       .update(update)
-      .eq('id', groupId);
+      .eq('id', groupId)
+      .select('id')
+      .single();
+
     if (error) {
       console.error('[social] updateGroupMeta:', error.message);
+      return false;
+    }
+    if (!data) {
+      // Teoretycznie `.single()` już by rzuciło błąd, ale zostawiamy guard,
+      // żeby typ był bezpieczny i log był jednoznaczny.
+      console.error('[social] updateGroupMeta: no row updated');
       return false;
     }
     return true;
