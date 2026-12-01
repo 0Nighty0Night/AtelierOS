@@ -1,0 +1,36 @@
+  useEffect(() => {
+    if (!chatOpen || !activeUser?.id || !user) return;
+
+    const targetId = activeUser.id;
+    let cancelled = false;
+
+    const load = async () => {
+      const data = await loadThread(targetId);
+      if (cancelled || !data) return;
+      setThread(data.messages);
+      if (data.user) {
+        const profile = data.user;
+        setActiveUser((prev) =>
+          prev && prev.id === profile.id
+            ? {
+                ...prev,
+                display_name: profile.display_name,
+                avatar_url: profile.avatar_url,
+              }
+            : prev
+        );
+      }
+    };
+
+    setThreadLoading(true);
+    load().finally(() => {
+      if (!cancelled) setThreadLoading(false);
+    });
+
+    const timer = setInterval(load, 6000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [chatOpen, activeUser?.id, user?.id]);

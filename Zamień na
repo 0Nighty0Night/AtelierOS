@@ -1,0 +1,17 @@
+  function toggleChat() {
+    setNotifOpen(false);
+    setToast(null);
+    // Klik w ikonę wiadomości w nawigacji ma zawsze otwierać LISTĘ rozmów,
+    // a nie ostatnio otwarty wątek (inaczej po zamknięciu panelu „wchodzi"
+    // się z powrotem do poprzedniego rozmówcy — dokładnie ten objaw).
+    // Deep-linki (powiadomienie / panel znajomych / profil) są bezpieczne:
+    // idą przez `openChatWithUser` albo `setActiveUser(actor)` i tam
+    // `activeUser` ustawia się jawnie, bez tej ścieżki.
+    if (!chatOpen) {
+      setActiveUser(null);
+      setThread([]);
+      setInput('');
+      clearAttachment();
+    }
+    setChatOpen((v) => !v);
+  }

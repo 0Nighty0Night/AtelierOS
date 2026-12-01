@@ -1,0 +1,5 @@
+  function toggleChat() {
+    setNotifOpen(false);
+    setToast(null);
+    setChatOpen((v) => !v);
+  }

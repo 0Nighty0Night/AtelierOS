@@ -1,0 +1,4 @@
+  useEffect(() => {
+    if (!chatOpen || !activeUser?.id || !user) return;
+
+    const targetId = activeUser.id;
