@@ -1,20 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Award,
+  CalendarDays,
   Eye,
   Flame,
+  Image as ImageIcon,
   Lightbulb,
   MessageSquare,
+  Plus,
   Sparkles,
   Target,
+  Users,
 } from 'lucide-react';
+import {
+  PolarAngleAxis,
+  PolarGrid,
+  PolarRadiusAxis,
+  Radar,
+  RadarChart,
+  ResponsiveContainer,
+} from 'recharts';
 import { StatBar } from '@/components/stat-bar';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
-import { getRank } from '@/lib/ranks';
+import { getRank, RANKS } from '@/lib/ranks';
 import {
   getStreakStatus,
   StreakState,
@@ -22,6 +34,7 @@ import {
 } from '@/lib/streak';
 import { Skill, SkillKey } from '@/lib/types';
 import { useSession } from '@/components/session-provider';
+import { createClient } from '@/lib/supabase/client';
 import {
   computeDeltas,
   loadMyLastPost,
@@ -38,7 +51,9 @@ import {
   thoughtExpired,
 } from '@/lib/thoughts-client';
 
-const QUICK_ACTIONS: ReadonlyArray<{
+/* ---------- Static config ------------------------------------------------- */
+
+const AI_ACTIONS: ReadonlyArray<{
   id: string;
   labelKey: TranslationKey;
   prompt: string;
@@ -78,6 +93,8 @@ function greetingKeyForHour(hour: number): TranslationKey {
   return 'stats.greetingNight';
 }
 
+/* ---------- Types ------------------------------------------------------- */
+
 interface LastChange {
   sum: number;
   items: SkillDelta[];
@@ -87,6 +104,8 @@ interface FriendsThoughtEntry {
   actor: SocialActor;
   thought: Thought;
 }
+
+/* ---------- Page -------------------------------------------------------- */
 
 export default function StatsPage() {
   const router = useRouter();
@@ -104,6 +123,12 @@ export default function StatsPage() {
   const [friendsThoughts, setFriendsThoughts] = useState<FriendsThoughtEntry[]>(
     []
   );
+
+  // Integration counters — fill in from other areas of the app.
+  const [worksCount, setWorksCount] = useState(0);
+  const [galleryCount, setGalleryCount] = useState(0);
+  const [friendsCount, setFriendsCount] = useState(0);
+
   // Start z 12 (popołudnie) zamiast realnej godziny — unika mismatchu SSR/CSR,
   // potem efekt ustawia właściwą porę.
   const [greetingHour, setGreetingHour] = useState(12);
@@ -124,6 +149,7 @@ export default function StatsPage() {
       loadFriendsOverview(),
       loadFriendsThoughts(),
     ]);
+    setFriendsCount(overview.friends.length);
     const actorById = new Map(overview.friends.map((f) => [f.id, f]));
     const now = Date.now();
     const entries: FriendsThoughtEntry[] = [];
@@ -139,6 +165,39 @@ export default function StatsPage() {
     refreshProfile();
     refreshFriendsThoughts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  // Liczniki z innych zakładek: prace + galeria. Pobieramy count, nie wiersze.
+  useEffect(() => {
+    if (!user) {
+      setWorksCount(0);
+      setGalleryCount(0);
+      return;
+    }
+    let cancelled = false;
+    const supabase = createClient();
+
+    supabase
+      .from('posts')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .then(({ count, error }) => {
+        if (cancelled || error) return;
+        setWorksCount(count ?? 0);
+      });
+
+    supabase
+      .from('gallery_items')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id)
+      .then(({ count, error }) => {
+        if (cancelled || error) return;
+        setGalleryCount(count ?? 0);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [user?.id]);
 
   useEffect(() => {
@@ -205,11 +264,22 @@ export default function StatsPage() {
     router.push(`/chat?prompt=${encodeURIComponent(prompt)}`);
   }
 
+  /* ------- Derived values ------------------------------------------------ */
+
   const avg = skills.length
     ? Math.round(skills.reduce((a, s) => a + s.value, 0) / skills.length)
     : 0;
 
   const rank = getRank(avg);
+  const nextRank = RANKS.find((r) => r.min > rank.max) ?? null;
+  const rankProgress =
+    nextRank && nextRank.min > rank.min
+      ? Math.min(
+          100,
+          Math.max(0, ((avg - rank.min) / (nextRank.min - rank.min)) * 100)
+        )
+      : 100;
+
   const streakStatus = getStreakStatus(streak);
   const streakLabel = t(STREAK_LABEL_KEY[streakStatus]);
   const streakColor =
@@ -221,6 +291,25 @@ export default function StatsPage() {
 
   const rankName = t(`rank.${rank.id}.name` as TranslationKey);
   const rankDescription = t(`rank.${rank.id}.description` as TranslationKey);
+
+  const daysSinceStart = profile?.created_at
+    ? Math.max(
+        0,
+        Math.floor(
+          (Date.now() - new Date(profile.created_at).getTime()) /
+            (1000 * 60 * 60 * 24)
+        )
+      )
+    : 0;
+
+  const radarData = useMemo(
+    () =>
+      skills.map((s) => ({
+        skill: t(`skill.${s.key as SkillKey}` as TranslationKey),
+        value: s.value,
+      })),
+    [skills, t]
+  );
 
   const lastChangeTitle = lastChange
     ? lastChange.items
@@ -236,6 +325,10 @@ export default function StatsPage() {
   const displayName = profile?.display_name?.trim();
   const greeting = t(greetingKeyForHour(greetingHour));
   const heroTitle = displayName ? `${greeting}, ${displayName}` : greeting;
+
+  const publicProfileHref = user ? `/u/${user.id}` : '/profile';
+
+  /* ------- Render -------------------------------------------------------- */
 
   return (
     <div className="space-y-10">
@@ -275,6 +368,13 @@ export default function StatsPage() {
             >
               <MessageSquare size={14} strokeWidth={1.75} />
               {t('community.title')}
+            </Link>
+            <Link
+              href={publicProfileHref}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/40 px-4 py-2 text-sm text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+            >
+              <Users size={14} strokeWidth={1.75} />
+              {t('stats.actionProfile')}
             </Link>
           </div>
         </div>
@@ -335,56 +435,46 @@ export default function StatsPage() {
         </section>
       )}
 
-      {/* --- Ostatnia praca --- */}
-      {lastPost && (
-        <section className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h2 className="font-serif text-2xl text-ink">
-              {t('stats.lastWork')}
-            </h2>
-            <Link
-              href={`/p/${lastPost.id}`}
-              className="text-xs text-primary hover:underline"
-            >
-              {t('social.openPost')}
-            </Link>
-          </div>
-          <Link
-            href={`/p/${lastPost.id}`}
-            className="group flex flex-col gap-3 overflow-hidden rounded-3xl border border-line bg-surface/70 p-3 transition hover:border-primary/40 sm:flex-row sm:items-center"
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lastPost.image_data}
-              alt={lastPost.caption ?? t('common.work')}
-              className="h-40 w-full rounded-2xl object-cover sm:h-24 sm:w-24"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm text-ink">
-                {lastPost.caption || t('profile.noCaption')}
-              </p>
-              {lastPost.mentor_header && (
-                <p className="mt-0.5 truncate text-xs italic text-ink-muted">
-                  „{lastPost.mentor_header}"
-                </p>
-              )}
-            </div>
-          </Link>
-        </section>
-      )}
-
-      {/* --- Karty: Ranga / Średnia / Seria --- */}
-      <section className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+      {/* --- Karty: Ranga / Średnia / Seria / Podróż --- */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Ranga + progress do następnej */}
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Award size={14} strokeWidth={1.75} />
             {t('stats.rank')}
           </div>
           <div className="mt-2 font-serif text-2xl text-ink">{rankName}</div>
           <div className="mt-1 text-xs text-ink-muted">{rankDescription}</div>
+          {nextRank ? (
+            <>
+              <div className="mt-3 flex items-baseline justify-between text-[10px] text-ink-muted">
+                <span className="font-mono text-ink">{avg}</span>
+                <span className="truncate pl-2">
+                  {t('stats.nextRank')}:{' '}
+                  {t(`rank.${nextRank.id}.name` as TranslationKey)} (
+                  {nextRank.min})
+                </span>
+              </div>
+              <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="h-full rounded-full transition-[width] duration-700"
+                  style={{
+                    width: `${rankProgress}%`,
+                    background:
+                      'linear-gradient(90deg, var(--c-primary), var(--c-accent))',
+                  }}
+                />
+              </div>
+            </>
+          ) : (
+            <p className="mt-3 font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
+              {t('stats.maxRank')}
+            </p>
+          )}
         </div>
 
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+        {/* Średnia + delta */}
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
             {t('stats.average')}
@@ -420,9 +510,13 @@ export default function StatsPage() {
             </span>
             <span className="font-mono text-xs text-ink-muted">/ 100</span>
           </div>
+          <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-ink-muted/70">
+            {t('stats.mentorNote')}
+          </p>
         </div>
 
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+        {/* Seria dni */}
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Flame
               size={14}
@@ -443,19 +537,101 @@ export default function StatsPage() {
             {streakLabel}
           </div>
         </div>
+
+        {/* Podróż — mini-silnik liczb z innych zakładek */}
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+            <CalendarDays size={14} strokeWidth={1.75} />
+            {t('stats.journey')}
+          </div>
+          <ul className="mt-2 space-y-1 text-xs">
+            <li className="flex items-center justify-between gap-2">
+              <span className="truncate text-ink-muted">
+                {t('stats.daysSinceStart')}
+              </span>
+              <span className="font-mono font-semibold text-ink">
+                {daysSinceStart}
+              </span>
+            </li>
+            <li className="flex items-center justify-between gap-2">
+              <span className="truncate text-ink-muted">
+                {t('stats.worksCount')}
+              </span>
+              <span className="font-mono font-semibold text-ink">
+                {worksCount}
+              </span>
+            </li>
+            <li className="flex items-center justify-between gap-2">
+              <span className="truncate text-ink-muted">
+                {t('stats.galleryCount')}
+              </span>
+              <span className="font-mono font-semibold text-ink">
+                {galleryCount}
+              </span>
+            </li>
+            <li className="flex items-center justify-between gap-2">
+              <span className="truncate text-ink-muted">
+                {t('stats.friendsCount')}
+              </span>
+              <span className="font-mono font-semibold text-ink">
+                {friendsCount}
+              </span>
+            </li>
+          </ul>
+        </div>
       </section>
 
-      {/* --- Paski umiejętności --- */}
+      {/* --- Umiejętności: paski + radar pajączkowy --- */}
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="space-y-6">
-          {skills.map((s) => (
-            <StatBar
-              key={s.key}
-              label={t(`skill.${s.key}` as TranslationKey)}
-              value={s.value}
-            />
-          ))}
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl text-ink">
+              {t('stats.barsTitle')}
+            </h2>
+            <div className="space-y-6">
+              {skills.map((s) => (
+                <StatBar
+                  key={s.key}
+                  label={t(`skill.${s.key}` as TranslationKey)}
+                  value={s.value}
+                />
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <h2 className="font-serif text-2xl text-ink">
+              {t('stats.radarTitle')}
+            </h2>
+            <div className="w-full" style={{ height: 340 }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <RadarChart data={radarData} outerRadius="65%">
+                  <PolarGrid stroke="var(--c-line)" />
+                  <PolarAngleAxis
+                    dataKey="skill"
+                    tick={{ fill: 'var(--c-ink-muted)', fontSize: 10 }}
+                  />
+                  <PolarRadiusAxis
+                    angle={90}
+                    domain={[0, 100]}
+                    tick={false}
+                    axisLine={false}
+                  />
+                  <Radar
+                    dataKey="value"
+                    stroke="var(--c-accent)"
+                    strokeWidth={2}
+                    fill="var(--c-primary)"
+                    fillOpacity={0.35}
+                    isAnimationActive
+                    animationDuration={700}
+                  />
+                </RadarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
         </div>
+
         <div className="mt-6 border-t border-line/60 pt-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">
             {t('stats.mentorNote')}
@@ -463,8 +639,8 @@ export default function StatsPage() {
         </div>
       </section>
 
-      {/* --- Szybkie akcje --- */}
-      <section className="space-y-3">
+      {/* --- Szybkie akcje: AI + skróty nawigacyjne --- */}
+      <section className="space-y-4">
         <div className="flex items-baseline justify-between">
           <h2 className="font-serif text-2xl text-ink">
             {t('stats.quickActions')}
@@ -473,14 +649,16 @@ export default function StatsPage() {
             {t('stats.onDemand')}
           </span>
         </div>
+
+        {/* Akcje AI (prompt do mentora) */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {QUICK_ACTIONS.map((action) => {
+          {AI_ACTIONS.map((action) => {
             const Icon = action.icon;
             return (
               <button
                 key={action.id}
                 onClick={() => runQuickAction(action.prompt)}
-                className="group flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface/70 p-4 text-left backdrop-blur-sm transition hover:border-primary/50 hover:bg-surface-2/70"
+                className="group flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface/70 p-4 text-left backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-surface-2/70"
               >
                 <span
                   className="flex h-9 w-9 items-center justify-center rounded-full text-white"
@@ -500,7 +678,82 @@ export default function StatsPage() {
             );
           })}
         </div>
+
+        {/* Skróty nawigacyjne — inne zakładki / profil publiczny */}
+        <div className="space-y-2">
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+            {t('stats.navigate')}
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Link
+              href="/community/new"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <Plus size={13} strokeWidth={2} />
+              <span className="truncate">{t('stats.actionAddWork')}</span>
+            </Link>
+            <Link
+              href="/gallery"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <ImageIcon size={13} strokeWidth={1.75} />
+              <span className="truncate">{t('stats.actionGallery')}</span>
+            </Link>
+            <Link
+              href="/community"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <Users size={13} strokeWidth={1.75} />
+              <span className="truncate">{t('community.title')}</span>
+            </Link>
+            <Link
+              href={publicProfileHref}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <CalendarDays size={13} strokeWidth={1.75} />
+              <span className="truncate">{t('stats.actionProfile')}</span>
+            </Link>
+          </div>
+        </div>
       </section>
+
+      {/* --- Ostatnia praca --- */}
+      {lastPost && (
+        <section className="space-y-3">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-serif text-2xl text-ink">
+              {t('stats.lastWork')}
+            </h2>
+            <Link
+              href={`/p/${lastPost.id}`}
+              className="text-xs text-primary hover:underline"
+            >
+              {t('social.openPost')}
+            </Link>
+          </div>
+          <Link
+            href={`/p/${lastPost.id}`}
+            className="group flex flex-col gap-3 overflow-hidden rounded-3xl border border-line bg-surface/70 p-3 transition hover:-translate-y-0.5 hover:border-primary/40 sm:flex-row sm:items-center"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lastPost.image_data}
+              alt={lastPost.caption ?? t('common.work')}
+              className="h-40 w-full rounded-2xl object-cover sm:h-24 sm:w-24"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm text-ink">
+                {lastPost.caption || t('profile.noCaption')}
+              </p>
+              {lastPost.mentor_header && (
+                <p className="mt-0.5 truncate text-xs italic text-ink-muted">
+                  „{lastPost.mentor_header}"
+                </p>
+              )}
+            </div>
+          </Link>
+        </section>
+      )}
     </div>
   );
 }
