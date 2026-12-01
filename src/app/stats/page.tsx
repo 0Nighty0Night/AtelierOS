@@ -124,6 +124,12 @@ export default function StatsPage() {
     []
   );
 
+  // `ready` bramkuje wykres radarowy: dopóki profil się nie wczyta, pokazujemy
+  // skeleton zamiast rysować radar od zera i przeskakiwać do realnych wartości.
+  // Efekt: jednorazowe, płynne wejście wykresu (animate-chart-in) zamiast
+  // "przeskoku" pasków/radaru w trakcie pierwszego renderu.
+  const [ready, setReady] = useState(false);
+
   // Integration counters — fill in from other areas of the app.
   const [worksCount, setWorksCount] = useState(0);
   const [galleryCount, setGalleryCount] = useState(0);
@@ -135,13 +141,18 @@ export default function StatsPage() {
 
   async function refreshProfile() {
     const p = await loadProfile();
-    if (!p) return;
-    setProfile(p);
-    setSkills(p.skills.length ? p.skills : DEFAULT_SKILLS);
-    setStreak({
-      count: p.streak_count,
-      lastDate: p.streak_last_date,
-    });
+    if (p) {
+      setProfile(p);
+      setSkills(p.skills.length ? p.skills : DEFAULT_SKILLS);
+      setStreak({
+        count: p.streak_count,
+        lastDate: p.streak_last_date,
+      });
+    }
+    // Nawet jeśli `loadProfile` padło — odblokowujemy chart. Radar pokaże
+    // wtedy DEFAULT_SKILLS (same 0), ale użytkownik nie zostaje na wiecznym
+    // skeletonie.
+    setReady(true);
   }
 
   async function refreshFriendsThoughts() {
@@ -604,30 +615,37 @@ export default function StatsPage() {
               {t('stats.radarTitle')}
             </h2>
             <div className="w-full" style={{ height: 340 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RadarChart data={radarData} outerRadius="65%">
-                  <PolarGrid stroke="var(--c-line)" />
-                  <PolarAngleAxis
-                    dataKey="skill"
-                    tick={{ fill: 'var(--c-ink-muted)', fontSize: 10 }}
-                  />
-                  <PolarRadiusAxis
-                    angle={90}
-                    domain={[0, 100]}
-                    tick={false}
-                    axisLine={false}
-                  />
-                  <Radar
-                    dataKey="value"
-                    stroke="var(--c-accent)"
-                    strokeWidth={2}
-                    fill="var(--c-primary)"
-                    fillOpacity={0.35}
-                    isAnimationActive
-                    animationDuration={700}
-                  />
-                </RadarChart>
-              </ResponsiveContainer>
+              {ready ? (
+                <div className="animate-chart-in h-full w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart data={radarData} outerRadius="65%">
+                      <PolarGrid stroke="var(--c-line)" />
+                      <PolarAngleAxis
+                        dataKey="skill"
+                        tick={{ fill: 'var(--c-ink-muted)', fontSize: 10 }}
+                      />
+                      <PolarRadiusAxis
+                        angle={90}
+                        domain={[0, 100]}
+                        tick={false}
+                        axisLine={false}
+                      />
+                      <Radar
+                        dataKey="value"
+                        stroke="var(--c-accent)"
+                        strokeWidth={2}
+                        fill="var(--c-primary)"
+                        fillOpacity={0.35}
+                        isAnimationActive
+                        animationDuration={900}
+                        animationEasing="ease-out"
+                      />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="skeleton h-full w-full rounded-3xl" />
+              )}
             </div>
           </div>
         </div>

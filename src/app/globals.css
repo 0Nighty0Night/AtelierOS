@@ -38,6 +38,16 @@ body {
   color: var(--c-ink);
 }
 
+/*
+ * `scrollbar-gutter: stable` rezerwuje miejsce na pionowy scrollbar nawet
+ * wtedy, gdy go nie ma — więc gdy długa strona pojawia się, layout NIE
+ * przesuwa się o szerokość scrollbara. To jedna z najczęstszych przyczyn
+ * "stutteru" przy nawigacji między zakładkami (jedna ma scrollbar, druga nie).
+ */
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -155,6 +165,115 @@ body {
   100% {
     opacity: 0;
     transform: translateY(-24px);
+  }
+}
+
+/* === Globalne przejścia stron + płynność ================================ */
+
+/*
+ * Wejście strony — wywoływane przez `PageTransition` w `app/template.tsx`.
+ * Animujemy TYLKO `opacity` i `transform` — czyli kompozycję na GPU — więc
+ * przeglądarka nie liczy layoutu ani nie przemalowuje całego drzewa.
+ */
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes chartFadeIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.page-transition {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.page-transition[data-ready='true'] {
+  animation: pageIn 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Wykres radarowy — płynne wejście po wczytaniu profilu (stats page). */
+.animate-chart-in {
+  animation: chartFadeIn 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Ogólna klasa dla elementów, które mają "wjechać" z dołu (karty, hero). */
+.animate-float-in {
+  animation: floatIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/*
+ * Skeleton — jedna klasa, używana przez wszystkie `loading.tsx`.
+ * Shimmer jest na `background-position`, czyli nie wywołuje layoutu.
+ */
+.skeleton {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--c-surface-2) 70%, transparent) 0%,
+    color-mix(in srgb, var(--c-surface-2) 100%, transparent) 50%,
+    color-mix(in srgb, var(--c-surface-2) 70%, transparent) 100%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.8s ease-in-out infinite;
+  border-radius: 0.75rem;
+}
+
+/*
+ * Użytkownicy z `prefers-reduced-motion: reduce` dostają zero animacji —
+ * ani przesunięcia strony, ani shimmeru, ani pulsowania radaru.
+ */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition {
+    opacity: 1;
+    transform: none;
+  }
+  .page-transition[data-ready='true'] {
+    animation: none;
+  }
+  .animate-chart-in,
+  .animate-float-in {
+    animation: none;
+  }
+  .skeleton {
+    animation: none;
+    background: var(--c-surface-2);
+  }
+  * {
+    scroll-behavior: auto !important;
   }
 }
 
