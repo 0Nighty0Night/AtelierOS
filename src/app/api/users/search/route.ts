@@ -3,6 +3,7 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import { logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
 
@@ -11,6 +12,8 @@ interface SearchResult {
   display_name: string | null;
   avatar_url: string | null;
 }
+
+const MAX_QUERY_LENGTH = 100;
 
 export async function GET(req: Request) {
   const supabase = await createServerSupabaseClient();
@@ -23,7 +26,7 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const q = (url.searchParams.get('q') ?? '').trim();
+  const q = (url.searchParams.get('q') ?? '').trim().slice(0, MAX_QUERY_LENGTH);
 
   // Wyszukiwanie wyłącznie po nazwie. Zapytania wyglądające jak adres e-mail
   // (zawierające "@") są odrzucane — nie da się sondować bazy adresami.
@@ -41,7 +44,7 @@ export async function GET(req: Request) {
     .limit(20);
 
   if (error) {
-    console.error('[users/search] error:', error.message);
+    logServerError('api/users/search:GET', error);
     return NextResponse.json({ results: [] });
   }
 

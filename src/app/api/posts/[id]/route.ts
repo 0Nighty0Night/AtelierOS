@@ -3,6 +3,12 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import {
+  GENERIC_ERROR,
+  invalidInputMessage,
+  logServerError,
+} from '@/lib/api-errors';
+import { uuidSchema } from '@/lib/schemas';
 
 export const runtime = 'nodejs';
 
@@ -23,8 +29,11 @@ export async function GET(
   }
 
   const { id } = await ctx.params;
-  if (!id) {
-    return NextResponse.json({ error: 'Brak id posta.' }, { status: 400 });
+  if (!id || !uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: invalidInputMessage('id') },
+      { status: 400 }
+    );
   }
 
   const admin = createServiceClient();
@@ -36,7 +45,8 @@ export async function GET(
     .maybeSingle();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logServerError('api/posts/[id]:GET:post', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
   if (!post) {
     return NextResponse.json(

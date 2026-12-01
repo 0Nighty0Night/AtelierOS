@@ -4,6 +4,15 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { SupabaseClient } from '@supabase/supabase-js';
+import {
+  GENERIC_ERROR,
+  INVALID_INPUT,
+  invalidInputMessage,
+  logServerError,
+} from '@/lib/api-errors';
+import { commentBodySchema, uuidSchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
@@ -59,8 +68,11 @@ export async function GET(
   }
 
   const { id } = await ctx.params;
-  if (!id) {
-    return NextResponse.json({ error: 'Brak id posta.' }, { status: 400 });
+  if (!id || !uuidSchema.safeParse(id).success) {
+    return NextResponse.json(
+      { error: invalidInputMessage('id') },
+      { status: 400 }
+    );
   }
 
   const admin = createServiceClient();
@@ -72,7 +84,8 @@ export async function GET(
     .limit(200);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logServerError('api/posts/[id]/comments:GET', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   const comments = await withAuthors(admin, (data ?? []) as CommentRow[]);
@@ -93,47 +106,55 @@ export async function POST(
   }
 
   const { id } = await ctx.params;
-  if (!id) {
-    return NextResponse.json({ error: 'Brak id posta.' }, { status: 400 });
-  }
-
-  const body = await req.json().catch(() => ({}));
-  const content =
-    typeof body?.content === 'string' ? body.content.trim() : '';
-
-  if (content.length < 1) {
-    return NextResponse.json({ error: 'Komentarz jest pusty.' }, { status: 400 });
-  }
-  if (content.length > 500) {
+  if (!id || !uuidSchema.safeParse(id).success) {
     return NextResponse.json(
-      { error: 'Komentarz może mieć max 500 znaków.' },
+      { error: invalidInputMessage('id') },
       { status: 400 }
     );
   }
 
+  const limitResult = checkRateLimit('comments', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
+  }
+
+  const rawBody = await req.json().catch(() => null);
+  const parsed = commentBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
+  }
+
+  const content = parsed.data.content;
+
   const admin = createServiceClient();
 
-  const { data: post } = await admin
+  const { data: post, error: postError } = await admin
     .from('posts')
     .select('id, user_id')
     .eq('id', id)
     .maybeSingle();
 
-  if (!post) {
-    return NextResponse.json({ error: 'Nie ma takiego posta.' }, { status: 404 });
+  if (postError) {
+    logServerError('api/posts/[id]/comments:POST:post', postError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
-  const { data: created, error } = await admin
+  if (!post) {
+    return NextResponse.json(
+      { error: 'Nie ma takiego posta.' },
+      { status: 404 }
+    );
+  }
+
+  const { data: created, error: insertError } = await admin
     .from('post_comments')
     .insert({ post_id: id, user_id: user.id, content })
     .select('id, post_id, user_id, content, created_at')
     .single();
 
-  if (error || !created) {
-    return NextResponse.json(
-      { error: error?.message ?? 'Nie udało się dodać komentarza.' },
-      { status: 500 }
-    );
+  if (insertError || !created) {
+    logServerError('api/posts/[id]/comments:POST:insert', insertError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   if (post.user_id !== user.id) {

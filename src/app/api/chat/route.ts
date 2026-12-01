@@ -4,6 +4,18 @@ import { SYSTEM_PROMPT } from '@/lib/defaults';
 import { ChatMessage, Skill } from '@/lib/types';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
 import { loadServerProfile, ServerProfile } from '@/lib/profile-server';
+import {
+  AI_MISSING_KEY,
+  GENERIC_ERROR,
+  INVALID_INPUT,
+  extractHttpStatus,
+  logServerError,
+  mapAiStatusToHttp,
+  redactSecret,
+} from '@/lib/api-errors';
+import { chatRequestSchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
@@ -35,6 +47,10 @@ interface GroqResponse {
   choices?: Array<{ message?: { content?: string } }>;
   error?: { message?: string };
 }
+
+type CallResult =
+  | { ok: true; text: string }
+  | { ok: false; status: number; message: string };
 
 function sanitizeSkills(input: unknown): Skill[] {
   if (!Array.isArray(input)) return [];
@@ -80,14 +96,14 @@ async function callGemini(
   profile: ServerProfile,
   messages: ChatMessage[],
   skills: Skill[]
-): Promise<{ text: string; error: null } | { text: null; error: string }> {
-  const apiKey = profile.gemini_api_key || process.env.GEMINI_API_KEY;
+): Promise<CallResult> {
+  const allowServerKey = process.env.ALLOW_SERVER_GEMINI_KEY === 'true';
+  const apiKey =
+    profile.gemini_api_key ||
+    (allowServerKey ? process.env.GEMINI_API_KEY : undefined);
+
   if (!apiKey) {
-    return {
-      text: null,
-      error:
-        'Brak klucza Gemini. Dodaj go w Ustawieniach (provider Gemini).',
-    };
+    return { ok: false, status: 400, message: AI_MISSING_KEY };
   }
 
   const model = profile.gemini_model || DEFAULT_GEMINI_MODEL;
@@ -125,12 +141,13 @@ async function callGemini(
         temperature: 0.8,
       },
     });
-    return { text: response.text ?? '', error: null };
+    return { ok: true, text: response.text ?? '' };
   } catch (e) {
-    return {
-      text: null,
-      error: e instanceof Error ? e.message : 'Nieznany błąd Gemini',
-    };
+    const raw = e instanceof Error ? e.message : String(e);
+    const safe = redactSecret(raw, apiKey);
+    logServerError('api/chat:gemini', new Error(safe));
+    const mapped = mapAiStatusToHttp(extractHttpStatus(e));
+    return { ok: false, status: mapped.status, message: mapped.message };
   }
 }
 
@@ -138,13 +155,10 @@ async function callGroq(
   profile: ServerProfile,
   messages: ChatMessage[],
   skills: Skill[]
-): Promise<{ text: string; error: null } | { text: null; error: string }> {
+): Promise<CallResult> {
   const apiKey = profile.groq_api_key;
   if (!apiKey) {
-    return {
-      text: null,
-      error: 'Brak klucza Groq. Dodaj go w Ustawieniach (provider Groq).',
-    };
+    return { ok: false, status: 400, message: AI_MISSING_KEY };
   }
 
   const model = profile.groq_model || DEFAULT_GROQ_MODEL;
@@ -202,18 +216,21 @@ async function callGroq(
     const data = (await res.json().catch(() => ({}))) as GroqResponse;
 
     if (!res.ok) {
-      const msg =
+      const rawMsg =
         data?.error?.message ?? `Groq HTTP ${res.status} ${res.statusText}`;
-      return { text: null, error: msg };
+      const safe = redactSecret(rawMsg, apiKey);
+      logServerError('api/chat:groq', new Error(safe));
+      const mapped = mapAiStatusToHttp(res.status);
+      return { ok: false, status: mapped.status, message: mapped.message };
     }
 
     const text = data?.choices?.[0]?.message?.content ?? '';
-    return { text, error: null };
+    return { ok: true, text };
   } catch (e) {
-    return {
-      text: null,
-      error: e instanceof Error ? e.message : 'Nieznany błąd Groq',
-    };
+    const raw = e instanceof Error ? e.message : String(e);
+    const safe = redactSecret(raw, apiKey);
+    logServerError('api/chat:groq', new Error(safe));
+    return { ok: false, status: 500, message: GENERIC_ERROR };
   }
 }
 
@@ -228,30 +245,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
     }
 
-    const profile = await loadServerProfile(user.id);
-
-    const body = await req.json();
-    const messages: ChatMessage[] = Array.isArray(body?.messages)
-      ? body.messages
-      : [];
-    const skills = sanitizeSkills(body?.skills);
-
-    if (messages.length === 0) {
-      return NextResponse.json({ error: 'Brak wiadomości.' }, { status: 400 });
+    const limitResult = checkRateLimit('chat', user.id);
+    if (!limitResult.ok) {
+      return rateLimitResponse(limitResult);
     }
+
+    const rawBody = await req.json().catch(() => null);
+    const parsed = chatRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
+    }
+
+    const profile = await loadServerProfile(user.id);
+    const messages = parsed.data.messages as ChatMessage[];
+    const skills = sanitizeSkills(parsed.data.skills);
 
     const result =
       profile.ai_provider === 'groq'
         ? await callGroq(profile, messages, skills)
         : await callGemini(profile, messages, skills);
 
-    if (result.error !== null) {
-      return NextResponse.json({ error: result.error }, { status: 500 });
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.message },
+        { status: result.status }
+      );
     }
 
     return NextResponse.json({ text: result.text });
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : 'Nieznany błąd';
-    return NextResponse.json({ error: message }, { status: 500 });
+  } catch (e) {
+    logServerError('api/chat:POST', e);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 }

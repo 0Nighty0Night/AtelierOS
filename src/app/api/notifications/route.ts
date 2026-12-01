@@ -3,6 +3,7 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import { GENERIC_ERROR, logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
 
@@ -36,7 +37,8 @@ export async function GET() {
     .limit(50);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logServerError('api/notifications:GET:list', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   const actorIds = Array.from(
@@ -111,7 +113,8 @@ export async function POST(req: NextRequest) {
     .is('read_at', null);
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logServerError('api/notifications:POST:mark_all_read', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   return NextResponse.json({ ok: true });

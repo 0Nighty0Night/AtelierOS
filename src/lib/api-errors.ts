@@ -30,6 +30,10 @@ export const AI_BAD_MODEL = 'Nieprawidłowa nazwa modelu.';
 /** Rejected API key — mapped to HTTP 401. */
 export const AI_BAD_KEY = 'Sprawdź klucz API.';
 
+/** No provider key configured for the active provider — mapped to HTTP 400. */
+export const AI_MISSING_KEY =
+  'Brak klucza API dla wybranego providera. Dodaj go w Ustawieniach.';
+
 /** Message for a 400 caused by a single bad parameter. */
 export function invalidInputMessage(field: string): string {
   return `Nieprawidłowy parametr: ${field}.`;

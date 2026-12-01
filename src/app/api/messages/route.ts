@@ -4,6 +4,15 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { SupabaseClient } from '@supabase/supabase-js';
+import {
+  GENERIC_ERROR,
+  INVALID_INPUT,
+  invalidInputMessage,
+  logServerError,
+} from '@/lib/api-errors';
+import { createMessageSchema, messagesQuerySchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
@@ -71,12 +80,22 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
-  const admin = createServiceClient();
   const url = new URL(req.url);
-  const other = url.searchParams.get('with');
+  const parsedQuery = messagesQuerySchema.safeParse({
+    with: url.searchParams.get('with') ?? undefined,
+  });
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: invalidInputMessage('with') },
+      { status: 400 }
+    );
+  }
+
+  const admin = createServiceClient();
+  const other = parsedQuery.data.with;
 
   if (other) {
-    const { data: messages } = await admin
+    const { data: messages, error: listError } = await admin
       .from('messages')
       .select('id, sender_id, recipient_id, content, created_at, read_at')
       .or(
@@ -85,6 +104,11 @@ export async function GET(req: Request) {
       )
       .order('created_at', { ascending: true })
       .limit(200);
+
+    if (listError) {
+      logServerError('api/messages:GET:thread', listError);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    }
 
     // Otwarcie rozmowy = przeczytanie odebranych wiadomości.
     await admin
@@ -102,12 +126,17 @@ export async function GET(req: Request) {
     });
   }
 
-  const { data: messages } = await admin
+  const { data: messages, error: listError } = await admin
     .from('messages')
     .select('id, sender_id, recipient_id, content, created_at, read_at')
     .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
     .order('created_at', { ascending: false })
     .limit(400);
+
+  if (listError) {
+    logServerError('api/messages:GET:conversations', listError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+  }
 
   const byOther = new Map<
     string,
@@ -154,22 +183,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const to = typeof body?.to === 'string' ? body.to : '';
-  const content = typeof body?.content === 'string' ? body.content.trim() : '';
+  const limitResult = checkRateLimit('messages', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
+  }
 
-  if (!to || to === user.id) {
-    return NextResponse.json(
-      { error: 'Nieprawidłowy odbiorca.' },
-      { status: 400 }
-    );
+  const rawBody = await req.json().catch(() => null);
+  const parsed = createMessageSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }
-  if (content.length < 1) {
-    return NextResponse.json({ error: 'Pusta wiadomość.' }, { status: 400 });
-  }
-  if (content.length > 1000) {
+
+  const { to, content } = parsed.data;
+
+  if (to === user.id) {
     return NextResponse.json(
-      { error: 'Wiadomość może mieć max 1000 znaków.' },
+      { error: invalidInputMessage('to') },
       { status: 400 }
     );
   }
@@ -183,17 +212,15 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { data: message, error } = await admin
+  const { data: message, error: insertError } = await admin
     .from('messages')
     .insert({ sender_id: user.id, recipient_id: to, content })
     .select('id, sender_id, recipient_id, content, created_at, read_at')
     .single();
 
-  if (error || !message) {
-    return NextResponse.json(
-      { error: error?.message ?? 'Nie udało się wysłać wiadomości.' },
-      { status: 500 }
-    );
+  if (insertError || !message) {
+    logServerError('api/messages:POST:insert', insertError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   // Jedno nieprzeczytane powiadomienie na nadawcę — kolejne wiadomości go

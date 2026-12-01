@@ -3,13 +3,13 @@ import {
   createServerSupabaseClient,
   createServiceClient,
 } from '@/lib/supabase/server';
+import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
+import { postsQuerySchema } from '@/lib/schemas';
 
 export const runtime = 'nodejs';
 
 const POST_COLUMNS =
   'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at';
-
-type FeedSort = 'new' | 'hot' | 'random';
 
 interface AuthorRow {
   display_name: string | null;
@@ -36,28 +36,19 @@ export async function GET(req: Request) {
   }
 
   const url = new URL(req.url);
-  const userIdParam = url.searchParams.get('user_id');
-  const mineParam = url.searchParams.get('mine');
-  const sortParam = (url.searchParams.get('sort') ?? 'new') as FeedSort;
-  const sort: FeedSort =
-    sortParam === 'hot' || sortParam === 'random' ? sortParam : 'new';
+  const parsedQuery = postsQuerySchema.safeParse({
+    user_id: url.searchParams.get('user_id') ?? undefined,
+    mine: url.searchParams.get('mine') ?? undefined,
+    sort: url.searchParams.get('sort') ?? undefined,
+    limit: url.searchParams.get('limit') ?? undefined,
+    offset: url.searchParams.get('offset') ?? undefined,
+    before: url.searchParams.get('before') ?? undefined,
+  });
+  if (!parsedQuery.success) {
+    return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
+  }
 
-  const rawLimit = Number(url.searchParams.get('limit') ?? '40');
-  const limit =
-    Number.isFinite(rawLimit) && rawLimit > 0
-      ? Math.min(100, Math.floor(rawLimit))
-      : 40;
-
-  // Cursor paginacji — ISO timestamp ostatniego posta z poprzedniej strony.
-  // Ma sens wyłącznie dla sortowania chronologicznego ("new").
-  const before = url.searchParams.get('before');
-
-  // Offset paginacji — używany dla "hot". Ranking score się zmienia w czasie,
-  // więc stronicujemy po pozycji w aktualnym posortowanym oknie; klient
-  // dedupuje po `id` na wypadek przesunięcia.
-  const rawOffset = Number(url.searchParams.get('offset') ?? '0');
-  const offset =
-    Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
+  const { user_id, mine, sort, limit, offset, before } = parsedQuery.data;
 
   const admin = createServiceClient();
 
@@ -77,8 +68,8 @@ export async function GET(req: Request) {
     .order('created_at', { ascending: false })
     .limit(poolSize);
 
-  if (mineParam === '1') query = query.eq('user_id', user.id);
-  else if (userIdParam) query = query.eq('user_id', userIdParam);
+  if (mine === '1') query = query.eq('user_id', user.id);
+  else if (user_id) query = query.eq('user_id', user_id);
 
   if (before && sort === 'new') {
     query = query.lt('created_at', before);
@@ -86,7 +77,8 @@ export async function GET(req: Request) {
 
   const { data: posts, error } = await query;
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    logServerError('api/posts:GET:list', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
   const rows = posts ?? [];

@@ -4,10 +4,21 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { SupabaseClient } from '@supabase/supabase-js';
+import {
+  GENERIC_ERROR,
+  INVALID_INPUT,
+  invalidInputMessage,
+  logServerError,
+} from '@/lib/api-errors';
+import {
+  friendActionSchema,
+  friendsQuerySchema,
+  type FriendAction,
+} from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
-
-type FriendAction = 'request' | 'accept' | 'decline' | 'remove';
 
 interface FriendshipRow {
   id: string;
@@ -71,9 +82,19 @@ export async function GET(req: Request) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
-  const admin = createServiceClient();
   const url = new URL(req.url);
-  const otherId = url.searchParams.get('user_id');
+  const parsedQuery = friendsQuerySchema.safeParse({
+    user_id: url.searchParams.get('user_id') ?? undefined,
+  });
+  if (!parsedQuery.success) {
+    return NextResponse.json(
+      { error: invalidInputMessage('user_id') },
+      { status: 400 }
+    );
+  }
+
+  const admin = createServiceClient();
+  const otherId = parsedQuery.data.user_id;
 
   if (otherId) {
     if (otherId === user.id) {
@@ -95,10 +116,15 @@ export async function GET(req: Request) {
     return NextResponse.json({ state: 'none', friendshipId: null });
   }
 
-  const { data: rows } = await admin
+  const { data: rows, error: listError } = await admin
     .from('friendships')
     .select('id, requester_id, addressee_id, status')
     .or(`requester_id.eq.${user.id},addressee_id.eq.${user.id}`);
+
+  if (listError) {
+    logServerError('api/friends:GET:list', listError);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+  }
 
   const friends: string[] = [];
   const incoming: string[] = [];
@@ -134,23 +160,25 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => ({}));
-  const targetId = typeof body?.targetId === 'string' ? body.targetId : '';
-  const action = body?.action as FriendAction | undefined;
+  const limitResult = checkRateLimit('friendRequests', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
+  }
 
-  if (!targetId || targetId === user.id) {
+  const rawBody = await req.json().catch(() => null);
+  const parsed = friendActionSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
+  }
+
+  const { targetId, action }: { targetId: string; action: FriendAction } =
+    parsed.data;
+
+  if (targetId === user.id) {
     return NextResponse.json(
-      { error: 'Nieprawidłowy użytkownik.' },
+      { error: invalidInputMessage('targetId') },
       { status: 400 }
     );
-  }
-  if (
-    action !== 'request' &&
-    action !== 'accept' &&
-    action !== 'decline' &&
-    action !== 'remove'
-  ) {
-    return NextResponse.json({ error: 'Nieznana akcja.' }, { status: 400 });
   }
 
   const admin = createServiceClient();
@@ -167,10 +195,14 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ ok: true, state: 'pending_out' });
         }
         // To oni zaprosili mnie — traktuj "zaproś" jako akceptację.
-        await admin
+        const { error: acceptError } = await admin
           .from('friendships')
           .update({ status: 'accepted', updated_at: now })
           .eq('id', pair.id);
+        if (acceptError) {
+          logServerError('api/friends:POST:request:accept', acceptError);
+          return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+        }
         await admin
           .from('notifications')
           .delete()
@@ -184,7 +216,7 @@ export async function POST(req: NextRequest) {
         });
         return NextResponse.json({ ok: true, state: 'friends' });
       }
-      await admin
+      const { error: reRequestError } = await admin
         .from('friendships')
         .update({
           status: 'pending',
@@ -193,13 +225,18 @@ export async function POST(req: NextRequest) {
           updated_at: now,
         })
         .eq('id', pair.id);
+      if (reRequestError) {
+        logServerError('api/friends:POST:request:reopen', reRequestError);
+        return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+      }
     } else {
-      const { error } = await admin
+      const { error: insertError } = await admin
         .from('friendships')
         .insert({ requester_id: user.id, addressee_id: targetId })
         .select('id');
-      if (error) {
-        return NextResponse.json({ error: error.message }, { status: 500 });
+      if (insertError) {
+        logServerError('api/friends:POST:request:insert', insertError);
+        return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
       }
     }
 
@@ -225,10 +262,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    await admin
+    const { error: acceptError } = await admin
       .from('friendships')
       .update({ status: 'accepted', updated_at: now })
       .eq('id', pair.id);
+    if (acceptError) {
+      logServerError('api/friends:POST:accept', acceptError);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    }
 
     await admin
       .from('notifications')
