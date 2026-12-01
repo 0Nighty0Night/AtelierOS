@@ -21,6 +21,7 @@ import {
   Conversation,
   DirectMessage,
   OPEN_CHAT_EVENT,
+  OpenChatDetail,
   SocialActor,
   SocialNotification,
   loadConversations,
@@ -28,7 +29,7 @@ import {
   loadThread,
   markAllNotificationsRead,
   sendFriendAction,
-  sendMessage,
+  sendMessageWithError,
   toggleMessageLike,
 } from '@/lib/social-client';
 import { useI18n } from '@/lib/i18n/context';
@@ -120,6 +121,10 @@ export function SocialHub() {
   const [activeUser, setActiveUser] = useState<SocialActor | null>(null);
   const [thread, setThread] = useState<DirectMessage[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
+  // `true` gdy `GET /api/messages?with=…` padło. Bez tego użytkownik widział
+  // wieczne „Artysta" + pusty wątek i nie dało się odróżnić „brak wiadomości"
+  // od „serwer nie odpowiada".
+  const [threadError, setThreadError] = useState(false);
   const [input, setInput] = useState('');
   const [sendBusy, setSendBusy] = useState(false);
   const [attachment, setAttachment] = useState<PendingAttachment | null>(null);
@@ -176,6 +181,7 @@ export function SocialHub() {
       setUnreadNotif(0);
       setActiveUser(null);
       setThread([]);
+      setThreadError(false);
       setNotifOpen(false);
       setChatOpen(false);
       setToast(null);
@@ -218,17 +224,20 @@ export function SocialHub() {
     if (typeof window === 'undefined') return;
 
     const handler = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId?: string }>).detail;
+      const detail = (event as CustomEvent<OpenChatDetail>).detail;
       setNotifOpen(false);
       setToast(null);
       setChatOpen(true);
       if (detail?.userId) {
         const targetId = detail.userId;
-        setActiveUser((prev) =>
-          prev?.id === targetId
-            ? prev
-            : { id: targetId, display_name: null, avatar_url: null }
-        );
+        const actor = detail.actor ?? null;
+        setActiveUser((prev) => {
+          if (prev?.id === targetId) return prev;
+          // Jeśli nadawca zna profil rozmówcy (panel znajomych), używamy go
+          // od razu — nagłówek nie pokaże „Artysta" przez czas requestu.
+          if (actor && actor.id === targetId) return actor;
+          return { id: targetId, display_name: null, avatar_url: null };
+        });
       }
     };
 
@@ -257,10 +266,18 @@ export function SocialHub() {
     // na inne konto", bo widać cudze wiadomości pod nowym avatarem).
     setThread([]);
     setThreadLoading(true);
+    setThreadError(false);
 
     const load = async () => {
       const data = await loadThread(targetId);
-      if (cancelled || !data) return;
+      if (cancelled) return;
+      if (!data) {
+        // Request padł (najczęściej 500 z /api/messages). Pokazujemy to
+        // jawnie, zamiast udawać pustą rozmowę.
+        setThreadError(true);
+        return;
+      }
+      setThreadError(false);
       setThread(data.messages);
       if (data.user) {
         const profile = data.user;
@@ -338,6 +355,7 @@ export function SocialHub() {
     if (!chatOpen) {
       setActiveUser(null);
       setThread([]);
+      setThreadError(false);
       setInput('');
       clearAttachment();
     }
@@ -347,6 +365,7 @@ export function SocialHub() {
   function backToConversations() {
     setActiveUser(null);
     setThread([]);
+    setThreadError(false);
     setInput('');
     clearAttachment();
   }
@@ -395,9 +414,14 @@ export function SocialHub() {
       }
     }
 
-    const sent = await sendMessage(activeUser.id, text, imageData);
+    const result = await sendMessageWithError(
+      activeUser.id,
+      text,
+      imageData
+    );
 
-    if (sent) {
+    if (result.ok) {
+      const sent = result.message;
       // Deduplikacja: poller (interval 6 s) mógł zobaczyć wiadomość po jej
       // zapisaniu na serwerze, ale zanim `sendMessage` zwrócił. Bez tej
       // ochrony `sent` dołożyłby ją drugi raz.
@@ -406,16 +430,17 @@ export function SocialHub() {
       );
       setInput('');
       clearAttachment();
+      setThreadError(false);
       refreshConversations();
     } else {
-      // Serwer mógł odrzucić z wielu powodów (walidacja, rate limit, błąd,
-      // brak relacji friends). Nie zgadujemy — pokazujemy komunikat
-      // dopasowany do tego, czy w wiadomości było zdjęcie, żeby user
-      // wiedział, co nie poszło.
+      // Serwer potrafi powiedzieć CO poszło nie tak (walidacja, rate limit,
+      // brak relacji friends) — pokazujemy jego komunikat, a gdy go brak,
+      // wracamy do ogólnego tekstu dopasowanego do treści wiadomości.
       setAttachNotice(
-        attachment
-          ? t('social.sendImageError')
-          : t('social.sendMessageError')
+        result.error ??
+          (attachment
+            ? t('social.sendImageError')
+            : t('social.sendMessageError'))
       );
     }
 
@@ -761,16 +786,23 @@ export function SocialHub() {
                     ref={threadRef}
                     className="flex-1 space-y-2 overflow-y-auto p-3"
                   >
-                    {threadLoading && thread.length === 0 && (
+                    {threadError && (
+                      <p className="rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-xs leading-relaxed text-ink">
+                        {t('common.error')}
+                      </p>
+                    )}
+                    {threadLoading && !threadError && thread.length === 0 && (
                       <p className="text-sm text-ink-muted">
                         {t('social.loadingThread')}
                       </p>
                     )}
-                    {!threadLoading && thread.length === 0 && (
-                      <p className="text-sm text-ink-muted">
-                        {t('social.emptyThread')}
-                      </p>
-                    )}
+                    {!threadLoading &&
+                      !threadError &&
+                      thread.length === 0 && (
+                        <p className="text-sm text-ink-muted">
+                          {t('social.emptyThread')}
+                        </p>
+                      )}
                     {thread.map((m) => {
                       const mine = m.sender_id === user.id;
                       const isLiking = likingIds.has(m.id);

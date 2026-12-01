@@ -80,16 +80,35 @@ export interface FriendsOverview {
 
 export type FriendAction = 'request' | 'accept' | 'decline' | 'remove';
 
+export interface OpenChatDetail {
+  userId?: string;
+  /**
+   * Pełny profil rozmówcy, jeśli nadawca go zna (np. panel znajomych).
+   * Dzięki temu nagłówek czatu pokazuje od razu właściwą nazwę i avatar,
+   * zamiast czekać na `GET /api/messages` — a gdy to żądanie padnie,
+   * nie zostaje wieczne „Artysta".
+   */
+  actor?: SocialActor | null;
+}
+
 export const OPEN_CHAT_EVENT = 'atelier-os:open-chat';
 
 /**
  * Otwiera panel czatu z poziomu dowolnej strony (np. przycisku
  * "Napisz wiadomość" na profilu). Nasłuchuje `SocialHub` w nawigacji.
+ *
+ * `actor` jest opcjonalny, ale warto go podać, gdy znamy rozmówcę —
+ * oszczędza to jeden round-trip i zapobiega migotaniu nagłówka.
  */
-export function openChatWithUser(userId?: string): void {
+export function openChatWithUser(
+  userId?: string,
+  actor?: SocialActor | null
+): void {
   if (typeof window === 'undefined') return;
   window.dispatchEvent(
-    new CustomEvent(OPEN_CHAT_EVENT, { detail: { userId } })
+    new CustomEvent<OpenChatDetail>(OPEN_CHAT_EVENT, {
+      detail: { userId, actor: actor ?? null },
+    })
   );
 }
 
@@ -208,6 +227,43 @@ export async function loadThread(userId: string): Promise<{
   }
 }
 
+export type SendMessageResult =
+  | { ok: true; message: DirectMessage }
+  | { ok: false; error: string | null };
+
+/**
+ * Wspólna ścieżka wysyłki — zwraca też komunikat błędu z serwera, żeby UI
+ * mógł powiedzieć CO się stało (np. „Pisać można tylko do znajomych."),
+ * a nie tylko „nie udało się".
+ */
+async function postMessage(
+  to: string,
+  content: string,
+  imageData?: string
+): Promise<SendMessageResult> {
+  try {
+    const res = await fetch('/api/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ to, content, imageData }),
+    });
+
+    const data = await res.json().catch(() => null);
+
+    if (!res.ok) {
+      const error =
+        data && typeof data.error === 'string' ? data.error : null;
+      return { ok: false, error };
+    }
+
+    const message = (data?.message ?? null) as DirectMessage | null;
+    if (!message) return { ok: false, error: null };
+    return { ok: true, message };
+  } catch {
+    return { ok: false, error: null };
+  }
+}
+
 /**
  * Wysyła wiadomość prywatną — tekst, zdjęcie, albo jedno i drugie.
  *
@@ -220,18 +276,17 @@ export async function sendMessage(
   content: string,
   imageData?: string
 ): Promise<DirectMessage | null> {
-  try {
-    const res = await fetch('/api/messages', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ to, content, imageData }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return (data.message ?? null) as DirectMessage | null;
-  } catch {
-    return null;
-  }
+  const result = await postMessage(to, content, imageData);
+  return result.ok ? result.message : null;
+}
+
+/** Jak `sendMessage`, ale z komunikatem błędu z serwera. */
+export async function sendMessageWithError(
+  to: string,
+  content: string,
+  imageData?: string
+): Promise<SendMessageResult> {
+  return postMessage(to, content, imageData);
 }
 
 /** Przełącza serduszko pod wiadomością i zwraca nowy stan licznika. */

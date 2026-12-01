@@ -16,8 +16,20 @@ import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
 
+/**
+ * Kolumna `image_data` dochodzi dopiero w migracji 0011. Bez wariantu
+ * zapasowego (patrz `selectMessages` / blok insertu w POST) na bazie bez
+ * 0011 CAŁY czat zwracał 500: `GET /api/messages?with=…` się wywalał, więc
+ * panel pokazywał „Artysta" (profil rozmówcy nigdy się nie doczytywał),
+ * a wysyłka wiadomości kończyła się błędem. Reszta repo ma już taki
+ * fallback (profile-client, api/users/[id], chat/page.tsx) — messages go
+ * brakowało.
+ */
 const MESSAGE_COLUMNS =
   'id, sender_id, recipient_id, content, image_data, created_at, read_at';
+
+const MESSAGE_COLUMNS_LEGACY =
+  'id, sender_id, recipient_id, content, created_at, read_at';
 
 interface MessageRow {
   id: string;
@@ -29,6 +41,8 @@ interface MessageRow {
   read_at: string | null;
 }
 
+type LegacyMessageRow = Omit<MessageRow, 'image_data'>;
+
 interface LikeRow {
   message_id: string;
   user_id: string;
@@ -39,6 +53,68 @@ function pairFilter(a: string, b: string): string {
     `and(requester_id.eq.${a},addressee_id.eq.${b}),` +
     `and(requester_id.eq.${b},addressee_id.eq.${a})`
   );
+}
+
+/**
+ * Rozpoznaje błąd PostgREST/Postgresa oznaczający brak KOLUMNY w schemacie.
+ * PostgREST pakuje to na kilka sposobów ("Could not find the 'image_data'
+ * column of 'messages' in the schema cache", "column messages.image_data
+ * does not exist", …), więc sprawdzamy wszystkie znane warianty — a nazwę
+ * kolumny wymuszamy, żeby nie łapać przypadkowych błędów.
+ */
+function isMissingColumnError(message: string, column: string): boolean {
+  if (!message.includes(column)) return false;
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+/**
+ * Jedno miejsce, w którym czytamy `messages` — najpierw z `image_data`,
+ * a przy braku kolumny z zestawem legacy (image_data = null).
+ * `error` jest `null` przy sukcesie, a przy porażce — surowym błędem
+ * PostgREST (logujemy go, ale nigdy nie wysyłamy do klienta).
+ */
+async function selectMessages(
+  admin: SupabaseClient,
+  filter: { or: string; ascending: boolean; limit: number }
+): Promise<{ rows: MessageRow[]; error: unknown }> {
+  const run = (columns: string) =>
+    admin
+      .from('messages')
+      .select(columns)
+      .or(filter.or)
+      .order('created_at', { ascending: filter.ascending })
+      .limit(filter.limit);
+
+  const full = await run(MESSAGE_COLUMNS);
+  if (!full.error) {
+    return { rows: (full.data ?? []) as MessageRow[], error: null };
+  }
+
+  if (!isMissingColumnError(full.error.message, 'image_data')) {
+    return { rows: [], error: full.error };
+  }
+
+  console.warn(
+    '[api/messages] brak kolumny image_data (migracja 0011) — używam legacy SELECT.'
+  );
+
+  const legacy = await run(MESSAGE_COLUMNS_LEGACY);
+  if (legacy.error) {
+    return { rows: [], error: legacy.error };
+  }
+
+  return {
+    rows: ((legacy.data ?? []) as LegacyMessageRow[]).map((row) => ({
+      ...row,
+      image_data: null,
+    })),
+    error: null,
+  };
 }
 
 async function areFriends(
@@ -149,15 +225,13 @@ export async function GET(req: Request) {
   const other = parsedQuery.data.with;
 
   if (other) {
-    const { data: messages, error: listError } = await admin
-      .from('messages')
-      .select(MESSAGE_COLUMNS)
-      .or(
+    const { rows, error: listError } = await selectMessages(admin, {
+      or:
         `and(sender_id.eq.${user.id},recipient_id.eq.${other}),` +
-          `and(sender_id.eq.${other},recipient_id.eq.${user.id})`
-      )
-      .order('created_at', { ascending: true })
-      .limit(200);
+        `and(sender_id.eq.${other},recipient_id.eq.${user.id})`,
+      ascending: true,
+      limit: 200,
+    });
 
     if (listError) {
       logServerError('api/messages:GET:thread', listError);
@@ -172,7 +246,6 @@ export async function GET(req: Request) {
       .eq('sender_id', other)
       .is('read_at', null);
 
-    const rows = (messages ?? []) as MessageRow[];
     const actors = await loadActors(admin, [other]);
     const likes = await loadLikeSummary(
       admin,
@@ -186,12 +259,11 @@ export async function GET(req: Request) {
     });
   }
 
-  const { data: messages, error: listError } = await admin
-    .from('messages')
-    .select(MESSAGE_COLUMNS)
-    .or(`sender_id.eq.${user.id},recipient_id.eq.${user.id}`)
-    .order('created_at', { ascending: false })
-    .limit(400);
+  const { rows: messages, error: listError } = await selectMessages(admin, {
+    or: `sender_id.eq.${user.id},recipient_id.eq.${user.id}`,
+    ascending: false,
+    limit: 400,
+  });
 
   if (listError) {
     logServerError('api/messages:GET:conversations', listError);
@@ -208,7 +280,7 @@ export async function GET(req: Request) {
     }
   >();
 
-  for (const m of (messages ?? []) as MessageRow[]) {
+  for (const m of messages) {
     const otherId = m.sender_id === user.id ? m.recipient_id : m.sender_id;
     const entry = byOther.get(otherId);
     const isUnread = m.recipient_id === user.id && !m.read_at;
@@ -278,18 +350,43 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { data: message, error: insertError } = await admin
+  const base = { sender_id: user.id, recipient_id: to, content };
+
+  const fullInsert = await admin
     .from('messages')
-    .insert({
-      sender_id: user.id,
-      recipient_id: to,
-      content,
-      image_data: imageData ?? null,
-    })
+    .insert({ ...base, image_data: imageData ?? null })
     .select(MESSAGE_COLUMNS)
     .single();
 
-  if (insertError || !message) {
+  let created: MessageRow | null =
+    (fullInsert.data as MessageRow | null) ?? null;
+  let insertError = fullInsert.error;
+
+  if (insertError && isMissingColumnError(insertError.message, 'image_data')) {
+    if (imageData) {
+      // Baza bez kolumny na zdjęcia: NIE gubimy zdjęcia po cichu —
+      // lepiej odesłać błąd, niż wysłać wiadomość bez załącznika.
+      logServerError('api/messages:POST:insert:legacy-with-image', insertError);
+      return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    }
+
+    console.warn(
+      '[api/messages] brak kolumny image_data (migracja 0011) — insert legacy.'
+    );
+
+    const legacyInsert = await admin
+      .from('messages')
+      .insert(base)
+      .select(MESSAGE_COLUMNS_LEGACY)
+      .single();
+
+    const legacyRow =
+      (legacyInsert.data as LegacyMessageRow | null) ?? null;
+    created = legacyRow ? { ...legacyRow, image_data: null } : null;
+    insertError = legacyInsert.error;
+  }
+
+  if (insertError || !created) {
     logServerError('api/messages:POST:insert', insertError);
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
@@ -313,7 +410,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     message: {
-      ...(message as MessageRow),
+      ...created,
       like_count: 0,
       liked_by_me: false,
     },

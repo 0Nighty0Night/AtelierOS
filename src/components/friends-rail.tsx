@@ -77,6 +77,12 @@ interface RailPanelProps {
   onPublish: () => void;
   onDelete: () => void;
   onRefresh: () => void;
+  /**
+   * Start rozmowy z pełnym profilem (id + nazwa + avatar). Przekazujemy
+   * całość, nie samo id — inaczej nagłówek czatu pokazuje „Artysta",
+   * dopóki nie wczyta się `GET /api/messages`.
+   */
+  onMessage: (friend: SocialActor) => void;
 }
 
 function RailPanel({
@@ -91,6 +97,7 @@ function RailPanel({
   onPublish,
   onDelete,
   onRefresh,
+  onMessage,
 }: RailPanelProps) {
   const { t, language } = useI18n();
   const [now, setNow] = useState(() => Date.now());
@@ -233,7 +240,7 @@ function RailPanel({
                   </Link>
                   <button
                     type="button"
-                    onClick={() => openChatWithUser(friend.id)}
+                    onClick={() => onMessage(friend)}
                     aria-label={t('friendsRail.messageAria', { name })}
                     title={t('friendsRail.messageAria', { name })}
                     className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-primary"
@@ -330,6 +337,14 @@ export function FriendsRail() {
     setBusy(false);
   }, [busy, t]);
 
+  // Drawer i panel czatu mają ten sam z-index, a drawer montuje się później —
+  // bez zamknięcia drawera czat otwierał się POD nim (wyglądało to jak
+  // „nie da się wybrać rozmówcy").
+  const startChat = useCallback((friend: SocialActor) => {
+    setDrawerOpen(false);
+    openChatWithUser(friend.id, friend);
+  }, []);
+
   if (!user) return null;
 
   // Na czacie composer siedzi przy dolnej krawędzi — nie dokładamy tam FAB-a.
@@ -348,6 +363,7 @@ export function FriendsRail() {
       onPublish={handlePublish}
       onDelete={handleDelete}
       onRefresh={refresh}
+      onMessage={startChat}
     />
   );
 
