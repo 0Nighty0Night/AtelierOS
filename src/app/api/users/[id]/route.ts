@@ -170,14 +170,24 @@ export async function GET(
       );
     }
 
+    // `result.data` jest tu runtime'owo zwykłym wierszem (błąd i `null`
+    // wykluczyliśmy wyżej), ale supabase-js typuje `data` jako unię
+    // `Row | GenericStringError | null`, bo lista kolumn w `.select(...)`
+    // przyszła ze zmiennej (`tiers[i]`) — biblioteka nie potrafi wywnioskować
+    // kształtu wiersza z dynamicznego stringa. `String` z `GenericStringError`
+    // nie ma sygnatury indeksu, więc bezpośrednie `as Record<string, unknown>`
+    // jest odrzucane przez TS 5.6+ (TS2352). Cast przez `unknown` jest tutaj
+    // bezpieczny i mówi kompilatorowi dokładnie to, co wiemy runtime'owo.
+    //
     // `is_admin` / `is_banned` domyślnie `false` gdy tier ich nie zawierał
     // (baza bez 0014). Dzięki temu UI nie musi rozróżniać „brak kolumny"
     // od „false" — odznaka po prostu się nie renderuje, ale kontrakt JSON
     // pozostaje stabilny.
+    const row = result.data as unknown as Record<string, unknown>;
     const profile = {
-      ...(result.data as Record<string, unknown>),
-      is_admin: (result.data as { is_admin?: unknown }).is_admin === true,
-      is_banned: (result.data as { is_banned?: unknown }).is_banned === true,
+      ...row,
+      is_admin: row.is_admin === true,
+      is_banned: row.is_banned === true,
     };
 
     return NextResponse.json({ profile });
