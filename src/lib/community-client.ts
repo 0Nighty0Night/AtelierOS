@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@/lib/supabase/client';
+import type { Skill } from '@/lib/types';
 import type { Language } from '@/lib/i18n/types';
 
 // === Types ===
@@ -32,6 +33,33 @@ export interface PostRecord {
   comment_count: number;
   liked_by_me: boolean;
   author: PostAuthor;
+  /**
+   * Snapshot umiejętności sprzed i po ocenie mentora (kolumny jsonb
+   * `posts.skills_before` / `posts.skills_after` — patrz komentarz
+   * w migracji `0004_mentor_reviews.sql`). Kształt odpowiada
+   * `profiles.skills`, czyli `Skill[]` (`{ key, label, value }`).
+   * Opcjonalne, bo endpoint listujący posty nie musi ich zwracać
+   * w każdym zapytaniu — `computeDeltas` toleruje `null`/`undefined`
+   * i zwraca wtedy pustą tablicę.
+   */
+  skills_before?: Skill[] | null;
+  skills_after?: Skill[] | null;
+}
+
+/**
+ * Pojedyncza zmiana umiejętności między dwoma snapshotami. `from` / `to`
+ * to wartości 0–100 (tak jak `Skill.value`), `delta = to - from`.
+ *
+ * `key` jest typu `string`, nie `SkillKey` — teoretycznie jsonb z bazy
+ * może zawierać klucz spoza aktualnej listy (np. po usunięciu lub
+ * zmianie nazwy skilla), a konsument (`stats/page.tsx`) i tak castuje go
+ * na `SkillKey` przy `t(...)`.
+ */
+export interface SkillDelta {
+  key: string;
+  from: number;
+  to: number;
+  delta: number;
 }
 
 export interface UserSearchResult {
@@ -244,6 +272,58 @@ export async function loadMyPosts(): Promise<PostRecord[]> {
   } catch {
     return [];
   }
+}
+
+/**
+ * Ostatni opublikowany post zalogowanego użytkownika (widok `/stats`).
+ * Reużywa `loadMyPosts()` — `/api/posts/mine` ma zwracać posty od
+ * najnowszych, więc bierzemy pierwszy element. `null` przy braku postów
+ * / błędzie / offline; karta „Ostatnia praca" po prostu się nie renderuje.
+ */
+export async function loadMyLastPost(): Promise<PostRecord | null> {
+  const posts = await loadMyPosts();
+  return posts[0] ?? null;
+}
+
+/**
+ * Porównuje dwa snapshoty umiejętności (przed / po ocenie mentora)
+ * i zwraca wyłącznie niezerowe różnice na klucz.
+ *
+ * Kilka decyzji:
+ *  - `null` / `undefined` / nie-tablica w którymkolwiek argumencie → `[]`
+ *    (stara baza bez kolumn `skills_before` / `skills_after` albo endpoint
+ *    nie zwrócił tych pól w `select`).
+ *  - Wiersze bez `key` albo bez liczbowego `value` są pomijane — dane
+ *    z jsonb-a mogą być lekko niechlujne.
+ *  - `delta === 0` nie trafia do wyniku; inaczej badge w karcie „Średnia"
+ *    pokazywałby `+0` przy każdej wizycie na `/stats`.
+ *  - Kolejność zachowuje kolejność `after` — paski w tooltipie idą tą
+ *    samą drogą co reszta UI.
+ */
+export function computeDeltas(
+  before: Skill[] | null | undefined,
+  after: Skill[] | null | undefined
+): SkillDelta[] {
+  if (!Array.isArray(before) || !Array.isArray(after)) return [];
+  const prevMap = new Map<string, number>();
+  for (const s of before) {
+    if (!s || typeof s.key !== 'string' || typeof s.value !== 'number') {
+      continue;
+    }
+    prevMap.set(s.key, s.value);
+  }
+  const items: SkillDelta[] = [];
+  for (const s of after) {
+    if (!s || typeof s.key !== 'string' || typeof s.value !== 'number') {
+      continue;
+    }
+    const from = prevMap.get(s.key);
+    if (from === undefined) continue;
+    const delta = s.value - from;
+    if (delta === 0) continue;
+    items.push({ key: s.key, from, to: s.value, delta });
+  }
+  return items;
 }
 
 /**
