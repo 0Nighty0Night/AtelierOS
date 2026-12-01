@@ -51,6 +51,12 @@ export interface PublicProfile {
   streak_count: number;
   streak_last_date: string;
   created_at?: string | null;
+  /**
+   * Stabilny identyfikator konta (migracja 0012). Opcjonalny w typie, bo na
+   * starej bazie bez migracji pole nie wraca z `/api/users/[id]` — UI po
+   * prostu nie renderuje chipa z ID.
+   */
+  handle?: string | null;
   // Artistic identity & profile-page customization (migration 0010).
   tagline?: string | null;
   location?: string | null;
@@ -79,6 +85,12 @@ export interface UserSearchResult {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
+  /**
+   * Stabilny identyfikator konta (migracja 0012). Opcjonalny w typie, bo
+   * `/api/users/search` zwraca go dopiero po wdrożeniu migracji 0012 i
+   * rozszerzeniu endpointu o wyszukiwanie po handle (osobny krok).
+   */
+  handle?: string | null;
 }
 
 function describeError(message: string): string {
@@ -450,6 +462,35 @@ export async function searchUsers(q: string): Promise<UserSearchResult[]> {
     return (data.results ?? []) as UserSearchResult[];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Zwraca stabilny identyfikator zalogowanego konta (migracja 0012). Czytamy
+ * go bezpośrednio klientem Supabase (RLS „select own") — bez nowego
+ * endpointu API, bez zależności od `/api/users/[id]`. Jeśli migracja nie
+ * została jeszcze uruchomiona, zapytanie zwróci błąd i zwracamy `null` — UI
+ * po prostu nie pokaże chipa z ID (żadnego crasha, żadnego wyjątku w
+ * konsoli poza standardowym logiem PostgREST).
+ */
+export async function loadMyHandle(): Promise<string | null> {
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return null;
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .select('handle')
+      .eq('id', user.id)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return (data.handle as string | null | undefined) ?? null;
+  } catch {
+    return null;
   }
 }
 
