@@ -55,12 +55,35 @@ create table if not exists public.message_likes (
 create index if not exists message_likes_message_id_idx
   on public.message_likes (message_id);
 
+-- 3) GRANT-y — ten sam table-level pattern co w 0001_init.sql
+--    (RLS realizuje kontrolę wierszową; GRANT-y dają rolom prawo w ogóle
+--    dotknąć tabeli, inaczej polityki są martwe).
+--    `anon` dostaje twarde "nie" — nie ma czego tu robić bez sesji.
+
+revoke all on table public.message_likes from anon;
+revoke all on table public.message_likes from authenticated;
+
+grant select, insert, delete on table public.message_likes to authenticated;
+
+-- 4) RLS + polityki -----------------------------------------------------
+
 alter table public.message_likes enable row level security;
 
--- Tylko dwaj uczestnicy rozmowy widzą i tworzą polubienia wiadomości,
--- która do niej należy. API chodzi z service role (RLS pomija), ale
--- poniższe polityki chronią przed bezpośrednim czytaniem przez anon /
--- authenticated key.
+-- `anon`: brak dostępu (analogicznie do 0001_init.sql). Dzięki grantowi
+-- `revoke` powyżej i tak nic nie zobaczy, ale jawna polityka jest
+-- dokumentacją intencji i wyłącza "permission denied" na rzecz pustego
+-- wyniku.
+drop policy if exists "message_likes_anon_deny" on public.message_likes;
+create policy "message_likes_anon_deny"
+  on public.message_likes for select
+  to anon
+  using (false);
+
+-- Tylko dwaj uczestnicy rozmowy widzą polubienia wiadomości, która do niej
+-- należy. Kolumny są jawnie kwalifikowane (`message_likes.message_id`,
+-- `message_likes.user_id`) — bez tego dopisanie kolumny `message_id` do
+-- `public.messages` w przyszłej migracji zamieniłoby tę politykę w
+-- `column reference is ambiguous`.
 
 drop policy if exists "message_likes_select_participants"
   on public.message_likes;
@@ -71,7 +94,7 @@ create policy "message_likes_select_participants"
     exists (
       select 1
       from public.messages m
-      where m.id = message_id
+      where m.id = message_likes.message_id
         and (m.sender_id = auth.uid() or m.recipient_id = auth.uid())
     )
   );
@@ -81,11 +104,11 @@ create policy "message_likes_insert_own"
   on public.message_likes for insert
   to authenticated
   with check (
-    user_id = auth.uid()
+    message_likes.user_id = auth.uid()
     and exists (
       select 1
       from public.messages m
-      where m.id = message_id
+      where m.id = message_likes.message_id
         and (m.sender_id = auth.uid() or m.recipient_id = auth.uid())
     )
   );
@@ -94,7 +117,7 @@ drop policy if exists "message_likes_delete_own" on public.message_likes;
 create policy "message_likes_delete_own"
   on public.message_likes for delete
   to authenticated
-  using (user_id = auth.uid());
+  using (message_likes.user_id = auth.uid());
 
 -- PostgREST cache'uje schemę; bez tego nowa tabela/kolumna są niewidoczne dla
 -- `.from(...)` do najbliższego restartu kontenera.
