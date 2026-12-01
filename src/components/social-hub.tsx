@@ -236,11 +236,27 @@ export function SocialHub() {
     return () => window.removeEventListener(OPEN_CHAT_EVENT, handler);
   }, []);
 
+  // Czyścimy szkic (tekst + załącznik) przy każdej zmianie rozmówcy —
+  // inaczej tekst wpisany do jednej osoby można niechcący wysłać drugiej
+  // po przełączeniu wątku. `clearAttachment` jest stabilne (useCallback
+  // z pustymi depsami), więc efekt odpala się tylko na zmianę activeUser.id.
+  useEffect(() => {
+    setInput('');
+    clearAttachment();
+  }, [activeUser?.id, clearAttachment]);
+
   useEffect(() => {
     if (!chatOpen || !activeUser?.id || !user) return;
 
     const targetId = activeUser.id;
     let cancelled = false;
+
+    // Zerujemy wątek ZANIM wystartuje request. Bez tego pod nagłówkiem
+    // nowego rozmówcy przez chwilę widoczne są wiadomości starego,
+    // a jeśli request padnie — zostają na stałe (myli to z „przełączeniem
+    // na inne konto", bo widać cudze wiadomości pod nowym avatarem).
+    setThread([]);
+    setThreadLoading(true);
 
     const load = async () => {
       const data = await loadThread(targetId);
@@ -260,7 +276,6 @@ export function SocialHub() {
       }
     };
 
-    setThreadLoading(true);
     load().finally(() => {
       if (!cancelled) setThreadLoading(false);
     });
@@ -314,6 +329,18 @@ export function SocialHub() {
   function toggleChat() {
     setNotifOpen(false);
     setToast(null);
+    // Klik w ikonę wiadomości w nawigacji ma zawsze otwierać LISTĘ rozmów,
+    // a nie ostatnio otwarty wątek (inaczej po zamknięciu panelu „wchodzi"
+    // się z powrotem do poprzedniego rozmówcy — dokładnie ten objaw).
+    // Deep-linki (powiadomienie / panel znajomych / profil) są bezpieczne:
+    // idą przez `openChatWithUser` albo `setActiveUser(actor)` i tam
+    // `activeUser` ustawia się jawnie, bez tej ścieżki.
+    if (!chatOpen) {
+      setActiveUser(null);
+      setThread([]);
+      setInput('');
+      clearAttachment();
+    }
     setChatOpen((v) => !v);
   }
 
@@ -381,9 +408,10 @@ export function SocialHub() {
       clearAttachment();
       refreshConversations();
     } else {
-      // Serwer mógł odrzucić z wielu powodów (walidacja, rate limit, błąd).
-      // Nie zgadujemy — pokazujemy komunikat dopasowany do tego, czy w
-      // wiadomości było zdjęcie, żeby user wiedział, co nie poszło.
+      // Serwer mógł odrzucić z wielu powodów (walidacja, rate limit, błąd,
+      // brak relacji friends). Nie zgadujemy — pokazujemy komunikat
+      // dopasowany do tego, czy w wiadomości było zdjęcie, żeby user
+      // wiedział, co nie poszło.
       setAttachNotice(
         attachment
           ? t('social.sendImageError')
