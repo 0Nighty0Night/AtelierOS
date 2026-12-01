@@ -24,7 +24,7 @@ import {
   subscribeProfileUpdated,
 } from '@/lib/profile-avatar';
 
-const VERSION = 'Alpha 1.5v';
+const VERSION = 'Alpha 1.6v';
 
 const items: ReadonlyArray<{
   href: string;

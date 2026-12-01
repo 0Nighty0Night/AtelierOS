@@ -2,7 +2,7 @@
 
 Osobista aplikacja webowa do rozwoju rysunku cyfrowego. Mentor AI (Gemini / Groq) + statystyki umiejętności + galeria prac + społeczność.
 
-**Wersja:** Alpha 1.5v
+**Wersja:** Alpha 1.6v
 
 ## Stack
 
