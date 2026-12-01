@@ -69,19 +69,25 @@ export default async function RootLayout({
                 {/* WYŚRODKOWANIE UI
                     ─────────────────
                     `FriendsRail` (prawy panel znajomych) jest `fixed` i od
-                    breakpointu `xl` zajmuje ok. 16rem szerokości po prawej
-                    krawędzi. Bez rezerwacji tej przestrzeni header, dolny
-                    pasek i `<main>` centrowałyby się względem CAŁEGO viewportu
-                    — czyli byłyby przesunięte w lewo o 8rem względem siebie.
+                    breakpointu `xl` zajmuje ok. 16rem szerokości przy prawej
+                    krawędzi. Rezerwujemy ten pas SYMETRYCZNIE (`xl:px-64`),
+                    żeby `mx-auto` centrował treść względem OSI VIEWPORTU,
+                    a nie względem obszaru „viewport − dock".
 
-                    Rozwiązanie: dokładnie ta sama rezerwacja (`xl:pr-64`)
-                    siedzi na:
+                    Wcześniej było tu `xl:pr-64` (rezerwacja tylko z prawej)
+                    i właśnie dlatego środkowa zawartość zakładek była
+                    wizualnie przesunięta o ~128 px w lewo, mimo że header
+                    i dolny pasek były już wyśrodkowane.
+
+                    Identyczna rezerwacja (`xl:px-64`) musi siedzieć na:
                       • <main>             — tutaj,
                       • górnym <header>    — patrz components/nav.tsx,
                       • dolnym <nav>       — patrz components/nav.tsx.
-                    Dzięki temu wszystkie trzy leżą na jednej osi, a treść
-                    wygląda idealnie symetrycznie względem nagłówka. */}
-                <div className="w-full xl:pr-64">
+                    Dzięki temu wszystkie trzy warstwy mają jedną wspólną oś.
+                    Panel znajomych (12 px offsetu + 240 px szerokości =
+                    252 px) nadal mieści się w prawym pasie 256 px, więc
+                    nie nachodzi na treść. */}
+                <div className="w-full xl:px-64">
                   <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-20 sm:px-6">
                     <AuthGate>{children}</AuthGate>
                   </main>
