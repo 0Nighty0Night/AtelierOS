@@ -22,6 +22,7 @@ import {
   togglePostLike,
 } from '@/lib/social-client';
 import { useSession } from '@/components/session-provider';
+import { AdminBadge, BannedBadge } from '@/components/admin-badge';
 import { useI18n } from '@/lib/i18n/context';
 
 type ShareStatus = 'idle' | 'copied' | 'error';
@@ -286,9 +287,13 @@ export function PostCard({
             )}
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm font-medium leading-tight text-ink group-hover:text-primary">
-              {authorName}
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-sm font-medium leading-tight text-ink group-hover:text-primary">
+                {authorName}
+              </p>
+              {post.author.is_admin && <AdminBadge size="xs" />}
+              {post.author.is_banned && <BannedBadge size="xs" />}
+            </div>
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
               {timeAgo(post.created_at, language)}
             </p>
@@ -591,15 +596,17 @@ export function PostCard({
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[11px] text-ink-muted">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
                       <Link
                         href={`/u/${c.user_id}`}
                         className="font-medium text-ink hover:text-primary"
                       >
                         {c.author.display_name ?? t('common.artist')}
-                      </Link>{' '}
-                      · {timeAgo(c.created_at, language)}
-                    </p>
+                      </Link>
+                      {c.author.is_admin && <AdminBadge size="xs" />}
+                      {c.author.is_banned && <BannedBadge size="xs" />}
+                      <span>· {timeAgo(c.created_at, language)}</span>
+                    </div>
                     <p className="whitespace-pre-wrap break-words text-sm text-ink">
                       {c.content}
                     </p>

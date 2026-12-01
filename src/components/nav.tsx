@@ -10,6 +10,7 @@ import {
   LogOut,
   MessageSquare,
   Settings,
+  ShieldCheck,
   User,
   Users,
 } from 'lucide-react';
@@ -41,7 +42,7 @@ const items: ReadonlyArray<{
 
 export function Nav() {
   const path = usePathname();
-  const { user, signOut } = useSession();
+  const { user, signOut, isAdmin } = useSession();
   const { t } = useI18n();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -103,6 +104,16 @@ export function Nav() {
                 {user && <SocialHub />}
                 {user ? (
                   <div className="flex items-center gap-1.5">
+                    {isAdmin && (
+                      <Link
+                        href="/admin"
+                        aria-label={t('admin.openAdminPanel')}
+                        title={t('admin.openAdminPanel')}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-primary/40 text-primary transition hover:bg-primary/10"
+                      >
+                        <ShieldCheck size={14} strokeWidth={2} />
+                      </Link>
+                    )}
                     <Link
                       href="/profile"
                       className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full font-mono text-xs text-white transition hover:opacity-90"

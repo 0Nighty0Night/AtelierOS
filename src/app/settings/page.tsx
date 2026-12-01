@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
   Check,
@@ -9,10 +10,12 @@ import {
   Languages,
   Palette,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Wand2,
 } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
+import { useSession } from '@/components/session-provider';
 import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
@@ -49,6 +52,7 @@ const GROQ_MODELS = [
 export default function SettingsPage() {
   const { theme, themes, custom, setTheme, updateCustom } = useTheme();
   const { t } = useI18n();
+  const { isAdmin } = useSession();
 
   const [provider, setProvider] = useState<Provider>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-3.6-flash');
@@ -280,6 +284,33 @@ export default function SettingsPage() {
           {t('settings.subtitle')}
         </p>
       </header>
+
+      {isAdmin && (
+        <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-primary/40 bg-primary/[0.06] p-6 backdrop-blur-sm sm:flex-row sm:items-center sm:p-8">
+          <div className="flex items-start gap-3">
+            <ShieldCheck
+              size={20}
+              className="mt-0.5 shrink-0 text-primary"
+              strokeWidth={1.75}
+            />
+            <div>
+              <h2 className="font-serif text-2xl text-ink">
+                {t('admin.title')}
+              </h2>
+              <p className="mt-0.5 max-w-md text-sm text-ink-muted">
+                {t('admin.subtitle')}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90"
+          >
+            <ShieldCheck size={14} strokeWidth={2} />
+            {t('admin.openAdminPanel')}
+          </Link>
+        </section>
+      )}
 
       <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">

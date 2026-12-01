@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { AtSign, Check } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
+import { AdminBadge, BannedBadge } from '@/components/admin-badge';
 import type { ClientProfile } from '@/lib/profile-client';
 import type { PublicProfile } from '@/lib/community-client';
 import {
@@ -163,15 +164,19 @@ export function ProfileIdentity({
       <div className="space-y-5 px-4 pb-6 pt-14 sm:px-6 sm:pt-16">
         <div className="space-y-1">
           {/*
-            Nazwa + handle w jednym wierszu. Chip siedzi bezpośrednio przy
-            nazwie (na jej linii), więc trafia w miejsce „między nazwą
-            użytkownika a zdjęciem profilowym" — nie jest już doklejony
-            pod całą kartę. Na wąskich ekranach zawija się pod nazwę.
+            Nazwa + odznaki moderacji + handle w jednym wierszu. Chip siedzi
+            bezpośrednio przy nazwie (na jej linii), więc trafia w miejsce
+            „między nazwą użytkownika a zdjęciem profilowym" — nie jest już
+            doklejony pod całą kartę. Na wąskich ekranach zawija się pod nazwę.
+            Odznaki ADMIN / BAN są jedynym miejscem ich renderowania na
+            profilu (nie dublujemy ich w rogu bannera).
           */}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
               {name}
             </h1>
+            {profile.is_admin && <AdminBadge size="sm" />}
+            {profile.is_banned && <BannedBadge size="sm" />}
             {handle && (
               <button
                 type="button"

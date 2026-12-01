@@ -13,8 +13,10 @@ import {
   Loader2,
   MessageSquare,
   Settings2,
+  ShieldCheck,
   Sparkles,
   Target,
+  Trash2,
   UserMinus,
   UserPlus,
   X,
@@ -36,6 +38,11 @@ import {
   loadFriendRelation,
   sendFriendAction,
 } from '@/lib/social-client';
+import {
+  banUser,
+  deleteUserPosts,
+  unbanUser,
+} from '@/lib/admin-client';
 import { Thought, loadThought } from '@/lib/thoughts-client';
 import { ta } from '@/lib/artistic-options';
 import { getRank } from '@/lib/ranks';
@@ -51,7 +58,7 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
 
 export default function PublicProfilePage() {
   const params = useParams<{ id: string }>();
-  const { user } = useSession();
+  const { user, isAdmin } = useSession();
   const { t, language } = useI18n();
   const userId = params?.id;
 
@@ -64,6 +71,8 @@ export default function PublicProfilePage() {
   const [relation, setRelation] = useState<FriendRelation | null>(null);
   const [relationBusy, setRelationBusy] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [adminBusy, setAdminBusy] = useState<string | null>(null);
+  const [banReason, setBanReason] = useState('');
   const [toast, setToast] = useState<{
     kind: 'ok' | 'error';
     text: string;
@@ -141,6 +150,7 @@ export default function PublicProfilePage() {
   const { profile, posts } = data;
   const own = user?.id === profile.id;
   const state = relation?.state ?? 'none';
+  const targetName = profile.display_name ?? profile.id;
 
   async function doFriend(action: FriendAction) {
     if (relationBusy) return;
@@ -171,6 +181,60 @@ export default function PublicProfilePage() {
       setToast({ kind: 'ok', text: t('publicProfile.friendRemoved') });
     } else {
       setToast({ kind: 'error', text: ta(language, 'actionError') });
+    }
+  }
+
+  async function adminBan() {
+    if (adminBusy) return;
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(t('admin.banConfirm', { name: targetName }));
+    if (!confirmed) return;
+    setAdminBusy('ban');
+    const res = await banUser(profile.id, banReason.trim() || undefined);
+    setAdminBusy(null);
+    if (res.ok) {
+      setBanReason('');
+      setToast({ kind: 'ok', text: t('admin.banSuccess') });
+      await refresh();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
+    }
+  }
+
+  async function adminUnban() {
+    if (adminBusy) return;
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(t('admin.unbanConfirm', { name: targetName }));
+    if (!confirmed) return;
+    setAdminBusy('unban');
+    const res = await unbanUser(profile.id);
+    setAdminBusy(null);
+    if (res.ok) {
+      setToast({ kind: 'ok', text: t('admin.unbanSuccess') });
+      await refresh();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
+    }
+  }
+
+  async function adminWipePosts() {
+    if (adminBusy) return;
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(
+        t('admin.deleteUserPostsConfirm', { name: targetName })
+      );
+    if (!confirmed) return;
+    setAdminBusy('wipe');
+    const res = await deleteUserPosts(profile.id);
+    setAdminBusy(null);
+    if (res.ok) {
+      setToast({ kind: 'ok', text: t('admin.deleteUserPostsSuccess') });
+      await refresh();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
     }
   }
 
@@ -230,6 +294,8 @@ export default function PublicProfilePage() {
   // Uwaga mobilna: przycisk „Napisz wiadomość" pokazujemy wyłącznie
   // znajomym — wcześniej był też w stanie „obcy" i na wąskich ekranach
   // nachodził na badge „otwarty na zlecenia" renderowany przez ProfileIdentity.
+  // Odznaki ADMIN / BAN są w `ProfileIdentity` (obok h1), więc nie dublujemy
+  // ich tutaj w rogu bannera.
   const headerActions = own ? (
     <Link
       href="/profile"
@@ -346,6 +412,7 @@ export default function PublicProfilePage() {
         bezpośrednio przy nazwie użytkownika, a nie pod całą kartą profilu.
         Pole `handle` jest opcjonalne (`PublicProfile.handle?`), więc na
         bazie bez migracji 0013 chip po prostu się nie pojawia.
+        Odznaki ADMIN / BAN renderuje ten sam komponent (obok h1).
       */}
       <ProfileIdentity
         profile={profile}
@@ -364,6 +431,88 @@ export default function PublicProfilePage() {
         >
           {toast.text}
         </div>
+      )}
+
+      {isAdmin && !own && (
+        <section className="space-y-3 rounded-3xl border border-accent/40 bg-accent/[0.05] p-5 backdrop-blur-sm sm:p-6">
+          <div className="flex items-center gap-2">
+            <ShieldCheck size={16} className="text-accent" strokeWidth={1.75} />
+            <h2 className="font-serif text-xl text-ink">
+              {t('admin.moderationPanel')}
+            </h2>
+          </div>
+
+          {profile.is_admin && (
+            <p className="rounded-xl border border-line bg-surface-2/40 p-3 text-xs text-ink-muted">
+              {t('admin.targetIsAdmin')}
+            </p>
+          )}
+          {profile.is_banned && (
+            <p className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs text-ink">
+              {t('admin.targetIsBanned')}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            <input
+              value={banReason}
+              onChange={(e) => setBanReason(e.target.value)}
+              placeholder={t('admin.banReasonPlaceholder')}
+              className="w-full rounded-xl border border-line bg-surface/80 px-3 py-2 text-xs text-ink outline-none placeholder:text-ink-muted/60 focus:border-accent/60"
+            />
+
+            <div className="flex flex-wrap gap-2">
+              {profile.is_banned ? (
+                <button
+                  type="button"
+                  onClick={adminUnban}
+                  disabled={!!adminBusy}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {adminBusy === 'unban' ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <Check size={12} strokeWidth={2.5} />
+                  )}
+                  {t('admin.unban')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={adminBan}
+                  disabled={!!adminBusy || profile.is_admin === true}
+                  title={
+                    profile.is_admin ? t('admin.targetIsAdmin') : undefined
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                >
+                  {adminBusy === 'ban' ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <ShieldCheck size={12} strokeWidth={2} />
+                  )}
+                  {t('admin.ban')}
+                </button>
+              )}
+
+              {posts.length > 0 && (
+                <button
+                  type="button"
+                  onClick={adminWipePosts}
+                  disabled={!!adminBusy}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-4 py-2 text-xs font-medium text-accent transition hover:bg-accent/20 disabled:opacity-40"
+                >
+                  {adminBusy === 'wipe' ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <Trash2 size={12} strokeWidth={2} />
+                  )}
+                  {t('admin.deleteUserPosts')}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
       )}
 
       {thought && <ThoughtCard thought={thought} />}

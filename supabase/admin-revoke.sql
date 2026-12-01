@@ -14,5 +14,10 @@ begin
   end if;
 
   update public.profiles set is_admin = false where id = v_admin_id;
+
+  if not found then
+    raise exception 'Brak profilu o id = %. Sprawdz UUID.', v_admin_id;
+  end if;
+
   raise notice 'OK. Admin odebrany dla %.', v_admin_id;
 end $$;
