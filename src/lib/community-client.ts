@@ -10,6 +10,8 @@ export interface PostAuthor {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
+  is_admin?: boolean;
+  is_banned?: boolean;
 }
 
 export interface MentorScore {
@@ -51,13 +53,7 @@ export interface PublicProfile {
   streak_count: number;
   streak_last_date: string;
   created_at?: string | null;
-  /**
-   * Stabilny identyfikator konta (migracja 0012). Opcjonalny w typie, bo na
-   * starej bazie bez migracji pole nie wraca z `/api/users/[id]` — UI po
-   * prostu nie renderuje chipa z ID.
-   */
   handle?: string | null;
-  // Artistic identity & profile-page customization (migration 0010).
   tagline?: string | null;
   location?: string | null;
   website_url?: string | null;
@@ -71,6 +67,8 @@ export interface PublicProfile {
   profile_banner_pattern?: string;
   pinned_post_id?: string | null;
   featured_skill_keys?: string[];
+  is_admin?: boolean;
+  is_banned?: boolean;
 }
 
 export interface SkillDelta {
@@ -85,12 +83,9 @@ export interface UserSearchResult {
   id: string;
   display_name: string | null;
   avatar_url: string | null;
-  /**
-   * Stabilny identyfikator konta (migracja 0012). Opcjonalny w typie, bo
-   * `/api/users/search` zwraca go dopiero po wdrożeniu migracji 0012 i
-   * rozszerzeniu endpointu o wyszukiwanie po handle (osobny krok).
-   */
   handle?: string | null;
+  is_admin?: boolean;
+  is_banned?: boolean;
 }
 
 function describeError(message: string): string {
@@ -268,10 +263,8 @@ export async function loadFeed(
     });
     if (cursor) {
       if (sort === 'new') {
-        // Cursor paginacji chronologicznej = ISO timestamp ostatniego posta.
         params.set('before', cursor);
       } else if (sort === 'hot') {
-        // Cursor paginacji rankingu = kolejny offset.
         params.set('offset', cursor);
       }
     }
@@ -465,14 +458,6 @@ export async function searchUsers(q: string): Promise<UserSearchResult[]> {
   }
 }
 
-/**
- * Zwraca stabilny identyfikator zalogowanego konta (migracja 0012). Czytamy
- * go bezpośrednio klientem Supabase (RLS „select own") — bez nowego
- * endpointu API, bez zależności od `/api/users/[id]`. Jeśli migracja nie
- * została jeszcze uruchomiona, zapytanie zwróci błąd i zwracamy `null` — UI
- * po prostu nie pokaże chipa z ID (żadnego crasha, żadnego wyjątku w
- * konsoli poza standardowym logiem PostgREST).
- */
 export async function loadMyHandle(): Promise<string | null> {
   try {
     const supabase = createClient();
@@ -494,13 +479,6 @@ export async function loadMyHandle(): Promise<string | null> {
   }
 }
 
-/**
- * Public profile: fetches `{ profile }` from `/api/users/[id]` and posts via
- * the existing posts endpoint. The two are decoupled so the profile endpoint
- * only has to return the profile record (with the artistic fields from
- * migration 0010), while post enrichment (likes, comments, authors) stays
- * where it already lives — `/api/posts`.
- */
 export async function fetchPublicProfile(id: string): Promise<{
   profile: PublicProfile;
   posts: PostRecord[];

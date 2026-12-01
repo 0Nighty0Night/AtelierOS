@@ -24,7 +24,6 @@ export interface ClientProfile {
   avatar_url: string | null;
   banner_url: string | null;
   created_at: string | null;
-  // Artistic identity & profile-page customization (migration 0010).
   tagline: string | null;
   location: string | null;
   website_url: string | null;
@@ -38,16 +37,12 @@ export interface ClientProfile {
   profile_banner_pattern: string;
   pinned_post_id: string | null;
   featured_skill_keys: string[];
+  /** Flagi moderacji (migracja 0014) — opcjonalne w typie, ale zawsze
+   * ustawiane przez `loadProfile` (na starej bazie `false`). */
+  is_admin?: boolean;
+  is_banned?: boolean;
 }
 
-/**
- * Rozpoznaje błąd PostgREST/Postgresa wskazujący konkretnie na brak KOLUMNY w
- * schemacie. PostgREST pakuje to na kilka sposobów:
- *   - "Could not find the 'artstation_handle' column of 'profiles' in the schema cache"
- *   - "column profiles.artstation_handle does not exist"
- *   - "column \"artstation_handle\" of relation \"profiles\" does not exist"
- * Wszystkie te przypadki naprawia uruchomienie migracji 0010 + reload schema.
- */
 function isMissingColumnError(message: string): boolean {
   return (
     /Could not find the '?[\w]+'? column/i.test(message) ||
@@ -57,13 +52,6 @@ function isMissingColumnError(message: string): boolean {
   );
 }
 
-/**
- * Rozpoznaje błąd PostgREST wskazujący, że CAŁEJ TABELI brakuje w schemacie.
- * PostgREST pokazuje to jako:
- *   - "Could not find the table 'public.profiles' in the schema cache"
- *   - "relation \"public.profiles\" does not exist"
- * Rozwiązanie: migracja 0001.
- */
 function isMissingTableError(message: string): boolean {
   return (
     /Could not find the table/i.test(message) ||
@@ -99,15 +87,9 @@ function describeError(message: string): string {
       message
     );
   }
-
-  // WAŻNE: brak kolumny sprawdzamy PRZED brakiem tabeli. PostgREST pakuje oba
-  // błędy w "schema cache", a kolejność sprawdzeń decyduje o tym, który hint
-  // dostanie użytkownik. Wcześniej brak kolumny mylił się z brakiem tabeli
-  // i kierował do migracji 0001 zamiast 0010.
   if (isMissingColumnError(message)) {
     return (
-      'Brak kolumny artystycznej w tabeli profiles. To najczęściej brak ' +
-      'migracji 0010 — wykonaj kolejno: ' +
+      'Brak kolumny w tabeli profiles. Wykonaj kolejno: ' +
       '1) Supabase → SQL Editor → wklej całą zawartość ' +
       '   supabase/migrations/0010_profile_artistic.sql → Run; ' +
       "2) w tym samym edytorze: select pg_notify('pgrst', 'reload schema'); " +
@@ -115,7 +97,6 @@ function describeError(message: string): string {
       message
     );
   }
-
   if (isMissingTableError(message)) {
     return (
       'Brak tabeli public.profiles. Wykonaj migrację ' +
@@ -125,17 +106,9 @@ function describeError(message: string): string {
       message
     );
   }
-
   return message;
 }
 
-/**
- * Gwarantuje, że zapytanie do profiles odbędzie się z aktywną sesją.
- * - `getUser()` uderza w Supabase Auth (nie tylko localStorage), więc daje
- *   pewność, że JWT jest aktualny i wstrzyknięty do kolejnych żądań.
- * - Jeśli sesji brak — zwracamy null bez wykonywania zapytania (unikamy
- *   wyścigu, w którym rola to `anon`).
- */
 async function ensureAuthUser() {
   const supabase = createClient();
   const {
@@ -144,7 +117,7 @@ async function ensureAuthUser() {
   return { supabase, user };
 }
 
-const PROFILE_SELECT_FULL =
+const PROFILE_SELECT_BASE =
   'skills, theme_id, custom_theme, gemini_model, streak_count, ' +
   'streak_last_date, mentor_status, activation_date, display_name, bio, ' +
   'avatar_url, banner_url, created_at, tagline, location, website_url, ' +
@@ -152,6 +125,10 @@ const PROFILE_SELECT_FULL =
   'open_for_commissions, profile_accent, profile_banner_pattern, ' +
   'pinned_post_id, featured_skill_keys';
 
+// Rozszerzenie o kolumny admina (0014).
+const PROFILE_SELECT_ADMIN = PROFILE_SELECT_BASE + ', is_admin, is_banned';
+
+// Fallback sprzed 0010.
 const PROFILE_SELECT_LEGACY =
   'skills, theme_id, custom_theme, gemini_model, streak_count, ' +
   'streak_last_date, mentor_status, activation_date, display_name, bio, ' +
@@ -165,29 +142,46 @@ export async function loadProfile(): Promise<ClientProfile | null> {
   const { supabase, user } = await ensureAuthUser();
   if (!user) return null;
 
-  const primary = await supabase
-    .from('profiles')
-    .select(PROFILE_SELECT_FULL)
-    .eq('id', user.id)
-    .maybeSingle();
+  let data: Record<string, unknown> | null = null;
+  let error: { message: string } | null = null;
 
-  let data: Record<string, unknown> | null =
-    (primary.data as Record<string, unknown> | null) ?? null;
-  let error = primary.error;
+  // Krok 1: full (artystyczne + admin).
+  {
+    const res = await supabase
+      .from('profiles')
+      .select(PROFILE_SELECT_ADMIN)
+      .eq('id', user.id)
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) ?? null;
+    error = res.error ?? null;
+  }
 
-  // Fallback: baza bez migracji 0010 — próbujemy bez pól artystycznych,
-  // żeby profil w ogóle się wyświetlił zamiast „Nie znaleziono profilu".
+  // Krok 2: brak kolumn admina (0014) — schodzimy do SELECT artystycznego.
   if (error && isMissingColumnError(error.message)) {
     console.warn(
-      '[profile] loadProfile: brak kolumn z migracji 0010, używam legacy SELECT.'
+      '[profile] loadProfile: brak kolumn admina (0014), używam SELECT artystycznego.'
     );
-    const fallback = await supabase
+    const res = await supabase
+      .from('profiles')
+      .select(PROFILE_SELECT_BASE)
+      .eq('id', user.id)
+      .maybeSingle();
+    data = (res.data as Record<string, unknown> | null) ?? null;
+    error = res.error ?? null;
+  }
+
+  // Krok 3: brak kolumn artystycznych (0010) — schodzimy do LEGACY.
+  if (error && isMissingColumnError(error.message)) {
+    console.warn(
+      '[profile] loadProfile: brak kolumn artystycznych (0010), używam SELECT legacy.'
+    );
+    const res = await supabase
       .from('profiles')
       .select(PROFILE_SELECT_LEGACY)
       .eq('id', user.id)
       .maybeSingle();
-    data = (fallback.data as Record<string, unknown> | null) ?? null;
-    error = fallback.error;
+    data = (res.data as Record<string, unknown> | null) ?? null;
+    error = res.error ?? null;
   }
 
   if (error) {
@@ -239,6 +233,8 @@ export async function loadProfile(): Promise<ClientProfile | null> {
     pinned_post_id:
       (data.pinned_post_id as string | null | undefined) ?? null,
     featured_skill_keys: toStringArray(data.featured_skill_keys),
+    is_admin: data.is_admin === true,
+    is_banned: data.is_banned === true,
   };
 }
 
@@ -247,7 +243,6 @@ export interface ProfileFieldsPatch {
   bio?: string | null;
   avatar_url?: string | null;
   banner_url?: string | null;
-  // Artistic enrichment (migration 0010).
   tagline?: string | null;
   location?: string | null;
   website_url?: string | null;
@@ -269,15 +264,12 @@ export async function updateProfileFieldsInDb(
   const { supabase, user } = await ensureAuthUser();
   if (!user) throw new Error('Nie jesteś zalogowany.');
 
-  // .select('id') ogranicza RETURNING do samego id — mniej danych, bezpieczniej.
   const { error } = await supabase
     .from('profiles')
     .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
     .select('id');
 
   if (error) {
-    // Dla zapisu NIE robimy fallbacku — maskowałby utratę danych
-    // artystycznych. Rzucamy jawny błąd z instrukcją migracji 0010.
     throw new Error(describeError(error.message));
   }
 }

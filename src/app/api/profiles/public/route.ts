@@ -12,36 +12,28 @@ import { uuidSchema } from '@/lib/schemas';
 
 export const runtime = 'nodejs';
 
-/**
- * Publiczne karty profili: `id`, `display_name`, `avatar_url`.
- *
- * PO CO OSOBNY ENDPOINT
- * ─────────────────────
- * `0001_init.sql` ma politykę `profiles select own using (auth.uid() = id)`,
- * więc klient przeglądarkowy NIE odczyta cudzego profilu. Wszędzie tam, gdzie
- * pokazujemy drugą osobę (członkowie grupy, autor zaproszenia, nadawca
- * wiadomości grupowej) `select('id, display_name, avatar_url')` zwracał
- * 0 wierszy — bez błędu — i UI pokazywało `t('common.artist')` / „—".
- *
- * ŚWIADOMIE NIE luzujemy polityki `profiles`: tabela trzyma
- * `gemini_api_key_encrypted` / `groq_api_key_encrypted`, a polityka
- * `using (true)` wystawiłaby je każdemu zalogowanemu. Tutaj service role
- * omija RLS, ale SELECT jest ograniczony do trzech kolumn publicznych —
- * dokładnie tych, które i tak renderujemy w UI.
- *
- * Wymaga zalogowanej sesji (401 bez niej), żeby endpoint nie był publicznym
- * spisem użytkowników.
- */
-
-/**
- * Twardy limit ID na jedno żądanie. Klient (`loadPublicActors`
- * w social-client.ts) chunkuje po tyle samo, więc ten limit nigdy nie powinien
- * zostać przekroczony — jeśli zostanie, to znaczy, że wołający idzie poza
- * helperem.
- */
 const MAX_IDS = 50;
 
-const PUBLIC_PROFILE_COLUMNS = 'id, display_name, avatar_url';
+const PUBLIC_PROFILE_COLUMNS =
+  'id, display_name, avatar_url, is_admin, is_banned';
+const PUBLIC_PROFILE_COLUMNS_LEGACY = 'id, display_name, avatar_url';
+
+function isMissingColumnError(message: string): boolean {
+  return (
+    /Could not find the '?[\w]+'? column/i.test(message) ||
+    /column .* does not exist/i.test(message) ||
+    /column `?[\w]+`? of relation/i.test(message) ||
+    (message.includes('column') && message.includes('schema cache'))
+  );
+}
+
+type Row = {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin?: boolean;
+  is_banned?: boolean;
+};
 
 export async function GET(req: NextRequest) {
   const supabase = await createServerSupabaseClient();
@@ -66,14 +58,12 @@ export async function GET(req: NextRequest) {
   if (ids.length === 0) {
     return NextResponse.json({ profiles: [] });
   }
-
   if (ids.length > MAX_IDS) {
     return NextResponse.json(
       { error: invalidInputMessage('ids') },
       { status: 400 }
     );
   }
-
   if (ids.some((id) => !uuidSchema.safeParse(id).success)) {
     return NextResponse.json(
       { error: invalidInputMessage('ids') },
@@ -83,21 +73,38 @@ export async function GET(req: NextRequest) {
 
   try {
     const admin = createServiceClient();
-    const { data, error } = await admin
+
+    const primary = await admin
       .from('profiles')
       .select(PUBLIC_PROFILE_COLUMNS)
       .in('id', ids);
 
-    if (error) {
-      logServerError('api/profiles/public:GET', error);
+    let rows: Row[];
+
+    if (primary.error && isMissingColumnError(primary.error.message)) {
+      const legacy = await admin
+        .from('profiles')
+        .select(PUBLIC_PROFILE_COLUMNS_LEGACY)
+        .in('id', ids);
+      if (legacy.error) {
+        logServerError('api/profiles/public:GET:legacy', legacy.error);
+        return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+      }
+      rows = (legacy.data ?? []) as Row[];
+    } else if (primary.error) {
+      logServerError('api/profiles/public:GET', primary.error);
       return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    } else {
+      rows = (primary.data ?? []) as Row[];
     }
 
     return NextResponse.json({
-      profiles: (data ?? []).map((p) => ({
-        id: p.id as string,
-        display_name: (p.display_name as string | null) ?? null,
-        avatar_url: (p.avatar_url as string | null) ?? null,
+      profiles: rows.map((p) => ({
+        id: p.id,
+        display_name: p.display_name ?? null,
+        avatar_url: p.avatar_url ?? null,
+        is_admin: p.is_admin === true,
+        is_banned: p.is_banned === true,
       })),
     });
   } catch (e) {
