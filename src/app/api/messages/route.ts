@@ -77,6 +77,12 @@ function isMissingColumnError(message: string, column: string): boolean {
  * a przy braku kolumny z zestawem legacy (image_data = null).
  * `error` jest `null` przy sukcesie, a przy porażce — surowym błędem
  * PostgREST (logujemy go, ale nigdy nie wysyłamy do klienta).
+ *
+ * Rzutowanie `as unknown as …` jest konieczne, bo bez wygenerowanego typu
+ * `Database` supabase-js deklaruje `.data` jako `GenericStringError[]`
+ * w gałęzi błędu — typy nie zachodzą na siebie i TS blokuje bezpośrednie
+ * `as MessageRow[]`. Tutaj jesteśmy już po `if (!error)`, więc struktura
+ * `data` jest z definicji zgodna z `select('…')`.
  */
 async function selectMessages(
   admin: SupabaseClient,
@@ -92,7 +98,10 @@ async function selectMessages(
 
   const full = await run(MESSAGE_COLUMNS);
   if (!full.error) {
-    return { rows: (full.data ?? []) as MessageRow[], error: null };
+    return {
+      rows: (full.data ?? []) as unknown as MessageRow[],
+      error: null,
+    };
   }
 
   if (!isMissingColumnError(full.error.message, 'image_data')) {
@@ -109,7 +118,7 @@ async function selectMessages(
   }
 
   return {
-    rows: ((legacy.data ?? []) as LegacyMessageRow[]).map((row) => ({
+    rows: ((legacy.data ?? []) as unknown as LegacyMessageRow[]).map((row) => ({
       ...row,
       image_data: null,
     })),

@@ -461,10 +461,10 @@ export default function SettingsPage() {
                   aistudio.google.com/app/apikey
                 </a>
               </li>
-              <li>{t('settings.geminiKeyStep2')}</li>
-              <li>{t('settings.geminiKeyStep3')}</li>
-              <li>{t('settings.geminiKeyStep4')}</li>
-              <li>{t('settings.geminiKeyStep5')}</li>
+              <li>{t('settings.geminiKeyHelpStep2')}</li>
+              <li>{t('settings.geminiKeyHelpStep3')}</li>
+              <li>{t('settings.geminiKeyHelpStep4')}</li>
+              <li>{t('settings.geminiKeyHelpStep5')}</li>
             </ol>
           </div>
         )}
@@ -486,10 +486,10 @@ export default function SettingsPage() {
                   console.groq.com/keys
                 </a>
               </li>
-              <li>{t('settings.groqKeyStep2')}</li>
-              <li>{t('settings.groqKeyStep3')}</li>
-              <li>{t('settings.groqKeyStep4')}</li>
-              <li>{t('settings.groqKeyStep5')}</li>
+              <li>{t('settings.groqKeyHelpStep2')}</li>
+              <li>{t('settings.groqKeyHelpStep3')}</li>
+              <li>{t('settings.groqKeyHelpStep4')}</li>
+              <li>{t('settings.groqKeyHelpStep5')}</li>
             </ol>
             <p className="mt-2">{t('settings.groqKeyHelpNote')}</p>
           </div>
