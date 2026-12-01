@@ -11,10 +11,11 @@
 --
 -- Wymaga: 0001_init (auth.users) + działającego Supabase Auth.
 --
--- KOLEJNOŚĆ MA ZNACZENIE: funkcja public.is_group_member() musi powstać PO
--- tabeli public.chat_group_members, bo funkcje LANGUAGE sql są parsowane
--- i walidowane już przy CREATE FUNCTION (check_function_bodies = on).
--- Wersja z funkcją na początku pliku wywalała się na czystej bazie z:
+-- KOLEJNOŚĆ MA ZNACZENIE: funkcje public.is_group_member() i
+-- public.is_group_invitee() muszą powstać PO tabelach, których dotyczą, bo
+-- funkcje LANGUAGE sql są parsowane i walidowane już przy CREATE FUNCTION
+-- (check_function_bodies = on). Wersja z funkcją na początku pliku wywalała
+-- się na czystej bazie z:
 --   ERROR: relation "public.chat_group_members" does not exist
 --
 -- Uwaga o rekurencji RLS: polityki odwołują się do członkostwa w grupie,
@@ -22,6 +23,8 @@
 -- tabeli w polityce RLS kończy się błędem "infinite recursion detected in
 -- policy". Dlatego członkostwo sprawdzamy funkcją SECURITY DEFINER
 -- (`public.is_group_member`), która czyta tabelę z pominięciem RLS.
+-- Z tego samego powodu zaproszenie (`is_group_invitee`) też jest funkcją,
+-- a nie podzapytaniem w polityce.
 
 -- =========================================================================
 -- 1) TABLES
@@ -60,9 +63,24 @@ create table if not exists public.chat_group_invites (
   invited_by uuid not null references auth.users(id) on delete cascade,
   status text not null default 'pending'
     check (status in ('pending','accepted','declined')),
-  created_at timestamptz not null default now(),
-  unique (group_id, invited_user_id)
+  created_at timestamptz not null default now()
 );
+
+-- UWAGA: brak pełnego UNIQUE (group_id, invited_user_id). Wiersz zaproszenia
+-- zostaje po `accepted`/`declined`, więc pełny unikat uniemożliwiał ponowne
+-- zaproszenie tej samej osoby (insert leciał w 23505, `inviteToGroup`
+-- zwracało false, a UI pokazywało tylko „Nie udało się…").
+-- Unikalność pilnujemy częściowym indeksem — tylko jedno OCZEKUJĄCE
+-- zaproszenie na parę (grupa, użytkownik).
+--
+-- `drop constraint if exists` jest dla baz, gdzie ten plik uruchomiono już
+-- wcześniej z pełnym UNIQUE (nazwa to domyślna nazwa więzu z CREATE TABLE).
+alter table public.chat_group_invites
+  drop constraint if exists chat_group_invites_group_id_invited_user_id_key;
+
+create unique index if not exists chat_group_invites_pending_uniq
+  on public.chat_group_invites (group_id, invited_user_id)
+  where status = 'pending';
 
 create index if not exists chat_group_invites_invited_idx
   on public.chat_group_invites (invited_user_id, status);
@@ -86,8 +104,8 @@ create index if not exists chat_group_messages_group_created_idx
 alter table public.chat_group_messages enable row level security;
 
 -- =========================================================================
--- 2) HELPER: czy zalogowany użytkownik jest członkiem grupy?
---    MUSI być po sekcji 1 — patrz nagłówek pliku.
+-- 2) HELPERS: członkostwo i zaproszenie
+--    MUSZĄ być po sekcji 1 — patrz nagłówek pliku.
 --
 --    `search_path = ''` (zamiast `public`) to celowe utwardzenie funkcji
 --    SECURITY DEFINER: w ciele nie ma żadnej nazwy niekwalifikowanej
@@ -113,6 +131,31 @@ $$;
 revoke all on function public.is_group_member(uuid) from public;
 grant execute on function public.is_group_member(uuid) to authenticated;
 
+-- Czy zalogowany użytkownik ma OCZEKUJĄCE zaproszenie do tej grupy?
+-- Potrzebne, bo `loadPendingGroupInvites` (social-client.ts) dociąga nazwę
+-- grupy po stronie klienta (`from('chat_groups').select('id, name')`), a bez
+-- tego zaproszony nie jest jeszcze członkiem — polityka SELECT na
+-- `chat_groups` zwracała 0 wierszy i w powiadomieniu lądowało „—" zamiast
+-- nazwy grupy.
+create or replace function public.is_group_invitee(gid uuid)
+returns boolean
+language sql
+security definer
+set search_path = ''
+stable
+as $$
+  select exists (
+    select 1
+    from public.chat_group_invites i
+    where i.group_id = gid
+      and i.invited_user_id = auth.uid()
+      and i.status = 'pending'
+  );
+$$;
+
+revoke all on function public.is_group_invitee(uuid) from public;
+grant execute on function public.is_group_invitee(uuid) to authenticated;
+
 -- =========================================================================
 -- 3) GRANTS — table-level (RLS pilnuje dostępu wierszowego)
 -- =========================================================================
@@ -135,10 +178,16 @@ grant select, insert, update on table public.chat_group_messages to authenticate
 -- =========================================================================
 -- 4) POLICIES — chat_groups
 -- =========================================================================
+-- Trzy przypadki: twórca, członek, oraz zaproszony z oczekującym
+-- zaproszeniem (żeby zaproszenie w panelu powiadomień miało nazwę grupy).
 drop policy if exists "chat_groups select member" on public.chat_groups;
 create policy "chat_groups select member" on public.chat_groups
   for select to authenticated
-  using (created_by = auth.uid() or public.is_group_member(id));
+  using (
+    created_by = auth.uid()
+    or public.is_group_member(id)
+    or public.is_group_invitee(id)
+  );
 
 drop policy if exists "chat_groups insert own" on public.chat_groups;
 create policy "chat_groups insert own" on public.chat_groups
@@ -191,6 +240,8 @@ create policy "chat_group_invites select" on public.chat_group_invites
   );
 
 -- Zapraszać może tylko członek grupy i tylko w swoim imieniu.
+-- Po odrzuceniu (`declined`) można zaprosić ponownie — patrz częściowy
+-- unikat `chat_group_invites_pending_uniq` w sekcji 1.
 drop policy if exists "chat_group_invites insert member" on public.chat_group_invites;
 create policy "chat_group_invites insert member" on public.chat_group_invites
   for insert to authenticated
