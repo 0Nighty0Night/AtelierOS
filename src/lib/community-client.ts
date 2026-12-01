@@ -220,3 +220,50 @@ export async function deletePost(postId: string): Promise<void> {
   const { error } = await supabase.from('posts').delete().eq('id', postId);
   if (error) throw new Error(error.message);
 }
+
+/**
+ * Posty zalogowanego użytkownika (widok `/profile`). Zakłada ten sam
+ * kształt odpowiedzi co `/api/posts/feed`: `{ posts: PostRecord[] }`.
+ * Sortowanie od najnowszych i paginacja po stronie serwera.
+ *
+ * Endpoint `/api/posts/mine` to założenie — w projekcie istnieją
+ * potwierdzone trasy `/api/posts/feed`, `/api/posts/[id]/like`
+ * i `/api/posts/[id]/comments`. Jeśli u Ciebie lista własnych postów
+ * idzie inną trasą (np. `/api/posts?user_id=…` albo `/api/posts/list`),
+ * podmień URL poniżej. Zwraca pustą tablicę przy błędzie — panel postów
+ * na profilu pokaże wtedy stan „brak postów", bez wywalania strony.
+ */
+export async function loadMyPosts(): Promise<PostRecord[]> {
+  try {
+    const res = await fetch('/api/posts/mine');
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => ({}));
+    return Array.isArray(data?.posts)
+      ? (data.posts as PostRecord[])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Aktualizuje opis (caption) posta. RLS na `posts` pilnuje, że wolno
+ * modyfikować tylko własny wiersz — stąd brak filtra po `user_id`
+ * w zapytaniu. Pusta wartość (lub same białe znaki) czyści opis do `NULL`.
+ *
+ * Rzuca wyjątkiem przy błędzie — `profile/page.tsx` oczekuje komunikatu
+ * w `catch`, tak jak przy `deletePost`.
+ */
+export async function updatePostCaption(
+  postId: string,
+  caption: string | null
+): Promise<void> {
+  if (!postId) return;
+  const supabase = createClient();
+  const trimmed = (caption ?? '').trim();
+  const { error } = await supabase
+    .from('posts')
+    .update({ caption: trimmed || null })
+    .eq('id', postId);
+  if (error) throw new Error(error.message);
+}
