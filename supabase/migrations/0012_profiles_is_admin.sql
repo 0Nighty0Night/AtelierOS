@@ -41,28 +41,21 @@ as $$
 $$;
 
 -- 4) Uprawnienia.
---    Domyślnie EXECUTE trafia do PUBLIC — odbieramy to roli-widmu PUBLIC
---    (PUBLIC istnieje w każdym Postgresie, więc ten REVOKE jest bezpieczny wszędzie).
---    Role anon/authenticated/service_role są specyficzne dla Supabase — nadawanie
---    i odbieranie wykonujemy tylko jeśli istnieją, inaczej migracja pada na
---    "ERROR: role ... does not exist" (np. w gołym Postgresie / CI).
+--    Ciało funkcji odwołuje się do auth.uid(), więc migracja działa wyłącznie na
+--    Supabase — tu role anon/authenticated/service_role istnieją zawsze. Guardy
+--    "if exists (select 1 from pg_roles ...)" są więc zbędne (i to one powodowały
+--    zgłoszenia lintera o dynamicznym SQL / kontroli przepływu). Używamy statycznych
+--    grantów, które są czytelniejsze i tak samo bezpieczne.
+--
+--    REVOKE z PUBLIC: domyślnie EXECUTE trafia do roli-widma PUBLIC — odbieramy.
+--    GRANT dla anon: is_admin() dla anon zwraca zawsze false (auth.uid() = NULL),
+--      więc to bezpieczne, a wręcz konieczne, gdy polityki RLS wołają is_admin() —
+--      bez EXECUTE dla anon zapytania anonimowe kończyłyby się błędem
+--      "permission denied for function is_admin" zamiast pustym wynikiem.
 revoke all on function public.is_admin() from public;
-
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'anon') then
-    execute 'revoke all on function public.is_admin() from anon';
-  end if;
-
-  if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    execute 'grant execute on function public.is_admin() to authenticated';
-  end if;
-
-  if exists (select 1 from pg_roles where rolname = 'service_role') then
-    execute 'grant execute on function public.is_admin() to service_role';
-  end if;
-end;
-$$;
+grant execute on function public.is_admin() to anon;
+grant execute on function public.is_admin() to authenticated;
+grant execute on function public.is_admin() to service_role;
 
 -- 5) Wzór grantowania admina po naprawie (uruchamiaj RĘCZNIE w SQL Editorze,
 --    nie przez migrację — dlatego jest zakomentowany).
