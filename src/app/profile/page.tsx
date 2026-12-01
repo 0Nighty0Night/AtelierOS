@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  AtSign,
   Award,
   Check,
   Flame,
@@ -60,10 +59,10 @@ export default function ProfilePage() {
   const [loaded, setLoaded] = useState(false);
   const [customizing, setCustomizing] = useState(false);
 
-  // Stabilne ID konta (migracja 0012). `null` = brak danych / brak migracji /
-  // offline — chip po prostu nie renderuje się i nie ma żadnych crashów.
+  // Stabilne ID konta (migracja 0013). `null` = brak danych / brak migracji /
+  // offline. Przekazujemy jako props do `ProfileIdentity` — chip renderuje
+  // się bezpośrednio przy nazwie użytkownika (w bloku tożsamości).
   const [myHandle, setMyHandle] = useState<string | null>(null);
-  const [handleCopied, setHandleCopied] = useState(false);
 
   const [myPosts, setMyPosts] = useState<PostRecord[]>([]);
   const [postsLoading, setPostsLoading] = useState(true);
@@ -105,18 +104,6 @@ export default function ProfilePage() {
     loadMyHandle().then((h) => setMyHandle(h));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sessionLoading, user?.id]);
-
-  async function copyHandle() {
-    if (!myHandle) return;
-    try {
-      await navigator.clipboard.writeText(myHandle);
-      setHandleCopied(true);
-      setTimeout(() => setHandleCopied(false), 1800);
-    } catch {
-      // Brak Clipboard API (HTTP LAN, stara przeglądarka) — chip pozostaje
-      // widoczny i zaznaczalny; kopiowanie jest tylko wygodą, nie funkcją.
-    }
-  }
 
   async function handleSave(patch: ProfileFieldsPatch) {
     await updateProfileFieldsInDb(patch);
@@ -267,59 +254,35 @@ export default function ProfilePage() {
         </h1>
       </header>
 
-      <div className="space-y-2">
-        <ProfileIdentity
-          profile={profile}
-          headerRight={
-            <div className="flex items-center gap-1.5">
-              {user && (
-                <Link
-                  href={`/u/${user.id}`}
-                  className="inline-flex items-center rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
-                >
-                  {ta(language, 'viewProfile')}
-                </Link>
-              )}
-              <button
-                type="button"
-                onClick={() => setCustomizing(true)}
-                className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
+      {/*
+        Handle jest teraz częścią `ProfileIdentity` (props `handle`), więc
+        chip renderuje się bezpośrednio przy nazwie użytkownika — a nie jako
+        osobny element pod całą kartą profilu.
+      */}
+      <ProfileIdentity
+        profile={profile}
+        handle={myHandle}
+        headerRight={
+          <div className="flex items-center gap-1.5">
+            {user && (
+              <Link
+                href={`/u/${user.id}`}
+                className="inline-flex items-center rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
               >
-                <Settings2 size={11} strokeWidth={2} />
-                {ta(language, 'editOwn')}
-              </button>
-            </div>
-          }
-        />
-
-        {/*
-          Stabilne ID konta — `handle` z migracji 0012. Celowo poza kartą
-          profilu (pod ProfileIdentity), bo to nie element tożsamości
-          artystycznej, a techniczny identyfikator do udostępniania.
-          Klik = kopiowanie do schowka (best-effort: bez Clipboard API nic
-          się nie stanie, ale chip pozostaje zaznaczalny).
-        */}
-        {myHandle && (
-          <button
-            type="button"
-            onClick={copyHandle}
-            title={myHandle}
-            className={[
-              'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] transition',
-              handleCopied
-                ? 'border-primary/60 bg-primary/10 text-primary'
-                : 'border-line bg-surface-2/40 text-ink-muted hover:border-primary/40 hover:text-ink',
-            ].join(' ')}
-          >
-            {handleCopied ? (
-              <Check size={11} strokeWidth={2.5} />
-            ) : (
-              <AtSign size={11} strokeWidth={2} className="text-primary" />
+                {ta(language, 'viewProfile')}
+              </Link>
             )}
-            <span className="tracking-[0.02em]">{myHandle}</span>
-          </button>
-        )}
-      </div>
+            <button
+              type="button"
+              onClick={() => setCustomizing(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90"
+            >
+              <Settings2 size={11} strokeWidth={2} />
+              {ta(language, 'editOwn')}
+            </button>
+          </div>
+        }
+      />
 
       <ThoughtEditor />
 

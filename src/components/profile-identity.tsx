@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+import { AtSign, Check } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import type { ClientProfile } from '@/lib/profile-client';
 import type { PublicProfile } from '@/lib/community-client';
@@ -43,11 +45,33 @@ function externalLinks(profile: IdentityProfile) {
 export function ProfileIdentity({
   profile,
   headerRight,
+  handle,
 }: {
   profile: IdentityProfile;
   headerRight?: React.ReactNode;
+  /**
+   * Stabilne ID konta (migracja 0013). Renderowane bezpośrednio przy nazwie
+   * użytkownika — czyli w tym samym wierszu co `h1` (zawija się pod nim na
+   * wąskich ekranach). Dzięki temu chip siedzi w bloku tożsamości, a nie
+   * gdzieś pod kartą profilu. `null`/`undefined` → chip się nie pojawia,
+   * więc komponent działa tak samo na bazach bez migracji.
+   */
+  handle?: string | null;
 }) {
   const { language, t } = useI18n();
+  const [handleCopied, setHandleCopied] = useState(false);
+
+  async function copyHandle() {
+    if (!handle) return;
+    try {
+      await navigator.clipboard.writeText(handle);
+      setHandleCopied(true);
+      setTimeout(() => setHandleCopied(false), 1800);
+    } catch {
+      // Brak Clipboard API (HTTP LAN, stara przeglądarka) — chip pozostaje
+      // widoczny i zaznaczalny; kopiowanie jest tylko wygodą, nie funkcją.
+    }
+  }
 
   const accent = profile.profile_accent || '#c97a52';
   const pattern =
@@ -138,9 +162,37 @@ export function ProfileIdentity({
       {/* Body */}
       <div className="space-y-5 px-4 pb-6 pt-14 sm:px-6 sm:pt-16">
         <div className="space-y-1">
-          <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
-            {name}
-          </h1>
+          {/*
+            Nazwa + handle w jednym wierszu. Chip siedzi bezpośrednio przy
+            nazwie (na jej linii), więc trafia w miejsce „między nazwą
+            użytkownika a zdjęciem profilowym" — nie jest już doklejony
+            pod całą kartę. Na wąskich ekranach zawija się pod nazwę.
+          */}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="font-serif text-3xl font-medium tracking-tight text-ink sm:text-4xl">
+              {name}
+            </h1>
+            {handle && (
+              <button
+                type="button"
+                onClick={copyHandle}
+                title={handle}
+                className={[
+                  'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] transition',
+                  handleCopied
+                    ? 'border-primary/60 bg-primary/10 text-primary'
+                    : 'border-line bg-surface-2/40 text-ink-muted hover:border-primary/40 hover:text-ink',
+                ].join(' ')}
+              >
+                {handleCopied ? (
+                  <Check size={11} strokeWidth={2.5} />
+                ) : (
+                  <AtSign size={11} strokeWidth={2} className="text-primary" />
+                )}
+                <span className="tracking-[0.02em]">{handle}</span>
+              </button>
+            )}
+          </div>
           {profile.tagline ? (
             <p className="text-sm italic text-ink-muted">{profile.tagline}</p>
           ) : (
