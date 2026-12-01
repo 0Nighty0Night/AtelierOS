@@ -63,15 +63,19 @@ create policy "chat_groups owner update"
 --
 -- Sprawdza tylko `name`/`avatar_url`, więc przyszłe kolumny (np. flagi
 -- administracyjne) nie zostaną zablokowane — dojdzie je rozszerzyć tutaj.
+--
+-- `search_path = ''` (pusty) to wymóg bezpieczeństwa dla `security definer`:
+-- wszystkie obiekty w ciele funkcji są kwalifikowane schematem
+-- (`public.`, `auth.`), więc atak injection przez search_path nie jest możliwy.
 create or replace function public.chat_groups_owner_only_fields()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 begin
-  if (new.name is distinct from old.name)
-     or (new.avatar_url is distinct from old.avatar_url)
+  if new.name is distinct from old.name
+     or new.avatar_url is distinct from old.avatar_url
   then
     if not exists (
       select 1
