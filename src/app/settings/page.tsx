@@ -17,20 +17,18 @@ import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
-import { BuyMeACoffee } from '@/components/buy-me-coffee';
+import { BuyMeACoffee } from '@/components/buy-me-a-coffee';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 type Provider = 'gemini' | 'groq';
 
 const GEMINI_MODELS = [
-  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash (domyślny)' },
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash (domyślny)' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
   { id: 'gemini-3.8-pro', label: 'gemini-3.8-pro' },
-  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash' },
-  { id: 'gemini-3-flash', label: 'gemini-3-flash' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
   { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (stare konta)' },
-  { id: 'gemini-2.0-flash', label: 'gemini-2.0-flash' },
 ];
 
 const GROQ_MODELS = [
@@ -53,7 +51,7 @@ export default function SettingsPage() {
   const { t } = useI18n();
 
   const [provider, setProvider] = useState<Provider>('gemini');
-  const [geminiModel, setGeminiModel] = useState('gemini-3.8-flash');
+  const [geminiModel, setGeminiModel] = useState('gemini-3.6-flash');
   const [groqModel, setGroqModel] = useState('qwen/qwen3.8-27b');
 
   const [apiKey, setApiKey] = useState('');
