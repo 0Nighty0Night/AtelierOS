@@ -13,7 +13,7 @@
 --
 -- Oba dodatki są addytywne, `if not exists`. Migracja jest idempotentna.
 --
--- UWAGA: jeśli Twoja tabela `messages` ma WŁASNY constraint na `content`
+-- UWAGA 1: jeśli Twoja tabela `messages` ma WŁASNY constraint na `content`
 -- typu `CHECK (length(content) > 0)` — pod inną nazwą niż
 -- `messages_content_check`, `messages_content_nonempty` ani
 -- `messages_content_or_image_check` — usuń go ręcznie:
@@ -22,6 +22,13 @@
 --
 -- i uruchom ten plik ponownie. Bez tego wiadomość "tylko zdjęcie" zostanie
 -- odrzucona przez stary constraint.
+--
+-- UWAGA 2: jeśli w `messages` są już wiersze z pustym `content`
+-- i `image_data IS NULL`, dodanie constraintu z sekcji 1 wywali się
+-- z "check constraint … is violated by some row". Aplikacja takich
+-- wiadomości nie wstawia (patrz `createMessageSchema`), więc na zdrowych
+-- danych problem nie występuje — ale przy wątpliwościach zrób najpierw
+-- `update public.messages set content = '(empty)' where length(btrim(content)) = 0;`.
 
 -- 1) Zdjęcie -------------------------------------------------------------
 
@@ -55,10 +62,22 @@ create table if not exists public.message_likes (
 create index if not exists message_likes_message_id_idx
   on public.message_likes (message_id);
 
--- 3) GRANT-y — ten sam table-level pattern co w 0001_init.sql
---    (RLS realizuje kontrolę wierszową; GRANT-y dają rolom prawo w ogóle
---    dotknąć tabeli, inaczej polityki są martwe).
---    `anon` dostaje twarde "nie" — nie ma czego tu robić bez sesji.
+-- 3) GRANT-y — table-level pattern co w 0001_init.sql -------------------
+--
+--    `authenticated`: select (widzi liczniki cudzych polubień), insert
+--    (klik w serduszko), delete (cofnięcie). Brak `update` — polubienie
+--    to toggle insert/delete, nigdy nie modyfikujemy istniejącego wiersza.
+--
+--    `anon`: BRAK grantów. To celowe — polubienia wiadomości są prywatne,
+--    a frontend nigdy nie pyta tej tabeli bezpośrednio (rozmawia wyłącznie
+--    z `/api/messages/[id]/like`, który chodzi z service_role). Bez grantu
+--    anon dostaje `permission denied` zamiast pustego wyniku — lepiej, bo
+--    nie ujawnia nawet istnienia tabeli.
+--
+--    W przeciwieństwie do 0001 (profiles, gallery_items), gdzie anon ma
+--    `grant select` + politykę `anon_deny … using (false)` jako wyraz
+--    "graceful empty result during session race", tutaj takiego wyścigu
+--    nie ma — aplikacja nie dotyka message_likes z anon key.
 
 revoke all on table public.message_likes from anon;
 revoke all on table public.message_likes from authenticated;
@@ -69,15 +88,12 @@ grant select, insert, delete on table public.message_likes to authenticated;
 
 alter table public.message_likes enable row level security;
 
--- `anon`: brak dostępu (analogicznie do 0001_init.sql). Dzięki grantowi
--- `revoke` powyżej i tak nic nie zobaczy, ale jawna polityka jest
--- dokumentacją intencji i wyłącza "permission denied" na rzecz pustego
--- wyniku.
+-- anon nie potrzebuje polityki: nie ma grantu, więc RLS w ogóle się dla
+-- niego nie odpala. Sprzątamy natomiast ewentualną politykę `anon_deny`
+-- z wcześniejszych wersji tej migracji (gdzie anon jeszcze miał grant
+-- SELECT i polityka nie była martwa). Bez tego dropu, przy re-użyciu
+-- migracji na istniejącej bazie, stara polityka zostałaby w schemacie.
 drop policy if exists "message_likes_anon_deny" on public.message_likes;
-create policy "message_likes_anon_deny"
-  on public.message_likes for select
-  to anon
-  using (false);
 
 -- Tylko dwaj uczestnicy rozmowy widzą polubienia wiadomości, która do niej
 -- należy. Kolumny są jawnie kwalifikowane (`message_likes.message_id`,
