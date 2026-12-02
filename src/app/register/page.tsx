@@ -2,14 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { Chrome, KeyRound, Mail, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { PENDING_KEY } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 
 export default function RegisterPage() {
-  const router = useRouter();
   const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -35,32 +33,32 @@ export default function RegisterPage() {
     }
 
     setLoading(true);
-    const supabase = createClient();
 
     if (geminiKey.trim()) {
       sessionStorage.setItem(PENDING_KEY, geminiKey.trim());
     }
 
-    const { data, error } = await supabase.auth.signUp({ email, password });
-
-    if (error) {
+    let res: Response;
+    try {
+      res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+    } catch {
       sessionStorage.removeItem(PENDING_KEY);
-      setError(error.message);
+      setError(t('auth.registerFailed'));
       setLoading(false);
       return;
     }
 
-    if (data.session) {
-      // Email confirmation disabled — jesteśmy od razu zalogowani
-      if (geminiKey.trim()) {
-        await fetch('/api/profile/gemini-key', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ apiKey: geminiKey.trim() }),
-        });
-        sessionStorage.removeItem(PENDING_KEY);
-      }
-      router.push('/stats');
+    if (!res.ok) {
+      sessionStorage.removeItem(PENDING_KEY);
+      const payload = (await res.json().catch(() => ({}))) as {
+        error?: string;
+      };
+      setError(payload.error ?? t('auth.registerFailed'));
+      setLoading(false);
       return;
     }
 
