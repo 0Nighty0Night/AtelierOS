@@ -1,3 +1,4 @@
+import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 
 /**
@@ -6,7 +7,8 @@ import { createClient } from '@supabase/supabase-js';
  * Wyłącznie po stronie serwera (route handlers, server actions). Nigdy nie
  * importuj tego pliku z komponentu klienckiego — `SUPABASE_SERVICE_ROLE_KEY`
  * nie ma prefiksu `NEXT_PUBLIC_`, więc Next i tak nie wstrzyknie go do
- * bundle'a, ale import w kliencie wywali się dopiero w runtime.
+ * bundle'a, ale import w kliencie wywali się dopiero w runtime. `server-only`
+ * zamienia ten błąd w błąd kompilacji.
  */
 export function createAdminSupabaseClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
