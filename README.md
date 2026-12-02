@@ -1,79 +1,79 @@
 # ATELIER OS
 
-Osobista aplikacja webowa do rozwoju rysunku cyfrowego. Mentor AI (Gemini / Groq) + statystyki umiejętności + galeria prac + społeczność.
+A personal web app for digital drawing practice. AI mentor (Gemini / Groq) + skill statistics + gallery + community.
 
-**Wersja:** 1.0v
+**Version:** 1.0v
 
 ## Stack
 
 - Next.js 16 (App Router, `src/app`) + TypeScript (strict)
 - Tailwind CSS 4
 - Bun (package manager + runtime)
-- Supabase: Auth (email + hasło, Google), Postgres + RLS
-- AI: Gemini (`@google/genai`, SDK) lub Groq (fetch, API zgodne z OpenAI)
-- i18n: własny system (PL/EN) — cookie + localStorage, domyślnie EN
+- Supabase: Auth (email + password, Google), Postgres + RLS
+- AI: Gemini (`@google/genai`, SDK) or Groq (fetch, OpenAI-compatible API)
+- i18n: in-house system (PL/EN) — cookie + localStorage, defaults to EN
 - Vitest (unit), Playwright (e2e), Prettier
 
-## Zakładki
+## Tabs
 
-    /stats      paski umiejętności 0-100, ranga, seria dni, radar
-    /community  feed postów, wyszukiwarka, /community/new, /u/[id]
-    /chat       mentor AI, aktywacja dnia, status STANDBY/OFF, upload zdjęć, grupy
-    /gallery    prace zapisywane automatycznie z chatu
-    /profile    banner, avatar, bio, paski, edytor profilu artystycznego, myśl 24h
-    /settings   provider AI, modele, motywy (5 presetów + własny), reset
+    /stats      skill bars 0-100, rank, streak, radar
+    /community  post feed, user search, /community/new, /u/[id]
+    /chat       AI mentor, daily activation, STANDBY/OFF status, image upload, groups
+    /gallery    artworks saved automatically from chat
+    /profile    banner, avatar, bio, bars, artistic profile editor, 24h thought
+    /settings   AI provider, models, themes (5 presets + custom), reset
 
-Strona `/` przekierowuje na `/stats`.
+The `/` route redirects to `/stats`.
 
-## Jak działa mentor
+## How the mentor works
 
-1. Użytkownik wysyła zdjęcie pracy przez `/chat` (kompresja do 1400 px JPEG, max 20 MB).
-2. Zdjęcie trafia do `gallery_items`.
-3. Mentor zwraca blok `review` (nagłówek + 6 ocen 1-10, skala akademicka) oraz `skill-update` (wartości bezwzględne 0-100 — nadpisują paski, nie dodają punktów).
-4. Po odpowiedzi mentora wpis w galerii dostaje `mentor_header` / `mentor_scores`, a paski umiejętności aktualizują się automatycznie.
+1. The user uploads a photo of their artwork through `/chat` (compressed to 1400 px JPEG, max 20 MB).
+2. The image is stored in `gallery_items`.
+3. The mentor returns a `review` block (header + 6 scores 1-10, academic scale) and a `skill-update` block (absolute values 0-100 — they overwrite the bars, not add points).
+4. After the mentor replies, the gallery entry receives `mentor_header` / `mentor_scores`, and the skill bars update automatically.
 
-Ta sama praca nie jest oceniana dwa razy.
+The same artwork is never scored twice.
 
-## Konfiguracja
+## Configuration
 
-Utwórz `.env.local` w korzeniu projektu:
+Create `.env.local` in the project root:
 
     NEXT_PUBLIC_SUPABASE_URL=
     NEXT_PUBLIC_SUPABASE_ANON_KEY=
     SUPABASE_SERVICE_ROLE_KEY=
     APP_ENCRYPTION_KEY=
 
-- Zmienne `NEXT_PUBLIC_*` są wbudowywane przy starcie — po zmianie zrestartuj `bun run dev`.
-- `SUPABASE_SERVICE_ROLE_KEY` i `APP_ENCRYPTION_KEY` używaj **wyłącznie** po stronie serwera (`APP_ENCRYPTION_KEY` = 32-bajtowy hex z `openssl rand -hex 32`).
-- Klucze API dostawców AI nie żyją w env — użytkownik podaje je w `/settings`, są szyfrowane (AES-256-GCM) i trzymane w `profiles`.
+- `NEXT_PUBLIC_*` variables are inlined at startup — restart `bun run dev` after changing them.
+- Use `SUPABASE_SERVICE_ROLE_KEY` and `APP_ENCRYPTION_KEY` **server-side only** (`APP_ENCRYPTION_KEY` = 32-byte hex generated with `openssl rand -hex 32`).
+- AI provider keys do not live in env — the user provides them in `/settings`; they are encrypted (AES-256-GCM) and stored in `profiles`.
 
-## Baza danych
+## Database
 
-Migracje w `supabase/migrations/`. Wklej zawartość plików **w kolejności numerycznej** (od `0001` do najnowszej) w Supabase → SQL Editor → Run.
+Migrations live in `supabase/migrations/`. Paste each file's contents **in numerical order** (from `0001` to the latest) into Supabase → SQL Editor → Run.
 
-Po każdej migracji:
+After each migration:
 
     select pg_notify('pgrst', 'reload schema');
 
-Skrypty administracyjne (osobne, nie są migracjami):
+Administrative scripts (separate from migrations):
 
-- `supabase/admin-grant.sql` — nadaje rangę admina wybranemu kontu (podmień placeholder UUID).
-- `supabase/admin-revoke.sql` — odbiera rangę.
+- `supabase/admin-grant.sql` — grants the admin role to a specific account (replace the UUID placeholder).
+- `supabase/admin-revoke.sql` — revokes the role.
 
-## Komendy
+## Commands
 
-    bun install          # zależności
+    bun install          # dependencies
     bun run dev          # dev
-    bun run build        # build (przed commitem warto)
-    bunx tsc --noEmit    # sprawdzenie typów
+    bun run build        # build (worth running before commit)
+    bunx tsc --noEmit    # type check
     bun run test         # vitest
     bun run test:e2e     # playwright
     bun run format       # prettier
 
-## Struktura
+## Structure
 
-    src/app/                 trasy (stats, community, chat, gallery, profile, settings, admin)
-    src/app/api/             route handlery: chat, posts, users/search, users/[id],
+    src/app/                 routes (stats, community, chat, gallery, profile, settings, admin)
+    src/app/api/             route handlers: chat, posts, users/search, users/[id],
                              profile/gemini-key, friends, messages, notifications, thoughts
     src/components/          nav, stat-bar, review-card, gallery-picker, post-card,
                              session-provider, profile-identity, profile-customizer,
@@ -81,10 +81,10 @@ Skrypty administracyjne (osobne, nie są migracjami):
     src/lib/                 defaults, profile-client, profile-server, community-client,
                              social-client, thoughts-client, markdown, types, themes,
                              artistic-options, ranks, streak, ban-check, crypto
-    src/lib/i18n/            własny system i18n (PL/EN: dictionary + context + server)
+    src/lib/i18n/            in-house i18n system (PL/EN: dictionary + context + server)
     src/lib/supabase/        client + server (SSR)
-    supabase/migrations/     migracje SQL (0001 → najnowsza, w kolejności)
+    supabase/migrations/     SQL migrations (0001 → latest, in order)
 
 ## TODO
 
-- Trwałe przechowywanie galerii w Storage/S3 zamiast `data:` URL w Postgresie (`gallery_items.data_url`)
+- Persistent gallery storage in Storage/S3 instead of `data:` URLs in Postgres (`gallery_items.data_url`)
