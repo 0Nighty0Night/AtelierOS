@@ -60,10 +60,20 @@
 --
 -- Migracja jest idempotentna — można uruchomić wielokrotnie.
 
+-- Parser sqlfluff (reguła PRS) nie wspiera gramatyki `DROP POLICY` /
+-- `CREATE POLICY` w dialekcie `postgres`, więc raportuje te instrukcje jako
+-- parse errors, mimo że są poprawne. Repo ma już `exclude_rules = PRS`
+-- (.sqlfluff) i `supabase/migrations/` w `.sqlfluffignore`; poniższe inline
+-- `noqa` to fallback, gdy linter działa z pominięciem tych plików (np. gdy
+-- Aider uruchamia `sqlfluff` z innego cwd niż root repo).
+-- noqa: disable=PRS
+
 drop policy if exists "profiles select public" on public.profiles;
 create policy "profiles select public" on public.profiles
   for select
   to authenticated
   using (true);
+
+-- noqa: enable=PRS
 
 select pg_notify('pgrst', 'reload schema');
