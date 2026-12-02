@@ -54,11 +54,13 @@ export interface UserSearchResult {
 /**
  * Publiczny profil artysty (`/u/[id]`, `ProfileIdentity`). Suma pól z
  * `public.profiles`, które mogą się pojawić po wszystkich migracjach
- * (`0001` → `0013`). Pola spoza aktywnych migracji zostają `null` / puste.
+ * (`0001` → `0017`). Pola spoza aktywnych migracji zostają `null` / puste.
  *
- * `is_admin` / `is_banned` są opcjonalne — endpoint `/api/profiles/public`
- * (migracja `0014`) je dopełnia, a stare bazy i stare endpointy ich nie
- * znają. `ProfileIdentity` renderuje przy nich odznaki warunkowo.
+ * `is_admin` / `is_banned` są opcjonalne — na bazach, gdzie migracja
+ * `0016_admin.sql` nie została uruchomiona, `PROFILE_FIELDS_FULL` wywali
+ * się na brakującej kolumnie i `fetchPublicProfile` zejdzie do fallbacku
+ * `PROFILE_FIELDS_BASIC` (który tych pól nie ma). Konsument dostaje wtedy
+ * `false` i po prostu nie renderuje odznak.
  */
 export interface PublicProfile {
   id: string;
@@ -131,13 +133,20 @@ const POST_FIELDS =
  * Pełny `select` profilu publicznego. Jeśli któraś migracja nie została
  * uruchomiona, `fetchPublicProfile` schodzi do węższego zapytania —
  * dzięki temu strona artysty nie wywala się na brakującej kolumnie.
+ *
+ * `is_admin` / `is_banned` są dołączone, bo `ProfileIdentity` renderuje
+ * przy nich odznaki. Bez nich `data.is_admin === true` byłoby zawsze
+ * `false` — kolumna nie wróciłaby z PostgREST, a `undefined === true`
+ * daje `false`. Na starych bazach (bez `0016_admin.sql`) ten `select`
+ * się wywali i zadziała fallback `PROFILE_FIELDS_BASIC` (bez odznak).
  */
 const PROFILE_FIELDS_FULL =
   'id, display_name, handle, bio, avatar_url, banner_url, tagline, ' +
   'location, website_url, instagram_handle, artstation_handle, ' +
   'mediums, styles, featured_skill_keys, influences, ' +
   'open_for_commissions, profile_accent, profile_banner_pattern, ' +
-  'pinned_post_id, skills, streak_count, streak_last_date, created_at';
+  'pinned_post_id, skills, streak_count, streak_last_date, created_at, ' +
+  'is_admin, is_banned';
 
 const PROFILE_FIELDS_BASIC =
   'id, display_name, bio, avatar_url, banner_url, skills, ' +
@@ -457,7 +466,7 @@ export async function loadFeed(
 }
 
 /**
- * Własne ID konta (migracja 0013). Brak sesji / brak migracji / offline
+ * Własne ID konta (migracja 0012). Brak sesji / brak migracji / offline
  * → `null`; chip z ID po prostu się nie renderuje.
  */
 export async function loadMyHandle(): Promise<string | null> {
