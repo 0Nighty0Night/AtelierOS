@@ -22,6 +22,16 @@ const Body = z.object({
  *    nieistniejącego (żadnej enumeracji kont),
  *  - NIE usuwamy konta przy błędzie wysyłki — konto mogło istnieć wcześniej,
  *  - osobny koszyk limitera (`authResend`), niezależny od rejestracji.
+ *
+ * Dlaczego `type: 'magiclink'`, a nie `type: 'signup'`:
+ *  - `generateLink({ type: 'signup' })` ma w typach wymagane `password`, bo
+ *    semantycznie TWORZY konto. W resend flow konto już istnieje i hasła nie
+ *    znamy — podanie dowolnego stringa mogłoby je nadpisać.
+ *  - `magiclink` nie wymaga hasła, a `verifyOtp({ type: 'magiclink' })`
+ *    unieważnia token jednorazowy, tworzy sesję i potwierdza niepotwierdzony
+ *    e-mail (standardowy flow passwordless).
+ *  - Callback (`src/app/auth/callback/route.ts`) już akceptuje typ
+ *    `magiclink` w unii `verifyOtp`.
  */
 export async function POST(req: Request) {
   const limit = checkRateLimit('authResend', clientIp(req));
@@ -57,11 +67,10 @@ export async function POST(req: Request) {
     );
   }
 
-  // `generateLink` na istniejące, niepotwierdzone konto zwraca świeży token
-  // (i unieważnia poprzedni link). Dla adresu potwierdzonego lub nieznanego
-  // zwraca błąd — wtedy kończymy cicho.
+  // `magiclink` na istniejące konto zwraca świeży token (i unieważnia
+  // poprzedni). Dla adresu nieznanego zwraca błąd — wtedy kończymy cicho.
   const { data, error } = await admin.auth.admin.generateLink({
-    type: 'signup',
+    type: 'magiclink',
     email,
     options: { redirectTo: `${origin}${NEXT_PATH}` },
   });
@@ -71,7 +80,7 @@ export async function POST(req: Request) {
 
   const link =
     `${origin}/auth/callback?token_hash=${encodeURIComponent(token)}` +
-    `&type=signup&next=${encodeURIComponent(NEXT_PATH)}`;
+    `&type=magiclink&next=${encodeURIComponent(NEXT_PATH)}`;
 
   try {
     await sendConfirmEmail(email, link);
