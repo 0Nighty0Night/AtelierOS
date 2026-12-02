@@ -83,5 +83,46 @@ Zmienne środowiskowe:
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY` — publiczny klucz anon (bezpieczny w kliencie).
 - `SUPABASE_SERVICE_ROLE_KEY` — klucz `service_role` (tylko server-side; nigdy do klienta; placeholder `"..."` też jest odrzucany).
 - `APP_ENCRYPTION_KEY` — klucz AES-256-GCM do szyfrowania kluczy AI (`gemini_api_key_encrypted` / `groq_api_key_encrypted` w `public.profiles`); 32 bajty hex, generowany przez `openssl rand -hex 32`. Używany wyłącznie server-side w `src/lib/crypto.ts`.
+- `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` — konfiguracja wysyłki maili (nodemailer w `src/lib/mail.ts`). Bez `SMTP_HOST` kod wpada w `127.0.0.1:1025` (Mailpit, tylko do testów lokalnych). Szczegóły i wybór providera → sekcja „E-mail (auth)".
+- `MAIL_FROM` — adres nadawcy maili. Musi należeć do domeny zweryfikowanej u providera SMTP. Domyślnie `Atelier OS <no-reply@atelier.local>` — w produkcji **odrzucany** przez providery.
 
 `.env.local` **nie jest commitowany** (patrz `.gitignore`).
+
+## E-mail (auth) — stan, decyzje, TODO
+
+### Przepływ
+
+Trzy endpointy wysyłają maila przez `src/lib/mail.ts` (nodemailer, SMTP):
+
+| Endpoint | Funkcja | `generateLink` | Limiter (`auth*`) |
+|---|---|---|---|
+| `POST /api/auth/register` | `sendConfirmEmail` | `type: 'signup'` (z hasłem) | `authRegister` 5 / 10 min |
+| `POST /api/auth/resend-confirmation` | `sendConfirmEmail` | `type: 'magiclink'` (bez hasła) | `authResend` 3 / 10 min |
+| `POST /api/auth/forgot-password` | `sendResetEmail` | `type: 'recovery'` | `authForgot` 3 / 10 min |
+
+- Link zawsze prowadzi do `/auth/callback?token_hash=…&type=…&next=…`, a callback robi `verifyOtp()` i redirectuje na `next`.
+- `origin` buduje `getOrigin()` z `x-forwarded-host` / `x-forwarded-proto` (działa za reverse-proxy).
+- Rate limiter w `src/lib/rate-limit.ts` jest **in-memory, per proces**. `clientIp()` bez `x-forwarded-for` zwraca `'unknown'` → lokalnie wszystkie testy dzielą jeden koszyk (`bun run dev` restart zeruje). Przy > 1 instancji trzeba Redis/Postgres — dziś serwer domowy = jedna instancja, OK.
+
+### Diagnostyka (rozróżnienie błędów — kluczowe)
+
+| HTTP | Endpoint | Znaczenie |
+|---|---|---|
+| 400 | register | adres już istnieje / zły format / hasło < 8 |
+| 429 | wszystkie auth | rate limit |
+| **500** | wszystkie auth | `createAdminSupabaseClient()` rzucił → problem z `SUPABASE_*` (env / klucz), **nie z mailerem** |
+| **502** | register | `sendConfirmEmail()` rzucił → problem z **SMTP**; **konto jest kasowane** (`deleteUser`), żeby nie blokowało ponownej rejestracji tym adresem |
+| 502 | resend / forgot | `sendConfirmEmail()` / `sendResetEmail()` rzucił → problem z SMTP; konto **zostaje** (świadomie — mogło istnieć zanim wystąpił błąd) |
+
+### Znane edge case'y (do decyzji, nie blokują)
+
+1. **Rejestracja ponowna z istniejącym niepotwierdzonym adresem** → 400. Hasło z pierwszej próby zostaje, drugie jest ignorowane. User musi iść przez `forgot-password` albo `resend-confirmation`. Lepsze UX: `admin.auth.admin.getUserByEmail()` na wejściu, a jeśli konto jest niepotwierdzone — `updateUserById({ password })` + ponowna wysyłka zamiast 400.
+2. **`magiclink` w resend potwierdza konto i od razu tworzy sesję** — działa, ale semantycznie „confirm" zlewa się z „login link". Świadome: `type: 'signup'` w resend wymagał `password` (mogło je nadpisać).
+
+### Konfiguracja SMTP — decyzja: Brevo
+
+- **Hosting:** serwer domowy (nie VPS, nie Cloudflare Workers). Kod używa `nodemailer` → SMTP, więc Workers odpadają (trzeba by przepisać `mail.ts` na HTTP API).
+- **Domena:** na Cloudflare (DNS w jednym miejscu). **Cloudflare NIE oferuje wysyłki SMTP** — `Email Routing` to tylko odbiór. Potrzebny zewnętrzny relay.
+- **Dlaczego nie z własnego IP:** Spamhaus PBL, brak PTR, port 25 często blokowany przez ISP, zerowa reputacja → spam folder u odbiorców. Duże firmy też wysyłają przez SES/SendGrid/Postmark.
+- **Wybór:** **Brevo** — 300 maili/dzień na zawsze, bez karty. Alternatywy: Resend (100/dzień), Mailjet (200/dzień), SES (62k/mies., tylko z EC2).
+
