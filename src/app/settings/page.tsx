@@ -8,6 +8,7 @@ import {
   Coffee,
   KeyRound,
   Languages,
+  Lock,
   Palette,
   RotateCcw,
   ShieldCheck,
@@ -21,6 +22,7 @@ import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { BuyMeACoffee } from '@/components/buy-me-coffee';
+import { ChangePasswordForm } from '@/components/change-password-form';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
@@ -570,6 +572,16 @@ export default function SettingsPage() {
             <span className="self-center text-xs text-primary">{statusMsg}</span>
           )}
         </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Lock size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.password')}
+          </h2>
+        </div>
+        <ChangePasswordForm />
       </section>
 
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
