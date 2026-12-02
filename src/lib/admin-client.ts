@@ -1,0 +1,109 @@
+'use client';
+
+/**
+ * Klient do operacji administracyjnych. Wszystkie funkcje mówią do
+ * /api/admin/* — serwer tam sprawdza `requireAdmin()` (sesja + flaga
+ * `is_admin` w bazie), więc to NIE jest miejsce na weryfikację uprawnień.
+ */
+
+export interface AdminOverviewBanned {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  banned_at: string | null;
+  banned_reason: string | null;
+}
+
+export interface AdminOverviewStats {
+  banned: number;
+  admins: number;
+  posts: number;
+}
+
+export interface AdminSearchResult {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+  is_banned: boolean;
+}
+
+export interface AdminOverview {
+  banned: AdminOverviewBanned[];
+  stats: AdminOverviewStats;
+  search: AdminSearchResult[];
+}
+
+/**
+ * Pobiera snapshot panelu admina. `q` (min. 2 znaki) uruchamia też
+ * wyszukiwarkę profili — zwraca ją w `search`.
+ */
+export async function loadAdminOverview(
+  q?: string
+): Promise<AdminOverview | null> {
+  try {
+    const url = new URL('/api/admin/overview', window.location.origin);
+    if (q && q.trim().length >= 2) url.searchParams.set('q', q.trim());
+    const res = await fetch(url.toString(), { cache: 'no-store' });
+    if (!res.ok) return null;
+    return (await res.json()) as AdminOverview;
+  } catch {
+    return null;
+  }
+}
+
+export interface AdminActionResult {
+  ok: boolean;
+  error?: string;
+}
+
+async function postJson(
+  url: string,
+  body: unknown
+): Promise<AdminActionResult> {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      return {
+        ok: false,
+        error:
+          (data && typeof data.error === 'string' && data.error) ||
+          `HTTP ${res.status}`,
+      };
+    }
+    return { ok: true };
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : 'Błąd sieci',
+    };
+  }
+}
+
+export function banUser(
+  userId: string,
+  reason?: string
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/ban', { userId, reason });
+}
+
+export function unbanUser(userId: string): Promise<AdminActionResult> {
+  return postJson('/api/admin/unban', { userId });
+}
+
+export function adminDeletePost(
+  postId: string
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/delete-post', { postId });
+}
+
+export function deleteUserPosts(
+  userId: string
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/delete-user-posts', { userId });
+}

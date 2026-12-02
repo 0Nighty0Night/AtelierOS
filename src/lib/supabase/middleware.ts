@@ -1,0 +1,61 @@
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+type CookieToSet = { name: string; value: string; options: CookieOptions };
+
+export async function updateSession(request: NextRequest) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+  if (!url || !key) {
+    console.error(
+      '[atelier-os][middleware] Brak NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY. ' +
+        'Sprawdź .env.local i zrestartuj `bun run dev`.'
+    );
+    return NextResponse.next({ request });
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
+
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll: (cookiesToSet: CookieToSet[]) => {
+        cookiesToSet.forEach(({ name, value }) =>
+          request.cookies.set(name, value)
+        );
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) =>
+          supabaseResponse.cookies.set(name, value, options)
+        );
+      },
+    },
+  });
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { pathname } = request.nextUrl;
+
+  const isPublic =
+    pathname.startsWith('/login') ||
+    pathname.startsWith('/register') ||
+    pathname.startsWith('/auth');
+  const isApi = pathname.startsWith('/api');
+
+  if (!user && !isPublic && !isApi) {
+    const requestUrl = request.nextUrl.clone();
+    requestUrl.pathname = '/login';
+    requestUrl.searchParams.set('next', pathname);
+    return NextResponse.redirect(requestUrl);
+  }
+
+  if (user && (pathname === '/login' || pathname === '/register')) {
+    const requestUrl = request.nextUrl.clone();
+    requestUrl.pathname = '/stats';
+    return NextResponse.redirect(requestUrl);
+  }
+
+  return supabaseResponse;
+}

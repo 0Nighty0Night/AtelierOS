@@ -1,0 +1,182 @@
+import { z } from 'zod';
+import {
+  CHAT_ALLOWED_MIME_TYPES,
+  CHAT_IMAGE_MAX_BASE64_CHARS,
+  CHAT_MESSAGE_MAX_CHARS,
+  CHAT_MESSAGE_MAX_IMAGES,
+  CHAT_REQUEST_MAX_MESSAGES,
+  MESSAGE_IMAGE_MAX_CHARS,
+  MESSAGE_IMAGE_PREFIXES,
+  MODEL_NAME_MAX_CHARS,
+} from '@/lib/constants';
+
+/**
+ * Validation of identifiers from Postgres. `gen_random_uuid()` produces UUID
+ * v4, but `zod.uuid()` also accepts v1-v5 in case the default ever changes.
+ *
+ * Used in route handlers to reject garbage `id` values before touching the
+ * database — critical in paths that build PostgREST `.or(...)` fragments,
+ * where an unvalidated string could alter the query shape (PostgREST
+ * injection).
+ */
+export const uuidSchema = z.string().uuid();
+
+/* Chat ------------------------------------------------------------------- */
+
+const chatImageSchema = z.object({
+  mimeType: z.enum(CHAT_ALLOWED_MIME_TYPES),
+  dataBase64: z.string().min(1).max(CHAT_IMAGE_MAX_BASE64_CHARS),
+});
+
+const chatMessageSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  content: z.string().max(CHAT_MESSAGE_MAX_CHARS),
+  images: z.array(chatImageSchema).max(CHAT_MESSAGE_MAX_IMAGES).optional(),
+});
+
+const chatSkillSchema = z.object({
+  key: z.string().min(1).max(50).optional(),
+  label: z.string().min(1).max(100),
+  value: z.number().finite(),
+});
+
+/**
+ * Chat completion request body.
+ *
+ * `provider` and `model` may be echoed back by the UI, but the server never
+ * uses them to drive the upstream call — it always reads them from the
+ * authenticated user's profile. The schema still constrains them so a
+ * hand-crafted request cannot smuggle arbitrary strings anywhere near the
+ * provider SDK.
+ */
+export const chatRequestSchema = z.object({
+  messages: z.array(chatMessageSchema).min(1).max(CHAT_REQUEST_MAX_MESSAGES),
+  provider: z.enum(['gemini', 'groq']).optional(),
+  model: z
+    .string()
+    .max(MODEL_NAME_MAX_CHARS)
+    .regex(/^[A-Za-z0-9._:/-]+$/, 'unsafe characters in model name')
+    .optional(),
+  skills: z.array(chatSkillSchema).optional(),
+});
+
+export type ChatRequestInput = z.infer<typeof chatRequestSchema>;
+
+/* Helpers ---------------------------------------------------------------- */
+
+/**
+ * Coerces a query-string value into a clamped integer. Anything that cannot
+ * be interpreted as a finite number falls back to `def`; valid values are
+ * clamped to [min, max]. The limiter is about *abuse resistance*, not about
+ * rejecting a request because the client asked for `limit=999999`.
+ */
+function clampedInt(min: number, max: number, def: number) {
+  return z
+    .union([z.string(), z.number(), z.null(), z.undefined()])
+    .transform((v) => {
+      if (v === undefined || v === null || v === '') return def;
+      const n = typeof v === 'string' ? Number(v) : v;
+      if (!Number.isFinite(n)) return def;
+      return Math.max(min, Math.min(max, Math.floor(n)));
+    });
+}
+
+/* Posts feed ------------------------------------------------------------- */
+
+export const POST_FEED_SORTS = ['new', 'hot', 'random'] as const;
+export type PostFeedSort = (typeof POST_FEED_SORTS)[number];
+
+export const postsQuerySchema = z.object({
+  user_id: uuidSchema.optional(),
+  mine: z.enum(['0', '1']).optional(),
+  sort: z.enum(POST_FEED_SORTS).catch('new'),
+  limit: clampedInt(1, 100, 40),
+  offset: clampedInt(0, 10_000, 0),
+  before: z
+    .string()
+    .refine((v) => !Number.isNaN(Date.parse(v)), 'invalid ISO timestamp')
+    .optional(),
+});
+
+/* Comments --------------------------------------------------------------- */
+
+export const commentBodySchema = z.object({
+  content: z.string().trim().min(1).max(500),
+});
+
+/* Messages --------------------------------------------------------------- */
+
+/**
+ * Zdjęcie w prywatnej wiadomości. Walidujemy pełny prefiks MIME (a nie tylko
+ * `data:image/`), żeby klient nie mógł przemycić `data:application/…` do
+ * kolumny `image_data` i później renderować tego jako `<img>` u odbiorcy.
+ */
+export const messageImageSchema = z
+  .string()
+  .max(MESSAGE_IMAGE_MAX_CHARS)
+  .refine(
+    (value) =>
+      MESSAGE_IMAGE_PREFIXES.some((prefix) => value.startsWith(prefix)),
+    'unsupported image payload'
+  );
+
+/**
+ * Prywatna wiadomość niesie tekst, zdjęcie, albo jedno i drugie. Sam tekst
+ * (bez zdjęcia) jest wymagany gdy nie ma obrazka — `refine` na dole pilnuje,
+ * żeby nie dało się wysłać pustej wiadomości.
+ */
+export const createMessageSchema = z
+  .object({
+    to: uuidSchema,
+    content: z.string().trim().max(1000).default(''),
+    imageData: messageImageSchema.optional(),
+  })
+  .refine((value) => value.content.length > 0 || !!value.imageData, {
+    message: 'message must contain text or an image',
+    path: ['content'],
+  });
+
+export const messagesQuerySchema = z.object({
+  with: uuidSchema.optional(),
+});
+
+/* Friends ---------------------------------------------------------------- */
+
+export const FRIEND_ACTIONS = [
+  'request',
+  'accept',
+  'decline',
+  'remove',
+] as const;
+export type FriendAction = (typeof FRIEND_ACTIONS)[number];
+
+export const friendActionSchema = z.object({
+  targetId: uuidSchema,
+  action: z.enum(FRIEND_ACTIONS),
+});
+
+export const friendsQuerySchema = z.object({
+  user_id: uuidSchema.optional(),
+});
+
+/* Thoughts --------------------------------------------------------------- */
+
+export const THOUGHT_MAX_LENGTH = 200;
+
+export const thoughtBodySchema = z.object({
+  content: z.string().trim().min(1).max(THOUGHT_MAX_LENGTH),
+});
+
+export const thoughtsQuerySchema = z.object({
+  scope: z.enum(['friends']).optional(),
+  user_id: uuidSchema.optional(),
+});
+
+/* AI provider keys ------------------------------------------------------- */
+
+export const aiProviderSchema = z.enum(['gemini', 'groq']);
+
+export const aiKeySchema = z.object({
+  provider: aiProviderSchema.default('gemini'),
+  apiKey: z.string().max(500).default(''),
+});

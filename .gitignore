@@ -1,0 +1,38 @@
+# deps
+node_modules/
+.bun/
+
+# next
+.next/
+out/
+build/
+
+# env
+.env
+.env*.local
+!.env*.example
+
+# ts
+*.tsbuildinfo
+
+# logs
+*.log
+
+# local
+.DS_Store
+.vite/
+.turbo/
+.supabase/
+.eslintcache
+
+# editor
+.vscode/
+.idea/
+.claude/
+
+# tests
+coverage/
+test-results/
+playwright-report/
+playwright/.cache/
+.aider*

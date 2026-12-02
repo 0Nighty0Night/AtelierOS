@@ -1,0 +1,810 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  AlertTriangle,
+  Check,
+  Coffee,
+  KeyRound,
+  Languages,
+  Palette,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Wand2,
+} from 'lucide-react';
+import { useTheme } from '@/components/theme-provider';
+import { useSession } from '@/components/session-provider';
+import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
+import { createClient } from '@/lib/supabase/client';
+import { DEFAULT_SKILLS } from '@/lib/defaults';
+import { LanguageSwitcher } from '@/components/language-switcher';
+import { BuyMeACoffee } from '@/components/buy-me-coffee';
+import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+
+type Provider = 'gemini' | 'groq';
+
+const GEMINI_MODELS = [
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash (domyślny)' },
+  { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
+  { id: 'gemini-3.8-pro', label: 'gemini-3.8-pro' },
+  { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (stare konta)' },
+];
+
+const GROQ_MODELS = [
+  {
+    id: 'qwen/qwen3.8-27b',
+    label: 'Qwen 3.8 27B (domyślny, multimodalny)',
+  },
+  {
+    id: 'qwen/qwen3.6-27b',
+    label: 'Qwen 3.6 27B (multimodalny)',
+  },
+  {
+    id: 'meta-models/muse-spark-open',
+    label: 'Muse Spark Open (multimodalny)',
+  },
+];
+
+export default function SettingsPage() {
+  const { theme, themes, custom, setTheme, updateCustom } = useTheme();
+  const { t } = useI18n();
+  const { isAdmin } = useSession();
+
+  const [provider, setProvider] = useState<Provider>('gemini');
+  const [geminiModel, setGeminiModel] = useState('gemini-3.6-flash');
+  const [groqModel, setGroqModel] = useState('qwen/qwen3.8-27b');
+
+  const [apiKey, setApiKey] = useState('');
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const [hasGroqKey, setHasGroqKey] = useState(false);
+
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [showInstructions, setShowInstructions] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
+  const [savingModel, setSavingModel] = useState(false);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [resetBusy, setResetBusy] = useState<string | null>(null);
+
+  async function refreshKeys() {
+    try {
+      const res = await fetch('/api/profile/gemini-key');
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data?.error) setKeyError(data.error);
+        return;
+      }
+      setKeyError(null);
+      const data = await res.json();
+      setHasGeminiKey(!!data?.gemini);
+      setHasGroqKey(!!data?.groq);
+      if (data?.provider === 'groq' || data?.provider === 'gemini') {
+        setProvider(data.provider);
+      }
+    } catch {}
+  }
+
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(async ({ data }) => {
+      if (!data.user) return;
+      const { data: prof, error } = await supabase
+        .from('profiles')
+        .select('gemini_model, groq_model, ai_provider')
+        .eq('id', data.user.id)
+        .maybeSingle();
+      if (error) {
+        if (
+          error.message.includes('Could not find the table') ||
+          error.message.includes('schema cache')
+        ) {
+          setKeyError(t('settings.dbMissingProfiles'));
+        } else if (error.message.includes('permission denied')) {
+          setKeyError(t('settings.dbPermissionDenied'));
+        } else if (
+          error.message.includes('groq') &&
+          error.message.includes('does not exist')
+        ) {
+          setKeyError(t('settings.dbMissingGroqColumns'));
+        }
+      } else if (prof) {
+        if (prof.gemini_model) setGeminiModel(prof.gemini_model);
+        if (prof.groq_model) setGroqModel(prof.groq_model);
+        if (prof.ai_provider === 'groq') setProvider('groq');
+      }
+    });
+    refreshKeys();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function flash(msg: string) {
+    setStatusMsg(msg);
+    setTimeout(() => setStatusMsg(null), 2400);
+  }
+
+  async function selectProvider(next: Provider) {
+    if (next === provider) return;
+    setProvider(next);
+    setApiKey('');
+    setKeyError(null);
+    setStatusMsg(null);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) return;
+    await supabase
+      .from('profiles')
+      .upsert({ id: user.id, ai_provider: next }, { onConflict: 'id' })
+      .select('id');
+    flash(
+      t('settings.providerChanged', {
+        provider: next === 'groq' ? 'Groq' : 'Gemini',
+      })
+    );
+  }
+
+  async function saveKey() {
+    setSavingKey(true);
+    setKeyError(null);
+    try {
+      const res = await fetch('/api/profile/gemini-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider, apiKey }),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error ?? t('settings.keySaveError'));
+      }
+      const trimmed = apiKey.trim();
+      setApiKey('');
+      await refreshKeys();
+      flash(trimmed ? t('settings.keySavedOk') : t('settings.keyRemoved'));
+    } catch (e) {
+      setKeyError(e instanceof Error ? e.message : t('common.errorLabel'));
+    } finally {
+      setSavingKey(false);
+    }
+  }
+
+  async function saveModel() {
+    setSavingModel(true);
+    setKeyError(null);
+    const supabase = createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      setSavingModel(false);
+      return;
+    }
+    const patch =
+      provider === 'groq'
+        ? { groq_model: groqModel }
+        : { gemini_model: geminiModel };
+    const { error } = await supabase
+      .from('profiles')
+      .upsert({ id: user.id, ...patch }, { onConflict: 'id' })
+      .select('id');
+    if (error) {
+      setKeyError(error.message);
+    } else {
+      flash(t('settings.modelSaved'));
+    }
+    setSavingModel(false);
+  }
+
+  async function resetProgress() {
+    if (!confirm(t('settings.confirmResetSkills'))) return;
+    setResetBusy('progress');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ skills: DEFAULT_SKILLS })
+        .eq('id', user.id);
+      if (error) throw new Error(error.message);
+      flash(t('settings.skillsReset'));
+    } catch (e) {
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
+    } finally {
+      setResetBusy(null);
+    }
+  }
+
+  async function resetStreak() {
+    if (!confirm(t('settings.confirmResetStreak'))) return;
+    setResetBusy('streak');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('profiles')
+        .update({ streak_count: 0, streak_last_date: '' })
+        .eq('id', user.id);
+      if (error) throw new Error(error.message);
+      flash(t('settings.streakReset'));
+    } catch (e) {
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
+    } finally {
+      setResetBusy(null);
+    }
+  }
+
+  async function clearGallery() {
+    if (!confirm(t('settings.confirmClearGallery'))) return;
+    setResetBusy('gallery');
+    try {
+      const supabase = createClient();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return;
+      const { error } = await supabase
+        .from('gallery_items')
+        .delete()
+        .eq('user_id', user.id);
+      if (error) throw new Error(error.message);
+      flash(t('settings.galleryCleared'));
+    } catch (e) {
+      flash(e instanceof Error ? e.message : t('common.errorLabel'));
+    } finally {
+      setResetBusy(null);
+    }
+  }
+
+  const customActive = theme.id === CUSTOM_THEME_ID;
+  const hasCurrentKey = provider === 'groq' ? hasGroqKey : hasGeminiKey;
+  const currentModels = provider === 'groq' ? GROQ_MODELS : GEMINI_MODELS;
+  const currentModel = provider === 'groq' ? groqModel : geminiModel;
+  const setCurrentModel = provider === 'groq' ? setGroqModel : setGeminiModel;
+  const providerLabel = provider === 'groq' ? 'Groq' : 'Gemini';
+
+  return (
+    <div className="space-y-10">
+      <header className="space-y-3">
+        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
+          {t('settings.module')}
+        </p>
+        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
+          {t('settings.title')}
+        </h1>
+        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
+          {t('settings.subtitle')}
+        </p>
+      </header>
+
+      {isAdmin && (
+        <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-primary/40 bg-primary/[0.06] p-6 backdrop-blur-sm sm:flex-row sm:items-center sm:p-8">
+          <div className="flex items-start gap-3">
+            <ShieldCheck
+              size={20}
+              className="mt-0.5 shrink-0 text-primary"
+              strokeWidth={1.75}
+            />
+            <div>
+              <h2 className="font-serif text-2xl text-ink">
+                {t('admin.title')}
+              </h2>
+              <p className="mt-0.5 max-w-md text-sm text-ink-muted">
+                {t('admin.subtitle')}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/admin"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90"
+          >
+            <ShieldCheck size={14} strokeWidth={2} />
+            {t('admin.openAdminPanel')}
+          </Link>
+        </section>
+      )}
+
+      <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Coffee size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">{t('support.title')}</h2>
+        </div>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {t('support.description')}
+        </p>
+        <BuyMeACoffee />
+      </section>
+
+      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Languages size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.language')}
+          </h2>
+        </div>
+        <LanguageSwitcher layout="stacked" />
+        <p className="text-xs text-ink-muted">{t('language.hint')}</p>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.providerAi')}
+          </h2>
+        </div>
+        <p className="text-sm text-ink-muted">
+          {t('settings.providerAiDesc')}
+        </p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <button
+            onClick={() => selectProvider('gemini')}
+            aria-pressed={provider === 'gemini'}
+            className={[
+              'rounded-2xl border p-4 text-left transition',
+              provider === 'gemini'
+                ? 'border-primary/60 bg-surface-2/80 ring-1 ring-primary/30'
+                : 'border-line bg-surface-2/40 hover:border-primary/30 hover:bg-surface-2/70',
+            ].join(' ')}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-serif text-lg text-ink">
+                  {t('settings.gemini')}
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  {t('settings.geminiDesc')}
+                </div>
+              </div>
+              {provider === 'gemini' && (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  hasGeminiKey ? 'bg-emerald-500' : 'bg-zinc-500'
+                }`}
+              />
+              <span className="text-[11px] text-ink-muted">
+                {hasGeminiKey ? t('settings.keyConfigured') : t('settings.noKey')}
+              </span>
+            </div>
+          </button>
+
+          <button
+            onClick={() => selectProvider('groq')}
+            aria-pressed={provider === 'groq'}
+            className={[
+              'rounded-2xl border p-4 text-left transition',
+              provider === 'groq'
+                ? 'border-primary/60 bg-surface-2/80 ring-1 ring-primary/30'
+                : 'border-line bg-surface-2/40 hover:border-primary/30 hover:bg-surface-2/70',
+            ].join(' ')}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="font-serif text-lg text-ink">
+                  {t('settings.groq')}
+                </div>
+                <div className="mt-0.5 text-xs text-ink-muted">
+                  {t('settings.groqDesc')}
+                </div>
+              </div>
+              {provider === 'groq' && (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                  <Check size={14} strokeWidth={2.5} />
+                </span>
+              )}
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span
+                className={`inline-block h-2 w-2 rounded-full ${
+                  hasGroqKey ? 'bg-emerald-500' : 'bg-zinc-500'
+                }`}
+              />
+              <span className="text-[11px] text-ink-muted">
+                {hasGroqKey ? t('settings.keyConfigured') : t('settings.noKey')}
+              </span>
+            </div>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${
+              hasCurrentKey ? 'bg-emerald-500' : 'bg-zinc-500'
+            }`}
+          />
+          <span className="text-ink-muted">
+            {providerLabel}:{' '}
+            {hasCurrentKey
+              ? t('settings.keyConfigured')
+              : t('settings.noKey')}
+          </span>
+        </div>
+
+        {keyError && (
+          <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
+            <strong className="text-accent">
+              {t('settings.dbErrorLabel')}:
+            </strong>{' '}
+            {keyError}
+          </div>
+        )}
+
+        <label className="block space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            {t('settings.apiKeyLabel', { provider: providerLabel })}
+          </span>
+          <input
+            type="password"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            placeholder={
+              hasCurrentKey
+                ? t('settings.keyReplacePlaceholder')
+                : provider === 'groq'
+                ? 'gsk_…'
+                : 'AIza…'
+            }
+            className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+          />
+        </label>
+
+        <button
+          type="button"
+          onClick={() => setShowInstructions((v) => !v)}
+          className="text-xs text-primary hover:underline"
+        >
+          {showInstructions
+            ? t('settings.hideInstructions')
+            : t('settings.howToGetKey', { provider: providerLabel })}
+        </button>
+
+        {showInstructions && provider === 'gemini' && (
+          <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
+            <p className="mb-2 font-semibold text-ink">
+              {t('settings.geminiKeyHelpTitle')}
+            </p>
+            <ol className="list-decimal space-y-1 pl-4">
+              <li>
+                {t('settings.geminiKeyStep1Prefix')}{' '}
+                <a
+                  href="https://aistudio.google.com/app/apikey"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline underline-offset-2"
+                >
+                  aistudio.google.com/app/apikey
+                </a>
+              </li>
+              <li>{t('settings.geminiKeyHelpStep2')}</li>
+              <li>{t('settings.geminiKeyHelpStep3')}</li>
+              <li>{t('settings.geminiKeyHelpStep4')}</li>
+              <li>{t('settings.geminiKeyHelpStep5')}</li>
+            </ol>
+          </div>
+        )}
+
+        {showInstructions && provider === 'groq' && (
+          <div className="rounded-xl border border-line bg-surface-2/40 p-4 text-xs leading-relaxed text-ink-muted">
+            <p className="mb-2 font-semibold text-ink">
+              {t('settings.groqKeyHelpTitle')}
+            </p>
+            <ol className="list-decimal space-y-1 pl-4">
+              <li>
+                {t('settings.groqKeyStep1Prefix')}{' '}
+                <a
+                  href="https://console.groq.com/keys"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline underline-offset-2"
+                >
+                  console.groq.com/keys
+                </a>
+              </li>
+              <li>{t('settings.groqKeyHelpStep2')}</li>
+              <li>{t('settings.groqKeyHelpStep3')}</li>
+              <li>{t('settings.groqKeyHelpStep4')}</li>
+              <li>{t('settings.groqKeyHelpStep5')}</li>
+            </ol>
+            <p className="mt-2">{t('settings.groqKeyHelpNote')}</p>
+          </div>
+        )}
+
+        <label className="block space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            {t('settings.modelLabel', { provider: providerLabel })}
+          </span>
+          <select
+            value={currentModel}
+            onChange={(e) => setCurrentModel(e.target.value)}
+            className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 text-sm text-ink outline-none focus:border-primary/60"
+          >
+            {currentModels.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+          {provider === 'gemini' && (
+            <p className="text-[11px] text-ink-muted/70">
+              {t('settings.modelHintGemini')}
+            </p>
+          )}
+          {provider === 'groq' && (
+            <p className="text-[11px] text-ink-muted/70">
+              {t('settings.modelHintGroq')}
+            </p>
+          )}
+        </label>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={saveKey}
+            disabled={savingKey}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+          >
+            {savingKey ? t('common.saving') : t('settings.saveKey')}
+          </button>
+          <button
+            onClick={saveModel}
+            disabled={savingModel}
+            className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-5 py-2 text-sm text-ink transition hover:bg-surface-2 disabled:opacity-40"
+          >
+            {savingModel ? t('common.saving') : t('settings.saveModel')}
+          </button>
+          {statusMsg && (
+            <span className="self-center text-xs text-primary">{statusMsg}</span>
+          )}
+        </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Palette size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">{t('settings.theme')}</h2>
+        </div>
+        <p className="text-sm text-ink-muted">{t('settings.themeDesc')}</p>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          {themes.map((th) => {
+            const active = th.id === theme.id;
+            const modeLabel =
+              th.mode === 'dark'
+                ? t('settings.themeModeDark')
+                : t('settings.themeModeLight');
+            const name = t(`theme.${th.id}.name` as TranslationKey);
+            const description = t(
+              `theme.${th.id}.description` as TranslationKey
+            );
+            return (
+              <button
+                key={th.id}
+                onClick={() => setTheme(th.id)}
+                aria-pressed={active}
+                className={[
+                  'group relative overflow-hidden rounded-2xl border p-4 text-left transition',
+                  active
+                    ? 'border-primary/60 bg-surface-2/80 ring-1 ring-primary/30'
+                    : 'border-line bg-surface-2/40 hover:border-primary/30 hover:bg-surface-2/70',
+                ].join(' ')}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-serif text-lg text-ink">{name}</div>
+                    <div className="mt-0.5 text-xs text-ink-muted">
+                      <span className="uppercase tracking-wider">
+                        {modeLabel}
+                      </span>
+                      <span> · </span>
+                      <span>{description}</span>
+                    </div>
+                  </div>
+                  {active && (
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary text-white">
+                      <Check size={14} strokeWidth={2.5} />
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-4 flex items-center gap-2">
+                  <span
+                    className="h-6 w-6 rounded-full ring-1 ring-black/10"
+                    style={{ background: th.primary }}
+                  />
+                  <span
+                    className="h-6 w-6 rounded-full ring-1 ring-black/10"
+                    style={{ background: th.accent }}
+                  />
+                  <span
+                    className="ml-1 h-2 flex-1 rounded-full"
+                    style={{
+                      background: `linear-gradient(90deg, ${th.primary}, ${th.accent})`,
+                    }}
+                  />
+                  <span
+                    className="h-6 w-6 rounded-full ring-1 ring-black/10"
+                    style={{
+                      background: th.mode === 'dark' ? '#0d0c0b' : '#f4efe5',
+                    }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Wand2 size={16} className="text-primary" strokeWidth={1.75} />
+            <h2 className="font-serif text-2xl text-ink">
+              {t('settings.customTheme')}
+            </h2>
+          </div>
+          {customActive && (
+            <span className="rounded-full bg-primary/15 px-3 py-1 font-mono text-[10px] uppercase tracking-[0.2em] text-primary">
+              {t('settings.customThemeActive')}
+            </span>
+          )}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="space-y-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              {t('settings.primaryColor')}
+            </span>
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
+              <input
+                type="color"
+                value={custom.primary}
+                onChange={(e) => updateCustom({ primary: e.target.value })}
+                className="h-10 w-14 cursor-pointer rounded-md border border-line bg-transparent"
+              />
+              <code className="font-mono text-xs uppercase text-ink-muted">
+                {custom.primary}
+              </code>
+            </div>
+          </label>
+
+          <label className="space-y-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              {t('settings.accentColor')}
+            </span>
+            <div className="flex items-center gap-3 rounded-xl border border-line bg-surface-2/50 p-2">
+              <input
+                type="color"
+                value={custom.accent}
+                onChange={(e) => updateCustom({ accent: e.target.value })}
+                className="h-10 w-14 cursor-pointer rounded-md border border-line bg-transparent"
+              />
+              <code className="font-mono text-xs uppercase text-ink-muted">
+                {custom.accent}
+              </code>
+            </div>
+          </label>
+        </div>
+
+        <div className="space-y-2">
+          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+            {t('settings.uiMode')}
+          </span>
+          <div className="flex gap-2">
+            {(['light', 'dark'] as ThemeMode[]).map((m) => {
+              const active = custom.mode === m;
+              return (
+                <button
+                  key={m}
+                  onClick={() => updateCustom({ mode: m })}
+                  aria-pressed={active}
+                  className={[
+                    'flex-1 rounded-xl border px-4 py-2 text-sm transition',
+                    active
+                      ? 'border-primary/60 bg-surface-2 text-ink'
+                      : 'border-line bg-surface-2/40 text-ink-muted hover:bg-surface-2/70 hover:text-ink',
+                  ].join(' ')}
+                >
+                  {m === 'light' ? t('settings.light') : t('settings.dark')}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <AlertTriangle size={16} className="text-accent" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.resetSection')}
+          </h2>
+        </div>
+        <p className="text-sm text-ink-muted">{t('settings.resetDesc')}</p>
+
+        <div className="space-y-2">
+          <button
+            onClick={resetProgress}
+            disabled={resetBusy === 'progress'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <RotateCcw
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'progress'
+                  ? t('settings.resettingSkills')
+                  : t('settings.resetSkills')}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.resetSkillsDesc')}
+              </p>
+            </div>
+          </button>
+
+          <button
+            onClick={resetStreak}
+            disabled={resetBusy === 'streak'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <RotateCcw
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'streak'
+                  ? t('settings.resettingStreak')
+                  : t('settings.resetStreak')}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.resetStreakDesc')}
+              </p>
+            </div>
+          </button>
+
+          <button
+            onClick={clearGallery}
+            disabled={resetBusy === 'gallery'}
+            className="flex w-full items-start gap-3 rounded-2xl border border-line bg-surface/70 p-4 text-left transition hover:border-accent/40 hover:bg-surface-2/60 disabled:opacity-50"
+          >
+            <Trash2
+              size={16}
+              className="mt-0.5 shrink-0 text-accent"
+              strokeWidth={1.75}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-ink">
+                {resetBusy === 'gallery'
+                  ? t('settings.clearingGallery')
+                  : t('settings.clearGallery')}
+              </p>
+              <p className="mt-0.5 text-xs text-ink-muted">
+                {t('settings.clearGalleryDesc')}
+              </p>
+            </div>
+          </button>
+        </div>
+
+        {statusMsg && <p className="text-xs text-primary">{statusMsg}</p>}
+      </section>
+    </div>
+  );
+}
