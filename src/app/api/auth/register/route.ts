@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getOrigin } from '@/lib/request-origin';
 import { sendConfirmEmail } from '@/lib/mail';
+import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 
 // nodemailer wymaga Node runtime (nie działa na edge).
 export const runtime = 'nodejs';
@@ -14,44 +15,15 @@ const Body = z.object({
   password: z.string().min(8).max(72),
 });
 
-/**
- * Prosty limiter per-IP. Wystarcza jako bezpiecznik przed masowym wysyłaniem
- * maili; na serverless (Vercel) licznik żyje tylko w obrębie instancji.
- */
-const WINDOW_MS = 10 * 60 * 1000;
-const MAX_PER_WINDOW = 5;
-const hits = new Map<string, number[]>();
-
-function rateLimited(ip: string): boolean {
-  const now = Date.now();
-  const recent = (hits.get(ip) ?? []).filter((ts) => now - ts < WINDOW_MS);
-  recent.push(now);
-  hits.set(ip, recent);
-
-  if (hits.size > 5000) {
-    for (const [key, times] of hits) {
-      if (times.every((ts) => now - ts >= WINDOW_MS)) hits.delete(key);
-    }
-  }
-
-  return recent.length > MAX_PER_WINDOW;
-}
-
-function clientIp(req: Request): string {
-  const first = (value: string | null) =>
-    value?.split(',')[0]?.trim() || null;
-  return (
-    first(req.headers.get('x-forwarded-for')) ??
-    first(req.headers.get('x-real-ip')) ??
-    'unknown'
-  );
-}
-
 export async function POST(req: Request) {
-  if (rateLimited(clientIp(req))) {
+  const limit = checkRateLimit('authRegister', clientIp(req));
+  if (!limit.ok) {
     return NextResponse.json(
       { error: 'Zbyt wiele prób rejestracji. Spróbuj ponownie za kilka minut.' },
-      { status: 429 }
+      {
+        status: 429,
+        headers: { 'Retry-After': String(limit.retryAfterSeconds) },
+      }
     );
   }
 
@@ -65,7 +37,17 @@ export async function POST(req: Request) {
 
   const { email, password } = parsed.data;
   const origin = getOrigin(req);
-  const admin = createAdminSupabaseClient();
+
+  let admin: ReturnType<typeof createAdminSupabaseClient>;
+  try {
+    admin = createAdminSupabaseClient();
+  } catch (err) {
+    console.error('[register] admin client unavailable', err);
+    return NextResponse.json(
+      { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
+      { status: 500 }
+    );
+  }
 
   // Tworzy konto (niepotwierdzone) i zwraca token, ale NIC nie wysyła.
   const { data, error } = await admin.auth.admin.generateLink({
@@ -83,7 +65,7 @@ export async function POST(req: Request) {
     return NextResponse.json(
       {
         error:
-          'Nie udało się utworzyć konta. Spróbuj się zalogować lub zresetować hasło.',
+          'Nie udało się utworzyć konta. Spróbuj się zalogować, wysłać link ponownie albo zresetować hasło.',
       },
       { status: 400 }
     );
@@ -97,7 +79,7 @@ export async function POST(req: Request) {
     await sendConfirmEmail(email, link);
   } catch (err) {
     // Konto bez wysłanego maila jest bezużyteczne i blokuje ponowną próbę
-    // tym samym adresem — usuwamy je.
+    // tym samym adresem — usuwamy je. (Endpoint resend tego NIE robi.)
     await admin.auth.admin.deleteUser(userId).catch(() => {});
     console.error('[register] sendConfirmEmail failed', err);
     return NextResponse.json(

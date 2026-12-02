@@ -113,6 +113,22 @@ export const plDictionary: Dictionary = {
   'settings.providerChanged': 'Provider zmieniony na {provider}',
   'settings.keySaveError': 'Nie udało się zapisać klucza',
   'settings.modelSaved': 'Model zapisany',
+  'settings.password': 'Hasło',
+  'settings.passwordDesc':
+    'Zmiana wylogowuje wszystkie pozostałe urządzenia.',
+  'settings.currentPassword': 'Obecne hasło',
+  'settings.newPassword': 'Nowe hasło',
+  'settings.newPasswordRepeat': 'Powtórz nowe hasło',
+  'settings.changePassword': 'Zmień hasło',
+  'settings.changingPassword': 'Zmieniam…',
+  'settings.passwordChanged': 'Hasło zmienione',
+  'settings.passwordWrong': 'Obecne hasło jest nieprawidłowe.',
+  'settings.passwordMismatch': 'Nowe hasła nie są takie same.',
+  'settings.passwordTooShort': 'Nowe hasło musi mieć co najmniej 8 znaków.',
+  'settings.passwordSame': 'Nowe hasło musi różnić się od obecnego.',
+  'settings.passwordError': 'Nie udało się zmienić hasła.',
+  'settings.passwordNoEmail':
+    'To konto loguje się przez Google — nie ma hasła do zmiany.',
   'settings.theme': 'Motyw',
   'settings.themeDesc':
     'Motyw steruje jasnością interfejsu, kolorem wiodącym (tint tła i tekstu) oraz gradientem pasków i akcentów. Zapisuje się na Twoim koncie.',
@@ -418,6 +434,29 @@ export const plDictionary: Dictionary = {
     'Klucz jest szyfrowany po stronie serwera — nigdy nie trafi do przeglądarki innego urządzenia.',
   'auth.emailConfirmSent':
     'Konto utworzone. Sprawdź skrzynkę i kliknij link potwierdzający.',
+  'auth.registerFailed': 'Nie udało się utworzyć konta. Spróbuj ponownie.',
+  'auth.resend': 'Wyślij link ponownie',
+  'auth.resending': 'Wysyłam…',
+  'auth.resendSent':
+    'Jeśli ten adres nadal wymaga potwierdzenia, nowy link jest w drodze.',
+  'auth.rateLimited': 'Zbyt wiele prób. Odczekaj kilka minut i spróbuj znów.',
+  'auth.forgotPassword': 'Nie pamiętasz hasła?',
+  'auth.forgotTitle': 'Zresetuj hasło',
+  'auth.forgotSubtitle': 'Wyślemy Ci link do ustawienia nowego hasła.',
+  'auth.forgotSubmit': 'Wyślij link',
+  'auth.forgotSending': 'Wysyłam…',
+  'auth.forgotSent':
+    'Jeśli ten adres ma konto, link do resetu jest w drodze.',
+  'auth.resetTitle': 'Ustaw nowe hasło',
+  'auth.resetSubtitle': 'Wybierz nowe hasło do swojego konta.',
+  'auth.resetVerifying': 'Sprawdzam link…',
+  'auth.resetInvalid':
+    'Ten link jest nieprawidłowy lub wygasł. Poproś o nowy.',
+  'auth.resetSubmit': 'Zapisz nowe hasło',
+  'auth.resetSaving': 'Zapisuję…',
+  'auth.resetDone': 'Hasło zmienione. Możesz się zalogować.',
+  'auth.resetFailed': 'Nie udało się zmienić hasła. Spróbuj ponownie.',
+  'auth.backToLogin': 'Wróć do logowania',
   'auth.errorAuth': 'Nie udało się zalogować. Spróbuj ponownie.',
   'authGate.loading': 'Ładowanie…',
 

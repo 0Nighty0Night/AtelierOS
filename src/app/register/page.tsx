@@ -7,6 +7,8 @@ import { createClient } from '@/lib/supabase/client';
 import { PENDING_KEY } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 
+type ResendState = 'idle' | 'sending' | 'sent';
+
 export default function RegisterPage() {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
@@ -17,11 +19,13 @@ export default function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [resendState, setResendState] = useState<ResendState>('idle');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setResendState('idle');
 
     if (password !== password2) {
       setError(t('auth.passwordMismatch'));
@@ -54,6 +58,11 @@ export default function RegisterPage() {
 
     if (!res.ok) {
       sessionStorage.removeItem(PENDING_KEY);
+      if (res.status === 429) {
+        setError(t('auth.rateLimited'));
+        setLoading(false);
+        return;
+      }
       const payload = (await res.json().catch(() => ({}))) as {
         error?: string;
       };
@@ -64,6 +73,39 @@ export default function RegisterPage() {
 
     setSuccess(t('auth.emailConfirmSent'));
     setLoading(false);
+  }
+
+  async function resend() {
+    setError(null);
+    setResendState('sending');
+
+    try {
+      const res = await fetch('/api/auth/resend-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+
+      if (res.status === 429) {
+        setError(t('auth.rateLimited'));
+        setResendState('idle');
+        return;
+      }
+
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(payload.error ?? t('auth.registerFailed'));
+        setResendState('idle');
+        return;
+      }
+
+      setResendState('sent');
+    } catch {
+      setError(t('auth.registerFailed'));
+      setResendState('idle');
+    }
   }
 
   async function google() {
@@ -138,6 +180,7 @@ export default function RegisterPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
               placeholder={t('auth.passwordMin')}
+              autoComplete="new-password"
             />
           </div>
         </label>
@@ -155,6 +198,7 @@ export default function RegisterPage() {
               value={password2}
               onChange={(e) => setPassword2(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
+              autoComplete="new-password"
             />
           </div>
         </label>
@@ -213,7 +257,26 @@ export default function RegisterPage() {
         )}
 
         {error && <p className="text-xs text-accent">{error}</p>}
-        {success && <p className="text-xs text-primary">{success}</p>}
+
+        {success && (
+          <div className="space-y-2">
+            <p className="text-xs text-primary">{success}</p>
+            {resendState === 'sent' ? (
+              <p className="text-xs text-ink-muted">{t('auth.resendSent')}</p>
+            ) : (
+              <button
+                type="button"
+                onClick={resend}
+                disabled={resendState === 'sending'}
+                className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:underline disabled:opacity-40"
+              >
+                {resendState === 'sending'
+                  ? t('auth.resending')
+                  : t('auth.resend')}
+              </button>
+            )}
+          </div>
+        )}
 
         <button
           type="submit"

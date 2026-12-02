@@ -9,6 +9,13 @@
  * Do not swap it out silently for a "lighter" version — the correctness
  * guarantee above is the whole point.
  *
+ * Two families of scopes live here:
+ *   - per authenticated user id (chat, posts, comments, ...),
+ *   - per client IP (`auth*`) for the public, unauthenticated endpoints in
+ *     `src/app/api/auth/`. IP keying is spoofable via `x-forwarded-for`, so
+ *     these buckets are a brake against accidental floods, not a security
+ *     boundary — Supabase-side throttles are the real defence there.
+ *
  * The module is deliberately dependency-free (no `next/server`, no
  * `server-only`) so unit tests can import it in plain Node without pulling
  * the Next framework.
@@ -32,16 +39,24 @@ interface RateLimitsMap {
   thoughts: RateLimitRule;
   aiKeys: RateLimitRule;
   likes: RateLimitRule;
+  /** `POST /api/auth/register` — keyed per IP. */
+  authRegister: RateLimitRule;
+  /** `POST /api/auth/resend-confirmation` — keyed per IP. */
+  authResend: RateLimitRule;
+  /** `POST /api/auth/forgot-password` — keyed per IP. */
+  authForgot: RateLimitRule;
 }
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
+/** Shared window for every auth endpoint. */
+const AUTH_WINDOW = 10 * MINUTE;
+
 /**
- * Every scope listed here is enforced per authenticated user id. Values are
- * the contract agreed in the security-hardening checklist — do not loosen
- * one without a matching review.
+ * Values are the contract agreed in the security-hardening checklist — do not
+ * loosen one without a matching review.
  */
 export const RATE_LIMITS: RateLimitsMap = {
   chat: {
@@ -66,6 +81,12 @@ export const RATE_LIMITS: RateLimitsMap = {
    * and only exists to stop scripted hammering.
    */
   likes: { policies: [{ windowMs: HOUR, max: 120 }] },
+  /** Account creation sends mail — the most expensive public action. */
+  authRegister: { policies: [{ windowMs: AUTH_WINDOW, max: 5 }] },
+  /** Resending a confirmation mail; one is normally enough. */
+  authResend: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }] },
+  /** Password-reset mail; same reasoning as resend. */
+  authForgot: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }] },
 };
 
 export type RateLimitScope = keyof RateLimitsMap;
@@ -165,6 +186,22 @@ export function checkRateLimit(
         ? 0
         : Math.max(0, tightestRemaining - 1),
   };
+}
+
+/**
+ * Best-effort client address, used for the `auth*` scopes.
+ *
+ * Every header here can be spoofed by the caller, so treat the value as a
+ * hint. It only needs to be stable enough to stop a single script from
+ * sending hundreds of mails, not to identify a person.
+ */
+export function clientIp(req: Request): string {
+  const first = (value: string | null) => value?.split(',')[0]?.trim() || null;
+  return (
+    first(req.headers.get('x-forwarded-for')) ??
+    first(req.headers.get('x-real-ip')) ??
+    'unknown'
+  );
 }
 
 /** Test-only hook — clears all buckets between test cases. */

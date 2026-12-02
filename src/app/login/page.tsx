@@ -92,13 +92,22 @@ function LoginInner() {
               onChange={(e) => setEmail(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
               placeholder="ty@example.com"
+              autoComplete="email"
             />
           </div>
         </label>
 
         <label className="block space-y-2">
-          <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
-            {t('auth.password')}
+          <span className="flex items-center justify-between gap-2">
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+              {t('auth.password')}
+            </span>
+            <Link
+              href="/forgot-password"
+              className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:underline"
+            >
+              {t('auth.forgotPassword')}
+            </Link>
           </span>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
             <KeyRound size={14} className="text-ink-muted" />
@@ -108,6 +117,7 @@ function LoginInner() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="flex-1 bg-transparent text-sm text-ink outline-none"
+              autoComplete="current-password"
             />
           </div>
         </label>
