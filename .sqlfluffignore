@@ -1,2 +1,15 @@
+# Ignorowane katalogi — oryginalne wpisy (NIE usuwać, bo sqlfluff zacznie
+# lintować migracje i zgłosi te same fałszywe błędy PRS w plikach, które ją
+# interesują tylko dlatego, że zawierają PL/pgSQL):
 supabase/migrations/
 .superdesigner/
+
+# Skrypty administracyjne: całe ciało to jeden blok PL/pgSQL (DO $$ … $$),
+# uruchamiany ręcznie w SQL Editorze Supabase przy nadawaniu/odbieraniu
+# rangi admina. sqlfluff nie ma gramatyki dla tej konstrukcji, więc jego
+# ewaluacja tych plików jest zawsze fałszywie dodatnia (flaguje `:=`,
+# `IF … THEN`, `END IF`, `EXCEPTION WHEN …`, `IF NOT FOUND` itd.).
+#
+# Realną walidację PL/pgSQL robi plpgsql_check — patrz komentarz w .sqlfluff.
+supabase/admin-grant.sql
+supabase/admin-revoke.sql

@@ -1,3 +1,24 @@
 [sqlfluff]
 dialect = postgres
 templater = raw
+
+# PRS = parse errors. sqlfluff nie potrafi w pełni sparsować:
+#   • PL/pgSQL — bloki DO $$ … $$, funkcje SECURITY DEFINER z kontrolą
+#     przepływu (IF / EXCEPTION / FOUND), `:=`, `END IF`, `IF NOT FOUND`,
+#   • konstrukcji Supabase — `auth.uid()` w politykach i funkcjach,
+#   • GRANT/REVOKE do ról: anon, authenticated, service_role.
+#
+# Na skutek rozjechanej hierarchii AST flaguje jako błędy także sąsiednie,
+# poprawne linie — np. `ALTER TABLE … ENABLE RLS`, `REVOKE … FROM anon`,
+# `SET search_path = ''`, `CREATE POLICY … USING (…)`. PostgreSQL akceptuje
+# wszystkie te konstrukcje.
+#
+# Wyłączenie PRS celowo NIE osłabia bezpieczeństwa: `REVOKE ALL ON FUNCTION
+# … FROM public` i `SET search_path = ''` w funkcjach SECURITY DEFINER
+# pozostają w kodzie — to wymagane utwardzenia (Supabase linter 0029).
+#
+# Do realnej walidacji PL/pgSQL używaj rozszerzenia plpgsql_check w SQL
+# Editorze Supabase (https://github.com/okbob/plpgsql_check):
+#   create extension if not exists plpgsql_check;
+#   select * from plpgsql_check_function('public.is_current_user_admin');
+exclude_rules = PRS
