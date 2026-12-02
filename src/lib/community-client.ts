@@ -163,6 +163,21 @@ export function timeAgo(iso: string, language: Language): string {
   return `${d} d`;
 }
 
+/**
+ * Normalizuje wynik `select` z Supabase do rekordu (albo `null`).
+ *
+ * Bez wygenerowanych typów bazy (`database.types.ts`) i przy `select`
+ * zbudowanym z dynamicznego stringa Supabase nie potrafi wywnioskować
+ * kształtu wiersza i zwraca `data` jako `GenericStringError`
+ * (`{ error: true } & String`). Rzutowanie takiego typu wprost
+ * (`as Record<string, unknown>`) kończy się błędem TS2352 przy
+ * `next build`, więc przechodzimy przez `unknown` pod guardem na obiekt.
+ */
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== 'object') return null;
+  return value as Record<string, unknown>;
+}
+
 function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -746,26 +761,29 @@ export async function fetchPublicProfile(
       data: { user: viewer },
     } = await supabase.auth.getUser();
 
-    let data: Record<string, unknown> | null = null;
-    let error: { message: string } | null = null;
-
+    // Pełny select; `asRecord` normalizuje wynik, bo bez wygenerowanych
+    // typów bazy Supabase zwraca `data` jako `GenericStringError`.
     const full = await supabase
       .from('profiles')
       .select(PROFILE_FIELDS_FULL)
       .eq('id', userId)
       .maybeSingle();
-    data = (full.data as Record<string, unknown> | null) ?? null;
-    error = full.error;
 
-    if (error || !data) {
+    let data = asRecord(full.data);
+
+    // Fallback na pola z `0001`, gdy pełny select trafił w brakującą
+    // kolumnę (nieuruchomiona migracja) albo nic nie zwrócił.
+    if (full.error || !data) {
       const basic = await supabase
         .from('profiles')
         .select(PROFILE_FIELDS_BASIC)
         .eq('id', userId)
         .maybeSingle();
-      if (basic.error || !basic.data) return null;
-      data = basic.data as Record<string, unknown>;
+      if (basic.error) return null;
+      data = asRecord(basic.data);
     }
+
+    if (!data) return null;
 
     const asArray = <T>(value: unknown): T[] =>
       Array.isArray(value) ? (value as T[]) : [];
