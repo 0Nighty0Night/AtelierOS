@@ -576,16 +576,6 @@ export default function SettingsPage() {
 
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
-          <Lock size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
-            {t('settings.password')}
-          </h2>
-        </div>
-        <ChangePasswordForm />
-      </section>
-
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="flex items-center gap-2">
           <Palette size={16} className="text-primary" strokeWidth={1.75} />
           <h2 className="font-serif text-2xl text-ink">{t('settings.theme')}</h2>
         </div>
@@ -736,6 +726,16 @@ export default function SettingsPage() {
             })}
           </div>
         </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Lock size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('settings.password')}
+          </h2>
+        </div>
+        <ChangePasswordForm />
       </section>
 
       <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
