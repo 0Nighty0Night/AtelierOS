@@ -6,8 +6,47 @@ import { Chrome, KeyRound, Mail, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { PENDING_KEY } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 type ResendState = 'idle' | 'sending' | 'sent';
+
+/**
+ * Mapowanie stabilnych kodów z `/api/auth/register` oraz
+ * `/api/auth/resend-confirmation` na klucze i18n. Nieznany kod kończy się
+ * generykiem `auth.registerFailed` — lepiej pokazać ogólny komunikat niż
+ * polski tekst z backendu.
+ */
+function mapRegisterApiCode(code: string | undefined): TranslationKey {
+  switch (code) {
+    case 'rate_limited':
+      return 'auth.rateLimited';
+    case 'invalid_input':
+      return 'auth.registerInvalidInput';
+    case 'invalid_email':
+      return 'auth.emailInvalid';
+    case 'email_exists':
+      return 'auth.emailAlreadyExists';
+    case 'send_failed':
+      return 'auth.emailSendFailed';
+    case 'unavailable':
+      return 'auth.serviceUnavailable';
+    default:
+      return 'auth.registerFailed';
+  }
+}
+
+/**
+ * Fallback dla surowych komunikatów z Supabase Auth (ścieżka Google OAuth
+ * zwraca `error.message` bezpośrednio). Ten tekst jest w języku
+ * skonfigurowanym w projekcie Supabase — nigdy nie pokazujemy go wprost.
+ */
+function mapAuthErrorToKey(rawMessage: string): TranslationKey {
+  const msg = rawMessage.toLowerCase();
+  if (msg.includes('rate limit') || msg.includes('too many')) {
+    return 'auth.rateLimited';
+  }
+  return 'auth.registerFailed';
+}
 
 export default function RegisterPage() {
   const { t } = useI18n();
@@ -16,23 +55,23 @@ export default function RegisterPage() {
   const [password2, setPassword2] = useState('');
   const [geminiKey, setGeminiKey] = useState('');
   const [showKeyHelp, setShowKeyHelp] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
+  const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
   const [resendState, setResendState] = useState<ResendState>('idle');
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    setSuccess(null);
+    setErrorKey(null);
+    setSent(false);
     setResendState('idle');
 
     if (password !== password2) {
-      setError(t('auth.passwordMismatch'));
+      setErrorKey('auth.passwordMismatch');
       return;
     }
     if (password.length < 8) {
-      setError(t('auth.passwordTooShort'));
+      setErrorKey('auth.passwordTooShort');
       return;
     }
 
@@ -51,7 +90,7 @@ export default function RegisterPage() {
       });
     } catch {
       sessionStorage.removeItem(PENDING_KEY);
-      setError(t('auth.registerFailed'));
+      setErrorKey('auth.registerFailed');
       setLoading(false);
       return;
     }
@@ -59,24 +98,24 @@ export default function RegisterPage() {
     if (!res.ok) {
       sessionStorage.removeItem(PENDING_KEY);
       if (res.status === 429) {
-        setError(t('auth.rateLimited'));
+        setErrorKey('auth.rateLimited');
         setLoading(false);
         return;
       }
       const payload = (await res.json().catch(() => ({}))) as {
         error?: string;
       };
-      setError(payload.error ?? t('auth.registerFailed'));
+      setErrorKey(mapRegisterApiCode(payload.error));
       setLoading(false);
       return;
     }
 
-    setSuccess(t('auth.emailConfirmSent'));
+    setSent(true);
     setLoading(false);
   }
 
   async function resend() {
-    setError(null);
+    setErrorKey(null);
     setResendState('sending');
 
     try {
@@ -87,7 +126,7 @@ export default function RegisterPage() {
       });
 
       if (res.status === 429) {
-        setError(t('auth.rateLimited'));
+        setErrorKey('auth.rateLimited');
         setResendState('idle');
         return;
       }
@@ -96,20 +135,20 @@ export default function RegisterPage() {
         const payload = (await res.json().catch(() => ({}))) as {
           error?: string;
         };
-        setError(payload.error ?? t('auth.registerFailed'));
+        setErrorKey(mapRegisterApiCode(payload.error));
         setResendState('idle');
         return;
       }
 
       setResendState('sent');
     } catch {
-      setError(t('auth.registerFailed'));
+      setErrorKey('auth.registerFailed');
       setResendState('idle');
     }
   }
 
   async function google() {
-    setError(null);
+    setErrorKey(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -117,7 +156,7 @@ export default function RegisterPage() {
         redirectTo: `${window.location.origin}/auth/callback?next=/stats`,
       },
     });
-    if (error) setError(error.message);
+    if (error) setErrorKey(mapAuthErrorToKey(error.message));
   }
 
   return (
@@ -256,11 +295,13 @@ export default function RegisterPage() {
           </div>
         )}
 
-        {error && <p className="text-xs text-accent">{error}</p>}
+        {errorKey && <p className="text-xs text-accent">{t(errorKey)}</p>}
 
-        {success && (
+        {sent && (
           <div className="space-y-2">
-            <p className="text-xs text-primary">{success}</p>
+            <p className="text-xs text-primary">
+              {t('auth.emailConfirmSent')}
+            </p>
             {resendState === 'sent' ? (
               <p className="text-xs text-ink-muted">{t('auth.resendSent')}</p>
             ) : (

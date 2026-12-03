@@ -437,6 +437,15 @@ const en = {
   'auth.emailConfirmSent':
     'Account created. Check your inbox and click the confirmation link.',
   'auth.registerFailed': 'Could not create the account. Please try again.',
+  'auth.registerInvalidInput':
+    'Invalid email or password (min. 8 characters).',
+  'auth.emailInvalid': 'Invalid email address.',
+  'auth.emailAlreadyExists':
+    'An account with this email already exists. Sign in or reset your password.',
+  'auth.emailSendFailed':
+    'Could not send the email. Try again in a few minutes.',
+  'auth.serviceUnavailable':
+    'Service is temporarily unavailable. Try again later.',
   'auth.resend': 'Resend the confirmation email',
   'auth.resending': 'Sending…',
   'auth.resendSent':
@@ -449,6 +458,11 @@ const en = {
   'auth.forgotSending': 'Sending…',
   'auth.forgotSent':
     'If that address has an account, the reset link is on its way.',
+  'auth.forgotInvalidEmail': 'Invalid email address.',
+  'auth.forgotUnavailable':
+    'Password reset is temporarily unavailable. Try again later.',
+  'auth.forgotSendFailed':
+    'Could not send the email. Try again in a few minutes.',
   'auth.resetTitle': 'Set a new password',
   'auth.resetSubtitle': 'Choose a new password for your account.',
   'auth.resetVerifying': 'Checking the link…',

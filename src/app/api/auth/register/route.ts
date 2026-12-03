@@ -64,7 +64,7 @@ export async function POST(req: Request) {
   const limit = checkRateLimit('authRegister', clientIp(req));
   if (!limit.ok) {
     return NextResponse.json(
-      { error: 'Zbyt wiele prób rejestracji. Spróbuj ponownie za kilka minut.' },
+      { error: 'rate_limited' },
       {
         status: 429,
         headers: { 'Retry-After': String(limit.retryAfterSeconds) },
@@ -74,10 +74,7 @@ export async function POST(req: Request) {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Nieprawidłowy e-mail lub hasło (min. 8 znaków).' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'invalid_input' }, { status: 400 });
   }
 
   const { email, password } = parsed.data;
@@ -88,10 +85,7 @@ export async function POST(req: Request) {
     admin = createAdminSupabaseClient();
   } catch (err) {
     console.error('[register] admin client unavailable', err);
-    return NextResponse.json(
-      { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'unavailable' }, { status: 500 });
   }
 
   // --- 1) Sprawdzenie, czy konto już istnieje -------------------------
@@ -109,10 +103,7 @@ export async function POST(req: Request) {
   const lookup = await findUserByEmail(admin, email);
   if (lookup.error) {
     console.error('[register] findUserByEmail failed', lookup.error);
-    return NextResponse.json(
-      { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'unavailable' }, { status: 500 });
   }
 
   const existingUser = lookup.user;
@@ -120,13 +111,7 @@ export async function POST(req: Request) {
   if (existingUser) {
     if (existingUser.email_confirmed_at) {
       // Konto potwierdzone — nie dotykamy hasła. Kierujemy na login / reset.
-      return NextResponse.json(
-        {
-          error:
-            'Konto z tym adresem już istnieje. Zaloguj się albo użyj „Nie pamiętam hasła”.',
-        },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: 'email_exists' }, { status: 400 });
     }
 
     // Konto istnieje, ale niepotwierdzone — traktujemy ponowną rejestrację
@@ -138,10 +123,7 @@ export async function POST(req: Request) {
     );
     if (updateErr) {
       console.error('[register] updateUserById failed', updateErr);
-      return NextResponse.json(
-        { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'unavailable' }, { status: 500 });
     }
 
     const { data: linkData, error: linkErr } =
@@ -154,10 +136,7 @@ export async function POST(req: Request) {
     const token = linkData?.properties?.hashed_token;
     if (linkErr || !token) {
       console.error('[register] generateLink(magiclink) failed', linkErr);
-      return NextResponse.json(
-        { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
-        { status: 500 }
-      );
+      return NextResponse.json({ error: 'unavailable' }, { status: 500 });
     }
 
     const link =
@@ -169,13 +148,7 @@ export async function POST(req: Request) {
     } catch (err) {
       // Konto istniało wcześniej — NIE kasujemy go przy błędzie mailera.
       console.error('[register] sendConfirmEmail failed (existing)', err);
-      return NextResponse.json(
-        {
-          error:
-            'Nie udało się wysłać maila potwierdzającego. Spróbuj ponownie później.',
-        },
-        { status: 502 }
-      );
+      return NextResponse.json({ error: 'send_failed' }, { status: 502 });
     }
 
     return NextResponse.json({ ok: true });
@@ -196,13 +169,7 @@ export async function POST(req: Request) {
 
   if (error || !token || !userId) {
     // Nie zdradzamy, czy adres już istnieje w bazie.
-    return NextResponse.json(
-      {
-        error:
-          'Nie udało się utworzyć konta. Spróbuj się zalogować, wysłać link ponownie albo zresetować hasło.',
-      },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'create_failed' }, { status: 400 });
   }
 
   const link =
@@ -216,13 +183,7 @@ export async function POST(req: Request) {
     // tym samym adresem — usuwamy je. (Endpoint resend tego NIE robi.)
     await admin.auth.admin.deleteUser(userId).catch(() => {});
     console.error('[register] sendConfirmEmail failed', err);
-    return NextResponse.json(
-      {
-        error:
-          'Nie udało się wysłać maila potwierdzającego. Spróbuj ponownie później.',
-      },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: 'send_failed' }, { status: 502 });
   }
 
   return NextResponse.json({ ok: true });

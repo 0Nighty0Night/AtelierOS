@@ -32,12 +32,16 @@ const Body = z.object({
  *    e-mail (standardowy flow passwordless).
  *  - Callback (`src/app/auth/callback/route.ts`) już akceptuje typ
  *    `magiclink` w unii `verifyOtp`.
+ *
+ * Pole `error` w odpowiedzi zawiera stabilne kody (`rate_limited`,
+ * `invalid_email`, `unavailable`, `send_failed`), a nie gotowe komunikaty —
+ * tłumaczenie odbywa się po stronie klienta przez słowniki i18n.
  */
 export async function POST(req: Request) {
   const limit = checkRateLimit('authResend', clientIp(req));
   if (!limit.ok) {
     return NextResponse.json(
-      { error: 'Zbyt wiele prób. Spróbuj ponownie za kilka minut.' },
+      { error: 'rate_limited' },
       {
         status: 429,
         headers: { 'Retry-After': String(limit.retryAfterSeconds) },
@@ -47,10 +51,7 @@ export async function POST(req: Request) {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Nieprawidłowy adres e-mail.' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'invalid_email' }, { status: 400 });
   }
 
   const { email } = parsed.data;
@@ -61,10 +62,7 @@ export async function POST(req: Request) {
     admin = createAdminSupabaseClient();
   } catch (err) {
     console.error('[resend-confirmation] admin client unavailable', err);
-    return NextResponse.json(
-      { error: 'Wysyłka jest chwilowo niedostępna. Spróbuj później.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'unavailable' }, { status: 500 });
   }
 
   // `magiclink` na istniejące konto zwraca świeży token (i unieważnia
@@ -87,10 +85,7 @@ export async function POST(req: Request) {
   } catch (err) {
     // Błąd infrastruktury, nie informacja o koncie — można go pokazać.
     console.error('[resend-confirmation] sendConfirmEmail failed', err);
-    return NextResponse.json(
-      { error: 'Nie udało się wysłać maila. Spróbuj ponownie za kilka minut.' },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: 'send_failed' }, { status: 502 });
   }
 
   return NextResponse.json({ ok: true });

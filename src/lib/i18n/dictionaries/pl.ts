@@ -435,6 +435,15 @@ export const plDictionary: Dictionary = {
   'auth.emailConfirmSent':
     'Konto utworzone. Sprawdź skrzynkę i kliknij link potwierdzający.',
   'auth.registerFailed': 'Nie udało się utworzyć konta. Spróbuj ponownie.',
+  'auth.registerInvalidInput':
+    'Nieprawidłowy e-mail lub hasło (min. 8 znaków).',
+  'auth.emailInvalid': 'Nieprawidłowy adres e-mail.',
+  'auth.emailAlreadyExists':
+    'Konto z tym adresem już istnieje. Zaloguj się albo zresetuj hasło.',
+  'auth.emailSendFailed':
+    'Nie udało się wysłać maila. Spróbuj ponownie za kilka minut.',
+  'auth.serviceUnavailable':
+    'Usługa jest chwilowo niedostępna. Spróbuj później.',
   'auth.resend': 'Wyślij link ponownie',
   'auth.resending': 'Wysyłam…',
   'auth.resendSent':
@@ -447,6 +456,11 @@ export const plDictionary: Dictionary = {
   'auth.forgotSending': 'Wysyłam…',
   'auth.forgotSent':
     'Jeśli ten adres ma konto, link do resetu jest w drodze.',
+  'auth.forgotInvalidEmail': 'Nieprawidłowy adres e-mail.',
+  'auth.forgotUnavailable':
+    'Reset hasła jest chwilowo niedostępny. Spróbuj później.',
+  'auth.forgotSendFailed':
+    'Nie udało się wysłać maila. Spróbuj ponownie za kilka minut.',
   'auth.resetTitle': 'Ustaw nowe hasło',
   'auth.resetSubtitle': 'Wybierz nowe hasło do swojego konta.',
   'auth.resetVerifying': 'Sprawdzam link…',
