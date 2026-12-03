@@ -55,6 +55,7 @@ export default function RegisterPage() {
   const [password2, setPassword2] = useState('');
   const [geminiKey, setGeminiKey] = useState('');
   const [showKeyHelp, setShowKeyHelp] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [errorKey, setErrorKey] = useState<TranslationKey | null>(null);
   const [sent, setSent] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -66,6 +67,10 @@ export default function RegisterPage() {
     setSent(false);
     setResendState('idle');
 
+    if (!acceptedTerms) {
+      setErrorKey('auth.mustAcceptTerms');
+      return;
+    }
     if (password !== password2) {
       setErrorKey('auth.passwordMismatch');
       return;
@@ -267,6 +272,13 @@ export default function RegisterPage() {
               placeholder={t('auth.geminiKeyPlaceholder')}
             />
           </div>
+          {/* Krótki, stały komunikat pod polem — użytkownik ma wiedzieć
+              od razu, że klucz jest szyfrowany, do czego służy i że może
+              go w każdej chwili usunąć w Ustawieniach. Bez tego zdania
+              pole „Gemini API key” prosi o wrażliwy sekret bez kontekstu. */}
+          <p className="text-[11px] leading-relaxed text-ink-muted">
+            {t('auth.geminiKeyNotice')}
+          </p>
         </label>
 
         {showKeyHelp && (
@@ -294,6 +306,38 @@ export default function RegisterPage() {
             <p className="mt-2">{t('auth.geminiKeyHelpNote')}</p>
           </div>
         )}
+
+        {/* Wymagana zgoda na regulamin i politykę prywatności — RODO.
+            Linki otwieramy w nowej karcie, żeby użytkownik nie tracił
+            wypełnionego formularza. */}
+        <label className="flex items-start gap-2 text-xs leading-relaxed text-ink-muted">
+          <input
+            type="checkbox"
+            checked={acceptedTerms}
+            onChange={(e) => setAcceptedTerms(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-[var(--c-primary)]"
+          />
+          <span>
+            {t('auth.acceptTermsBefore')}{' '}
+            <Link
+              href="/terms"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline underline-offset-2"
+            >
+              {t('auth.termsLink')}
+            </Link>{' '}
+            {t('auth.and')}{' '}
+            <Link
+              href="/privacy"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline underline-offset-2"
+            >
+              {t('auth.privacyLink')}
+            </Link>
+          </span>
+        </label>
 
         {errorKey && <p className="text-xs text-accent">{t(errorKey)}</p>}
 

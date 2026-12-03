@@ -9,11 +9,16 @@ import { useI18n } from '@/lib/i18n/context';
 // src/lib/supabase/middleware.ts. Jeśli dodajesz tu nową ścieżkę, dodaj
 // ją też tam — inaczej middleware zablokuje stronę po stronie serwera
 // i użytkownik nigdy nie zobaczy tego, co `AuthGate` by przepuścił.
+//
+// `/privacy` i `/terms` — publiczne (RODO): użytkownik musi móc przeczytać
+// dokumenty przed rejestracją, także bez konta.
 const PUBLIC_PREFIXES = [
   '/login',
   '/register',
   '/forgot-password',
   '/reset-password',
+  '/privacy',
+  '/terms',
   '/auth',
 ];
 

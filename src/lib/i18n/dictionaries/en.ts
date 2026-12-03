@@ -434,6 +434,8 @@ const en = {
   'auth.geminiKeyHelpStep5': 'Paste it here or later in Settings.',
   'auth.geminiKeyHelpNote':
     "The key is encrypted server-side — it never reaches another device's browser.",
+  'auth.geminiKeyNotice':
+    'Encrypted server-side and used only by the AI mentor. You can remove it at any time in Settings. You are responsible for your own usage limits and costs at the provider.',
   'auth.emailConfirmSent':
     'Account created. Check your inbox and click the confirmation link.',
   'auth.registerFailed': 'Could not create the account. Please try again.',
@@ -473,6 +475,12 @@ const en = {
   'auth.resetFailed': 'Could not change the password. Try again.',
   'auth.backToLogin': 'Back to sign in',
   'auth.errorAuth': 'Could not sign in. Try again.',
+  'auth.acceptTermsBefore': 'I have read and accept the',
+  'auth.termsLink': 'Terms of Service',
+  'auth.privacyLink': 'Privacy Policy',
+  'auth.and': 'and',
+  'auth.mustAcceptTerms':
+    'Please accept the Terms of Service and Privacy Policy to create an account.',
   'authGate.loading': 'Loading…',
 
   // ---- Day system animations ----
@@ -703,6 +711,11 @@ const en = {
   // ---- Badges ----
   'badge.admin': 'Admin',
   'badge.banned': 'Banned',
+
+  // ---- Legal (RODO / Regulamin) ----
+  'legal.privacyTitle': 'Privacy Policy',
+  'legal.termsTitle': 'Terms of Service',
+  'legal.backToApp': 'Back to the app',
 };
 
 export type Dictionary = { [K in keyof typeof en]: string };

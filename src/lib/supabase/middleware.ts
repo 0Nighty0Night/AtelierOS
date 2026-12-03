@@ -45,11 +45,15 @@ export async function updateSession(request: NextRequest) {
   //
   //   /forgot-password — publiczny formularz resetu (link z ekranu logowania)
   //   /reset-password  — ląduje tu link z maila (token_hash=…&type=recovery)
+  //   /privacy         — polityka prywatności (RODO, musi być przed rejestracją)
+  //   /terms           — regulamin (RODO, musi być przed rejestracją)
   const isPublic =
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
     pathname.startsWith('/forgot-password') ||
     pathname.startsWith('/reset-password') ||
+    pathname.startsWith('/privacy') ||
+    pathname.startsWith('/terms') ||
     pathname.startsWith('/auth');
   const isApi = pathname.startsWith('/api');
 

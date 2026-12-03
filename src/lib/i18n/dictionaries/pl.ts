@@ -432,6 +432,8 @@ export const plDictionary: Dictionary = {
   'auth.geminiKeyHelpStep5': 'Wklej go tutaj lub później w Ustawieniach.',
   'auth.geminiKeyHelpNote':
     'Klucz jest szyfrowany po stronie serwera — nigdy nie trafi do przeglądarki innego urządzenia.',
+  'auth.geminiKeyNotice':
+    'Szyfrowany po stronie serwera, używany wyłącznie przez mentora AI. Możesz go usunąć w każdej chwili w Ustawieniach. Odpowiadasz za własne limity i koszty u dostawcy.',
   'auth.emailConfirmSent':
     'Konto utworzone. Sprawdź skrzynkę i kliknij link potwierdzający.',
   'auth.registerFailed': 'Nie udało się utworzyć konta. Spróbuj ponownie.',
@@ -472,6 +474,12 @@ export const plDictionary: Dictionary = {
   'auth.resetFailed': 'Nie udało się zmienić hasła. Spróbuj ponownie.',
   'auth.backToLogin': 'Wróć do logowania',
   'auth.errorAuth': 'Nie udało się zalogować. Spróbuj ponownie.',
+  'auth.acceptTermsBefore': 'Przeczytałem i akceptuję',
+  'auth.termsLink': 'Regulamin',
+  'auth.privacyLink': 'Politykę prywatności',
+  'auth.and': 'oraz',
+  'auth.mustAcceptTerms':
+    'Aby utworzyć konto, zaakceptuj Regulamin i Politykę prywatności.',
   'authGate.loading': 'Ładowanie…',
 
   // ---- Day system animations ----
@@ -701,4 +709,9 @@ export const plDictionary: Dictionary = {
   // ---- Badges ----
   'badge.admin': 'Admin',
   'badge.banned': 'Ban',
+
+  // ---- Legal (RODO / Regulamin) ----
+  'legal.privacyTitle': 'Polityka prywatności',
+  'legal.termsTitle': 'Regulamin',
+  'legal.backToApp': 'Wróć do aplikacji',
 };

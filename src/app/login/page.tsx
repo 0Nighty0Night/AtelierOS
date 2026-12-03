@@ -163,6 +163,24 @@ function LoginInner() {
           {t('auth.register')}
         </Link>
       </p>
+
+      {/* Linki do dokumentów prawnych — wymagane przez RODO, muszą być
+          widoczne dla każdego użytkownika, w tym dla tych bez konta. */}
+      <p className="border-t border-line pt-4 text-center text-xs text-ink-muted">
+        <Link
+          href="/terms"
+          className="text-primary underline underline-offset-2"
+        >
+          {t('legal.termsTitle')}
+        </Link>
+        <span className="px-2">·</span>
+        <Link
+          href="/privacy"
+          className="text-primary underline underline-offset-2"
+        >
+          {t('legal.privacyTitle')}
+        </Link>
+      </p>
     </div>
   );
 }
