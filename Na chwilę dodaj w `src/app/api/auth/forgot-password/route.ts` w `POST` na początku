@@ -1,0 +1,7 @@
+console.log('[env-check]', {
+  NODE_ENV: process.env.NODE_ENV,
+  SMTP_HOST: process.env.SMTP_HOST,
+  SMTP_PORT: process.env.SMTP_PORT,
+  hasUser: Boolean(process.env.SMTP_USER),
+  hasPass: Boolean(process.env.SMTP_PASS),
+});
