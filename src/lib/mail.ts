@@ -1,5 +1,26 @@
 import nodemailer from 'nodemailer';
 
+/**
+ * Transport SMTP.
+ *
+ * Domyślnie celuje w Mailpit (127.0.0.1:1025) — wyłącznie dev.
+ *
+ * Produkcja: Brevo (https://brevo.com).
+ *   SMTP_HOST = smtp-relay.brevo.com
+ *   SMTP_PORT = 587            — STARTTLS (najczęstszy wybór)
+ *               465            — SSL od pierwszej ramki
+ *               2525           — alternatywny port Brevo, gdy blokują 587
+ *   SMTP_USER = <login SMTP z panelu Brevo>     // nie e-mail, osobny login
+ *   SMTP_PASS = <klucz SMTP z panelu Brevo>     // osobny klucz, nie hasło
+ *   MAIL_FROM = "Atelier OS <no-reply@twoja-domena.pl>"
+ *     // Domena musi być zweryfikowana u Brevo (SPF + DKIM w DNS).
+ *     // Sam adres nadawcy musi być dodany jako „verified sender” albo
+ *     // należeć do zweryfikowanej domeny. Domyślny `no-reply@atelier.local`
+ *     // zostanie odrzucony przez Brevo (5xx / sender not verified).
+ *
+ * `secure: port === 465` — 587 i 2525 używają STARTTLS (nodemailer negocjuje
+ * go sam przy `secure: false`), 465 wymaga TLS od razu od pierwszej ramki.
+ */
 const port = Number(process.env.SMTP_PORT ?? 1025);
 
 const transport = nodemailer.createTransport({

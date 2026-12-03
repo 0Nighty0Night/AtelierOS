@@ -49,6 +49,100 @@ export async function POST(req: Request) {
     );
   }
 
+  // --- 1) Sprawdzenie, czy konto już istnieje -------------------------
+  //
+  // `generateLink({ type: 'signup' })` na istniejący adres zwraca błąd, ale
+  // nie mówi, czy konto jest potwierdzone, czy nie. Sprawdzamy to jawnie,
+  // żeby:
+  //   - niepotwierdzonym kontom zaktualizować hasło i wysłać maila powtórnie
+  //     (dziś traciły hasło z drugiej próby i dostawały mylące 400),
+  //   - potwierdzonym NIE zmieniać hasła po cichu — to byłby obejściowy
+  //     reset hasła; do tego jest tylko `/forgot-password`.
+  //
+  // `getUserByEmail` zwraca 404 dla nieistniejącego adresu — to traktujemy
+  // jako „nie ma konta, można rejestrować nowe”.
+  const lookup = await admin.auth.admin.getUserByEmail(email);
+  const lookupErr = lookup.error;
+  const isNotFound =
+    lookupErr != null &&
+    (lookupErr.status === 404 || /not.?found/i.test(lookupErr.message));
+
+  if (lookupErr && !isNotFound) {
+    console.error('[register] getUserByEmail failed', lookupErr);
+    return NextResponse.json(
+      { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
+      { status: 500 }
+    );
+  }
+
+  const existingUser = lookup.data?.user ?? null;
+
+  if (existingUser) {
+    if (existingUser.email_confirmed_at) {
+      // Konto potwierdzone — nie dotykamy hasła. Kierujemy na login / reset.
+      return NextResponse.json(
+        {
+          error:
+            'Konto z tym adresem już istnieje. Zaloguj się albo użyj „Nie pamiętam hasła”.',
+        },
+        { status: 400 }
+      );
+    }
+
+    // Konto istnieje, ale niepotwierdzone — traktujemy ponowną rejestrację
+    // jak reset hasła na koncie „w zawieszeniu”: ustawiamy nowe hasło i
+    // wysyłamy świeży link (magiclink, tak jak w resend).
+    const { error: updateErr } = await admin.auth.admin.updateUserById(
+      existingUser.id,
+      { password }
+    );
+    if (updateErr) {
+      console.error('[register] updateUserById failed', updateErr);
+      return NextResponse.json(
+        { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
+        { status: 500 }
+      );
+    }
+
+    const { data: linkData, error: linkErr } =
+      await admin.auth.admin.generateLink({
+        type: 'magiclink',
+        email,
+        options: { redirectTo: `${origin}${NEXT_PATH}` },
+      });
+
+    const token = linkData?.properties?.hashed_token;
+    if (linkErr || !token) {
+      console.error('[register] generateLink(magiclink) failed', linkErr);
+      return NextResponse.json(
+        { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
+        { status: 500 }
+      );
+    }
+
+    const link =
+      `${origin}/auth/callback?token_hash=${encodeURIComponent(token)}` +
+      `&type=magiclink&next=${encodeURIComponent(NEXT_PATH)}`;
+
+    try {
+      await sendConfirmEmail(email, link);
+    } catch (err) {
+      // Konto istniało wcześniej — NIE kasujemy go przy błędzie mailera.
+      console.error('[register] sendConfirmEmail failed (existing)', err);
+      return NextResponse.json(
+        {
+          error:
+            'Nie udało się wysłać maila potwierdzającego. Spróbuj ponownie później.',
+        },
+        { status: 502 }
+      );
+    }
+
+    return NextResponse.json({ ok: true });
+  }
+
+  // --- 2) Nowe konto --------------------------------------------------
+  //
   // Tworzy konto (niepotwierdzone) i zwraca token, ale NIC nie wysyła.
   const { data, error } = await admin.auth.admin.generateLink({
     type: 'signup',
