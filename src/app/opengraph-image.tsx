@@ -1,15 +1,25 @@
 import { ImageResponse } from 'next/og';
 
 /**
- * Dynamiczny obraz Open Graph dla całej aplikacji.
+ * Dynamiczny obraz Open Graph (auto-generowany przez Next na podstawie
+ * pliku). Next dokłada w HTML:
+ *   <meta property="og:image"      content="/opengraph-image?…" />
+ *   <meta name="twitter:image"     content="/opengraph-image?…" />
  *
- * Next auto-generuje na jego podstawie:
- *   <meta property="og:image"       content="/opengraph-image?…" />
- *   <meta name="twitter:image"      content="/opengraph-image?…" />
+ * Renderuje to Satori (`next/og` → `ImageResponse`). Satori wymaga, żeby
+ * KAŻDY element z więcej niż jednym dzieckiem miał jawny
+ * `display: 'flex'` (albo 'contents'/'none'). Jeżeli tego brakuje,
+ * prerender wywala się komunikatem:
  *
- * Dzięki temu `generateMetadata()` w layout.tsx nie musi ręcznie
- * wskazywać URL obrazka — wystarczy ustawić `openGraph.title/description`
- * i `twitter.card`.
+ *   Expected <div> to have explicit "display: flex", "display: contents",
+ *   or "display: none" if it has more than one child node.
+ *
+ * W tej wersji:
+ *  - nie używamy <span> (tylko <div>, każdy z `display: 'flex'`),
+ *  - nie używamy <br /> (każda linia to osobny <div>),
+ *  - każdy <div> ma jawny `display: 'flex'` (nawet te z jednym dzieckiem),
+ *  - wszystkie dzieci kontenera mają własny `display`, co eliminuje
+ *    jakąkolwiek niejednoznaczność dla Satory.
  */
 export const runtime = 'nodejs';
 export const alt = 'Atelier OS — artistic development hub';
@@ -21,22 +31,23 @@ export default async function Image() {
     (
       <div
         style={{
-          width: '100%',
-          height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          justifyContent: 'center',
+          width: '100%',
+          height: '100%',
           alignItems: 'center',
+          justifyContent: 'center',
           padding: '80px',
-          textAlign: 'center',
           background:
             'linear-gradient(135deg, #1c1a17 0%, #2a2521 60%, #3a2f27 100%)',
           color: '#f5f3ef',
           fontFamily: 'serif',
+          textAlign: 'center',
         }}
       >
         <div
           style={{
+            display: 'flex',
             fontSize: 28,
             letterSpacing: '0.4em',
             textTransform: 'uppercase',
@@ -48,19 +59,28 @@ export default async function Image() {
         </div>
         <div
           style={{
+            display: 'flex',
             fontSize: 76,
-            marginTop: 32,
             fontWeight: 500,
+            marginTop: 32,
             lineHeight: 1.1,
-            maxWidth: 900,
           }}
         >
           Your artistic
-          <br />
+        </div>
+        <div
+          style={{
+            display: 'flex',
+            fontSize: 76,
+            fontWeight: 500,
+            lineHeight: 1.1,
+          }}
+        >
           development hub
         </div>
         <div
           style={{
+            display: 'flex',
             fontSize: 26,
             marginTop: 32,
             opacity: 0.75,
