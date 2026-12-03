@@ -1,38 +1,9 @@
-# deps
-node_modules/
-.bun/
-
-# next
-.next/
-out/
-build/
-
-# env
-.env
-.env*.local
-!.env*.example
-
-# ts
-*.tsbuildinfo
-
-# logs
-*.log
-
-# local
-.DS_Store
-.vite/
-.turbo/
-.supabase/
-.eslintcache
-
-# editor
-.vscode/
-.idea/
-.claude/
-
-# tests
-coverage/
-test-results/
-playwright-report/
-playwright/.cache/
-.aider*
+# ── SMTP / Brevo ─────────────────────────────────────────────────────────
+# Panel Brevo → SMTP & API → SMTP. SMTP_USER to osobny login SMTP
+# (zwykle kończy się @smtp-brevo.com), NIE e-mail do logowania do panelu.
+# SMTP_PASS to osobny klucz SMTP, a nie hasło do panelu.
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=
+SMTP_PASS=
+MAIL_FROM="Atelier OS <no-reply@twoja-zweryfikowana-domena.pl>"
