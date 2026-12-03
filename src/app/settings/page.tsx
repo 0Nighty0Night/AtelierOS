@@ -10,6 +10,7 @@ import {
   Languages,
   Lock,
   Palette,
+  Pencil,
   RotateCcw,
   ShieldCheck,
   Trash2,
@@ -23,8 +24,16 @@ import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
 import { BuyMeACoffee } from '@/components/buy-me-coffee';
 import { ChangePasswordForm } from '@/components/change-password-form';
+import { DrawingProfileOnboarding } from '@/components/drawing-profile-onboarding';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import {
+  DrawingProfile,
+  EMPTY_DRAWING_PROFILE,
+  drawingOptionKey,
+  isDrawingProfileEmpty,
+} from '@/lib/drawing-profile';
+import { loadProfile } from '@/lib/profile-client';
 
 type Provider = 'gemini' | 'groq';
 
@@ -70,6 +79,10 @@ export default function SettingsPage() {
   const [savingModel, setSavingModel] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [resetBusy, setResetBusy] = useState<string | null>(null);
+
+  const [drawing, setDrawing] = useState<DrawingProfile>(EMPTY_DRAWING_PROFILE);
+  const [drawingLoading, setDrawingLoading] = useState(true);
+  const [editingDrawing, setEditingDrawing] = useState(false);
 
   async function refreshKeys() {
     try {
@@ -120,6 +133,22 @@ export default function SettingsPage() {
     });
     refreshKeys();
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile()
+      .then((p) => {
+        if (cancelled) return;
+        if (p) setDrawing(p.drawing);
+        setDrawingLoading(false);
+      })
+      .catch(() => {
+        if (!cancelled) setDrawingLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   function flash(msg: string) {
@@ -266,12 +295,60 @@ export default function SettingsPage() {
     }
   }
 
+  function handleDrawingSaved(saved: DrawingProfile) {
+    setDrawing(saved);
+    setEditingDrawing(false);
+    flash(t('drawingProfile.saved'));
+  }
+
   const customActive = theme.id === CUSTOM_THEME_ID;
   const hasCurrentKey = provider === 'groq' ? hasGroqKey : hasGeminiKey;
   const currentModels = provider === 'groq' ? GROQ_MODELS : GEMINI_MODELS;
   const currentModel = provider === 'groq' ? groqModel : geminiModel;
   const setCurrentModel = provider === 'groq' ? setGroqModel : setGeminiModel;
   const providerLabel = provider === 'groq' ? 'Groq' : 'Gemini';
+
+  const drawingSummary: ReadonlyArray<{
+    label: TranslationKey;
+    value: string;
+  }> = [
+    {
+      label: 'drawingProfile.summaryMedia',
+      value: drawing.media.length
+        ? drawing.media
+            .map((id) => t(drawingOptionKey('media', id)))
+            .join(', ')
+        : t('drawingProfile.none'),
+    },
+    {
+      label: 'drawingProfile.summarySubjects',
+      value: drawing.subjects.length
+        ? drawing.subjects
+            .map((id) => t(drawingOptionKey('subjects', id)))
+            .join(', ')
+        : t('drawingProfile.none'),
+    },
+    {
+      label: 'drawingProfile.summaryStyle',
+      value: drawing.style
+        ? t(drawingOptionKey('style', drawing.style))
+        : t('drawingProfile.none'),
+    },
+    {
+      label: 'drawingProfile.summaryExperience',
+      value: drawing.experience
+        ? t(drawingOptionKey('experience', drawing.experience))
+        : t('drawingProfile.none'),
+    },
+    {
+      label: 'drawingProfile.summaryGoals',
+      value: drawing.goals.length
+        ? drawing.goals
+            .map((id) => t(drawingOptionKey('goals', id)))
+            .join(', ')
+        : t('drawingProfile.none'),
+    },
+  ];
 
   return (
     <div className="space-y-10">
@@ -572,6 +649,65 @@ export default function SettingsPage() {
             <span className="self-center text-xs text-primary">{statusMsg}</span>
           )}
         </div>
+      </section>
+
+      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Pencil size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('drawingProfile.settingsTitle')}
+          </h2>
+        </div>
+        <p className="text-sm text-ink-muted">
+          {t('drawingProfile.settingsDesc')}
+        </p>
+
+        {drawingLoading ? (
+          <p className="text-xs text-ink-muted">{t('common.loading')}</p>
+        ) : editingDrawing ? (
+          <DrawingProfileOnboarding
+            initial={drawing}
+            onComplete={handleDrawingSaved}
+            variant="inline"
+          />
+        ) : (
+          <>
+            {isDrawingProfileEmpty(drawing) ? (
+              <p className="text-sm text-ink-muted">
+                {t('drawingProfile.settingsEmpty')}
+              </p>
+            ) : (
+              <>
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {drawingSummary.map((row) => (
+                    <div key={row.label} className="space-y-0.5">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+                        {t(row.label)}
+                      </dt>
+                      <dd className="text-sm text-ink">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {drawing.styleNotes && (
+                  <p className="rounded-xl border border-line bg-surface-2/40 p-3 text-xs italic text-ink-muted">
+                    {drawing.styleNotes}
+                  </p>
+                )}
+                <p className="text-[11px] text-ink-muted/80">
+                  {t('drawingProfile.mentorHint')}
+                </p>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => setEditingDrawing(true)}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90"
+            >
+              <Pencil size={14} strokeWidth={2} />
+              {t('drawingProfile.settingsEdit')}
+            </button>
+          </>
+        )}
       </section>
 
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">

@@ -3,7 +3,11 @@ import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT } from '@/lib/defaults';
 import { ChatMessage, Skill } from '@/lib/types';
 import { createServerSupabaseClient } from '@/lib/supabase/server';
-import { loadServerProfile, ServerProfile } from '@/lib/profile-server';
+import {
+  loadServerProfile,
+  drawingPromptFor,
+  ServerProfile,
+} from '@/lib/profile-server';
 import {
   AI_MISSING_KEY,
   GENERIC_ERROR,
@@ -69,16 +73,17 @@ function sanitizeSkills(input: unknown): Skill[] {
     }));
 }
 
-function buildSystemInstruction(skills: Skill[]): string {
-  if (skills.length === 0) return SYSTEM_PROMPT;
+/**
+ * Fragment promptu z aktualnymi paskami umiejętności. Wydzielone z
+ * `buildSystemInstruction`, bo od teraz prompt ma trzy części:
+ * SYSTEM_PROMPT + profil użytkownika + paski.
+ */
+function buildSkillsBlock(skills: Skill[]): string {
+  if (skills.length === 0) return '';
 
   const lines = skills.map((s) => `${s.label}: ${s.value} / 100`).join('\n');
 
-  return `${SYSTEM_PROMPT}
-
----
-
-## AKTUALNE WARTOŚCI PASKÓW UMIEJĘTNOŚCI — STAN FAKTYCZNY
+  return `## AKTUALNE WARTOŚCI PASKÓW UMIEJĘTNOŚCI — STAN FAKTYCZNY
 
 To są PRAWDZIWE, aktualne wartości pasków widoczne teraz na stronie głównej aplikacji użytkownika. Każdy pasek = % opanowania praktykowanego stylu (0 = brak, 50 = połowa drogi, 100 = mistrzostwo w tym stylu):
 
@@ -90,6 +95,30 @@ ZASADA ABSOLUTNA — przeczytaj dwa razy:
 - Gdy emitujesz blok "skill-update" (aktualizacja) – TWOIM ZADANIEM JEST OCENIĆ ARTYSTĘ NA NOWO na podstawie tej konkretnej pracy i wpisać BEZWZGLĘDNY % opanowania każdej kategorii (0-100). Aplikacja NADPISZE pasek tą liczbą — nie dodaje, nie odejmuje. Pasek może się zwiększyć, zmniejszyć albo zostać bez zmian.
 - NIE UŻYWAJ znaku "+" ani "-" w wartościach. Tylko liczba 0-100. Nie "43+3", nie "+4", po prostu nowa liczba (np. 47).
 - Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0. Twoja pierwsza ocena (np. 35) JEST już wartością bezwzględną — nie "krok pierwszy".`;
+}
+
+/**
+ * Skleja cały systemowy prompt:
+ *   1) stałe zasady (defaults.ts),
+ *   2) profil użytkownika z bazy (migracja 0021) — jedyne źródło prawdy,
+ *   3) aktualne paski umiejętności (jeśli są).
+ *
+ * Nic tu nie jest wstrzykiwane o konkretnym profilu — gdy profil w bazie jest
+ * pusty, `drawingPromptFor` zwróci instrukcję „dopytaj zamiast zgadywać”.
+ */
+function buildSystemInstruction(
+  skills: Skill[],
+  profile: ServerProfile
+): string {
+  const parts: string[] = [SYSTEM_PROMPT, '---', drawingPromptFor(profile)];
+
+  const skillsBlock = buildSkillsBlock(skills);
+  if (skillsBlock) {
+    parts.push('---');
+    parts.push(skillsBlock);
+  }
+
+  return parts.join('\n\n');
 }
 
 async function callGemini(
@@ -137,7 +166,7 @@ async function callGemini(
       model,
       contents,
       config: {
-        systemInstruction: buildSystemInstruction(skills),
+        systemInstruction: buildSystemInstruction(skills, profile),
         temperature: 0.8,
       },
     });
@@ -164,7 +193,7 @@ async function callGroq(
   const model = profile.groq_model || DEFAULT_GROQ_MODEL;
 
   const groqMessages: GroqMessage[] = [
-    { role: 'system', content: buildSystemInstruction(skills) },
+    { role: 'system', content: buildSystemInstruction(skills, profile) },
   ];
 
   for (const m of messages) {

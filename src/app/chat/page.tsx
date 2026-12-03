@@ -18,7 +18,9 @@ import { createClient } from '@/lib/supabase/client';
 import {
   applySkillUpdateToDb,
   bumpStreakInDb,
+  loadProfile,
   loadSkillsFromDb,
+  needsDrawingOnboarding,
 } from '@/lib/profile-client';
 import {
   fileToResizedDataUrl,
@@ -28,6 +30,11 @@ import {
 import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
+import { DrawingProfileOnboarding } from '@/components/drawing-profile-onboarding';
+import {
+  DrawingProfile,
+  EMPTY_DRAWING_PROFILE,
+} from '@/lib/drawing-profile';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { isWorkType, WorkType } from '@/lib/work-type';
@@ -313,6 +320,33 @@ function ChatInner() {
   const initialSentRef = useRef(false);
   const closingRef = useRef(false);
 
+  // Onboarding profilu rysunku: sprawdzamy profil po zamontowaniu, bo tylko
+  // wtedy `loadProfile` ustawia flagę `drawingSchemaReady` w profile-client,
+  // od której zależy `needsDrawingOnboarding`. Dopóki profil się nie wczyta,
+  // nie wiemy, czy panel pokazać — stąd `profileChecked`.
+  const [profileChecked, setProfileChecked] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
+  const [initialDrawing, setInitialDrawing] = useState<DrawingProfile>(
+    EMPTY_DRAWING_PROFILE
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    loadProfile().then((p) => {
+      if (cancelled) return;
+      setInitialDrawing(p?.drawing ?? EMPTY_DRAWING_PROFILE);
+      setNeedsOnboarding(needsDrawingOnboarding(p));
+      setProfileChecked(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleOnboardingComplete = useCallback((_saved: DrawingProfile) => {
+    setNeedsOnboarding(false);
+  }, []);
+
   useEffect(() => {
     loadMessagesFromDb().then((msgs) => {
       setMessages(msgs);
@@ -439,9 +473,7 @@ function ChatInner() {
         role: 'user',
         content: text,
         images: images.length > 0 ? images : undefined,
-        // Typ pracy ma sens tylko przy wiadomości ze zdjęciem — zapisujemy
-        // wtedy i wysyłamy do API, żeby mentor wiedział, czy wolno emitować
-        // `skill-update`.
+        // Typ pracy ma sens tylko przy wiadomości ze zdjęciem.
         workType: images.length > 0 ? pendingWorkType : undefined,
       };
 
@@ -503,15 +535,26 @@ function ChatInner() {
   useEffect(() => {
     if (initialSentRef.current) return;
     if (!initialPrompt) return;
-    if (!activated) return;
+    // Nie odpalaj `?prompt=` póki nie wiemy, czy użytkownik nie jest właśnie
+    // w onboardingu — inaczej wysłalibyśmy wiadomość w tle.
+    if (!activated || !profileChecked || needsOnboarding) return;
     initialSentRef.current = true;
     router.replace('/chat');
     send(initialPrompt);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialPrompt, activated]);
+  }, [initialPrompt, activated, profileChecked, needsOnboarding]);
 
-  if (!hydrated) {
+  if (!hydrated || !profileChecked) {
     return <div className="text-sm text-ink-muted">{t('common.loading')}</div>;
+  }
+
+  if (needsOnboarding) {
+    return (
+      <DrawingProfileOnboarding
+        initial={initialDrawing}
+        onComplete={handleOnboardingComplete}
+      />
+    );
   }
 
   if (!activated) {
