@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import type { User } from '@supabase/supabase-js';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getOrigin } from '@/lib/request-origin';
 import { sendConfirmEmail } from '@/lib/mail';
@@ -14,6 +15,50 @@ const Body = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(8).max(72),
 });
+
+type AdminClient = ReturnType<typeof createAdminSupabaseClient>;
+
+/**
+ * Wyszukiwanie konta po e-mailu bez `getUserByEmail`.
+ *
+ * `@supabase/auth-js@2.119.2` (zgodnie z `bun.lock`) **nie** eksponuje
+ * `admin.auth.admin.getUserByEmail` — `bunx tsc --noEmit` zwraca TS2551
+ * („Property 'getUserByEmail' does not exist on type 'GoTrueAdminApi'”).
+ * Jedyną publiczną drogą w tej wersji jest paginacja `listUsers` +
+ * filtrowanie po adresie po naszej stronie.
+ *
+ * Skala: osobisty projekt, `perPage = 1000` w praktyce oznacza jedną stronę.
+ * Pętla i tak obsługuje wiele stron, ale ma twardy limit 1000 stron
+ * (~1 mln kont) — nie chcemy wisieć wiecznie na chorym API.
+ *
+ * Brak konta → `{ user: null, error: null }` (listUsers nie zwraca 404
+ * dla nieistniejącego adresu, po prostu brak go na liście).
+ */
+async function findUserByEmail(
+  admin: AdminClient,
+  email: string
+): Promise<{ user: User | null; error: unknown }> {
+  const target = email.toLowerCase();
+  const perPage = 1000;
+
+  for (let page = 1; page <= 1000; page++) {
+    const { data, error } = await admin.auth.admin.listUsers({
+      page,
+      perPage,
+    });
+    if (error) return { user: null, error };
+
+    const users = (data?.users ?? []) as User[];
+    const match = users.find(
+      (u) => typeof u.email === 'string' && u.email.toLowerCase() === target
+    );
+    if (match) return { user: match, error: null };
+
+    if (users.length < perPage) return { user: null, error: null };
+  }
+
+  return { user: null, error: null };
+}
 
 export async function POST(req: Request) {
   const limit = checkRateLimit('authRegister', clientIp(req));
@@ -38,7 +83,7 @@ export async function POST(req: Request) {
   const { email, password } = parsed.data;
   const origin = getOrigin(req);
 
-  let admin: ReturnType<typeof createAdminSupabaseClient>;
+  let admin: AdminClient;
   try {
     admin = createAdminSupabaseClient();
   } catch (err) {
@@ -59,23 +104,18 @@ export async function POST(req: Request) {
   //   - potwierdzonym NIE zmieniać hasła po cichu — to byłby obejściowy
   //     reset hasła; do tego jest tylko `/forgot-password`.
   //
-  // `getUserByEmail` zwraca 404 dla nieistniejącego adresu — to traktujemy
-  // jako „nie ma konta, można rejestrować nowe”.
-  const lookup = await admin.auth.admin.getUserByEmail(email);
-  const lookupErr = lookup.error;
-  const isNotFound =
-    lookupErr != null &&
-    (lookupErr.status === 404 || /not.?found/i.test(lookupErr.message));
-
-  if (lookupErr && !isNotFound) {
-    console.error('[register] getUserByEmail failed', lookupErr);
+  // Uwaga: `auth-js@2.119.2` nie ma `getUserByEmail`, więc szukamy ręcznie
+  // przez `listUsers` (patrz `findUserByEmail` wyżej).
+  const lookup = await findUserByEmail(admin, email);
+  if (lookup.error) {
+    console.error('[register] findUserByEmail failed', lookup.error);
     return NextResponse.json(
       { error: 'Rejestracja jest chwilowo niedostępna. Spróbuj później.' },
       { status: 500 }
     );
   }
 
-  const existingUser = lookup.data?.user ?? null;
+  const existingUser = lookup.user;
 
   if (existingUser) {
     if (existingUser.email_confirmed_at) {
