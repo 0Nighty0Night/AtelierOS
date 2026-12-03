@@ -38,9 +38,18 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
+  // UWAGA: lista public MUSI być zsynchronizowana z PUBLIC_PREFIXES
+  // w src/components/auth-gate.tsx. Jeśli rozjedziesz je — jeden z dwóch
+  // strażników przekieruje użytkownika mimo drugiego, a objawem będzie
+  // „klikam link i nic się nie dzieje”.
+  //
+  //   /forgot-password — publiczny formularz resetu (link z ekranu logowania)
+  //   /reset-password  — ląduje tu link z maila (token_hash=…&type=recovery)
   const isPublic =
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
+    pathname.startsWith('/forgot-password') ||
+    pathname.startsWith('/reset-password') ||
     pathname.startsWith('/auth');
   const isApi = pathname.startsWith('/api');
 

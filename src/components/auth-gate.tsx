@@ -5,7 +5,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 
-const PUBLIC_PREFIXES = ['/login', '/register', '/auth'];
+// UWAGA: ta lista MUSI być zsynchronizowana z `isPublic` w
+// src/lib/supabase/middleware.ts. Jeśli dodajesz tu nową ścieżkę, dodaj
+// ją też tam — inaczej middleware zablokuje stronę po stronie serwera
+// i użytkownik nigdy nie zobaczy tego, co `AuthGate` by przepuścił.
+const PUBLIC_PREFIXES = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/auth',
+];
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
