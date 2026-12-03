@@ -15,14 +15,23 @@ const Body = z.object({
 /**
  * Wysyła link do ustawienia nowego hasła (`type=recovery`).
  *
- * Odpowiedź jest taka sama dla konta istniejącego i nieistniejącego —
+ * Odpowiedź jest identyczna dla konta istniejącego i nieistniejącego —
  * endpoint nie nadaje się do enumeracji adresów.
+ *
+ * Pole `error` zawiera stabilne kody (`rate_limited`, `invalid_email`,
+ * `unavailable`, `send_failed`). Tłumaczenie robi klient przez i18n —
+ * wcześniej te teksty leciały po polsku na każdym języku UI.
+ *
+ * Link prowadzi do `/forgot-password?token_hash=…&type=recovery` — jednej
+ * trasy obsługującej zarówno prośbę o link, jak i ustawienie nowego hasła.
+ * Stare linki (`/reset-password?…`) są przekierowywane w
+ * `src/app/reset-password/page.tsx` i dalej trafiają do tej samej strony.
  */
 export async function POST(req: Request) {
   const limit = checkRateLimit('authForgot', clientIp(req));
   if (!limit.ok) {
     return NextResponse.json(
-      { error: 'Zbyt wiele prób. Spróbuj ponownie za kilka minut.' },
+      { error: 'rate_limited' },
       {
         status: 429,
         headers: { 'Retry-After': String(limit.retryAfterSeconds) },
@@ -32,10 +41,7 @@ export async function POST(req: Request) {
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: 'Nieprawidłowy adres e-mail.' },
-      { status: 400 }
-    );
+    return NextResponse.json({ error: 'invalid_email' }, { status: 400 });
   }
 
   const { email } = parsed.data;
@@ -47,16 +53,13 @@ export async function POST(req: Request) {
     admin = createAdminSupabaseClient();
   } catch (err) {
     console.error('[forgot-password] admin client unavailable', err);
-    return NextResponse.json(
-      { error: 'Reset hasła jest chwilowo niedostępny. Spróbuj później.' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'unavailable' }, { status: 500 });
   }
 
   const { data, error } = await admin.auth.admin.generateLink({
     type: 'recovery',
     email,
-    options: { redirectTo: `${origin}/reset-password` },
+    options: { redirectTo: `${origin}/forgot-password` },
   });
 
   // Brak konta, konto tylko przez Google (bez hasła) albo adres już
@@ -65,17 +68,14 @@ export async function POST(req: Request) {
   if (error || !token) return ok;
 
   const link =
-    `${origin}/reset-password?token_hash=${encodeURIComponent(token)}` +
+    `${origin}/forgot-password?token_hash=${encodeURIComponent(token)}` +
     `&type=recovery`;
 
   try {
     await sendResetEmail(email, link);
   } catch (err) {
     console.error('[forgot-password] sendResetEmail failed', err);
-    return NextResponse.json(
-      { error: 'Nie udało się wysłać maila. Spróbuj ponownie za kilka minut.' },
-      { status: 502 }
-    );
+    return NextResponse.json({ error: 'send_failed' }, { status: 502 });
   }
 
   return ok;
