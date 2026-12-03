@@ -6,6 +6,15 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Chrome, LogIn, Mail, KeyRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+
+function mapAuthErrorToKey(rawMessage: string): TranslationKey {
+  const msg = rawMessage.toLowerCase();
+  if (msg.includes('rate limit') || msg.includes('too many')) {
+    return 'auth.rateLimited';
+  }
+  return 'auth.errorAuth';
+}
 
 function LoginInner() {
   const router = useRouter();
@@ -16,14 +25,14 @@ function LoginInner() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [error, setError] = useState<string | null>(
-    urlError === 'auth' ? t('auth.errorAuth') : null
+  const [errorKey, setErrorKey] = useState<TranslationKey | null>(
+    urlError === 'auth' ? 'auth.errorAuth' : null
   );
   const [loading, setLoading] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
+    setErrorKey(null);
     setLoading(true);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithPassword({
@@ -31,7 +40,7 @@ function LoginInner() {
       password,
     });
     if (error) {
-      setError(error.message);
+      setErrorKey(mapAuthErrorToKey(error.message));
       setLoading(false);
       return;
     }
@@ -39,7 +48,7 @@ function LoginInner() {
   }
 
   async function google() {
-    setError(null);
+    setErrorKey(null);
     const supabase = createClient();
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -47,7 +56,7 @@ function LoginInner() {
         redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
       },
     });
-    if (error) setError(error.message);
+    if (error) setErrorKey(mapAuthErrorToKey(error.message));
   }
 
   return (
@@ -97,21 +106,32 @@ function LoginInner() {
           </div>
         </label>
 
-        <label className="block space-y-2">
-          <span className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
+        {/*
+         * UWAGA: link „Nie pamiętasz hasła?” NIE może być wewnątrz <label>.
+         * Kliknięcie w <label> jest przekazywane do powiązanego pola
+         * formularza i część przeglądarek (m.in. Safari) anuluje wtedy
+         * nawigację linku — wygląda to jak „klikam i nic się nie dzieje”.
+         * Dlatego etykieta ma htmlFor, a link jest poza nią.
+         */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="login-password"
+              className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted"
+            >
               {t('auth.password')}
-            </span>
+            </label>
             <Link
               href="/forgot-password"
-              className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary hover:underline"
+              className="font-mono text-[11px] uppercase tracking-[0.15em] text-primary underline underline-offset-2 hover:opacity-80"
             >
               {t('auth.forgotPassword')}
             </Link>
-          </span>
+          </div>
           <div className="flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5">
             <KeyRound size={14} className="text-ink-muted" />
             <input
+              id="login-password"
               type="password"
               required
               value={password}
@@ -120,9 +140,9 @@ function LoginInner() {
               autoComplete="current-password"
             />
           </div>
-        </label>
+        </div>
 
-        {error && <p className="text-xs text-accent">{error}</p>}
+        {errorKey && <p className="text-xs text-accent">{t(errorKey)}</p>}
 
         <button
           type="submit"
@@ -148,9 +168,12 @@ function LoginInner() {
 }
 
 export default function LoginPage() {
+  const { t } = useI18n();
   return (
     <Suspense
-      fallback={<div className="text-sm text-ink-muted">Ładowanie…</div>}
+      fallback={
+        <div className="text-sm text-ink-muted">{t('common.loading')}</div>
+      }
     >
       <LoginInner />
     </Suspense>
