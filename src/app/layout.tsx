@@ -59,7 +59,10 @@ function resolveBaseUrl(): URL {
  * `themeColor` musi siedzieć w `viewport`, nie w `metadata` (Next 15+).
  * Kolory dopasowane do jasnego/ciemnego wariantu motywu — pasek adresu
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
- * Jeśli zmienisz paletę w `lib/themes.ts`, zaktualizuj też te dwie wartości.
+ *
+ * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
+ * identyczny z `theme_color` w public/manifest.webmanifest, inaczej
+ * pasek statusu w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
  * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
@@ -73,7 +76,7 @@ export const viewport: Viewport = {
   viewportFit: 'cover',
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#f6f3ee' },
-    { media: '(prefers-color-scheme: dark)', color: '#0f0e0c' },
+    { media: '(prefers-color-scheme: dark)', color: '#0d0c0b' },
   ],
 };
 

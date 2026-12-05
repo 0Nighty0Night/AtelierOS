@@ -2,84 +2,36 @@
 
 import { useEffect } from 'react';
 
-const SW_URL = '/sw.js';
-
 /**
- * Rejestruje service workera odpowiedzialnego za instalację PWA i ekran offline.
+ * Rejestruje service worker `/sw.js` (scope: `/`).
  *
- * Świadomie NIE rejestrujemy SW w trybie dev:
- *  • `next dev` serwuje chunki z hashami, które zmieniają się przy każdej
- *    edycji — cache SW serwowałby nieaktualne moduły i HMR by „dziwniał”,
- *  • łatwiej pomylić błąd aplikacji z artefaktem cache przy debugowaniu.
- * W dev dodatkowo czyścimy rejestracje z poprzednich prób.
+ * Renderuje `null` — wstawiony raz w `src/app/layout.tsx`.
+ *
+ * W trybie dev rejestracja jest domyślnie WYŁĄCZONA, żeby cache nie
+ * przykrywał HMR. Chcesz testować PWA lokalnie? Ustaw w `.env.local`:
+ *   NEXT_PUBLIC_PWA_DEV=1
+ * i zrestartuj `bun run dev` (zmienne NEXT_PUBLIC_* są inline-owane przy starcie).
  */
 export function RegisterServiceWorker() {
   useEffect(() => {
+    if (typeof window === 'undefined') return;
     if (!('serviceWorker' in navigator)) return;
 
-    if (process.env.NODE_ENV !== 'production') {
-      navigator.serviceWorker
-        .getRegistrations()
-        .then((registrations) => {
-          for (const registration of registrations) void registration.unregister();
-        })
-        .catch(() => {
-          // brak uprawnień / tryb prywatny — nie blokujemy aplikacji
-        });
-      return;
+    const isDev = process.env.NODE_ENV !== 'production';
+    const devOverride = process.env.NEXT_PUBLIC_PWA_DEV === '1';
+    if (isDev && !devOverride) return;
+
+    const register = () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((error) => {
+        console.error('[pwa] rejestracja service workera nie powiodła się:', error);
+      });
+    };
+
+    if (document.readyState === 'complete') {
+      register();
+    } else {
+      window.addEventListener('load', register, { once: true });
     }
-
-    let disposed = false;
-    // Czy strona była pod kontrolą SW *przed* tą rejestracją? Przy pierwszej
-    // instalacji `clients.claim()` wywołuje `controllerchange` — bez tego
-    // warunku strona przeładowałaby się zaraz po pierwszym wejściu.
-    const hadController = Boolean(navigator.serviceWorker.controller);
-
-    const register = async () => {
-      try {
-        const registration = await navigator.serviceWorker.register(SW_URL, {
-          scope: '/',
-        });
-        if (disposed) return;
-
-        // Nowa wersja SW czeka w kolejce — każemy jej przejąć kontrolę,
-        // a `controllerchange` odświeży stronę (patrz niżej).
-        registration.addEventListener('updatefound', () => {
-          const installing = registration.installing;
-          if (!installing) return;
-          installing.addEventListener('statechange', () => {
-            if (installing.state === 'installed' && navigator.serviceWorker.controller) {
-              installing.postMessage({ type: 'SKIP_WAITING' });
-            }
-          });
-        });
-      } catch (error) {
-        console.warn('[pwa] rejestracja service workera nie powiodła się', error);
-      }
-    };
-
-    const onLoad = () => {
-      void register();
-    };
-
-    // Po `load`, żeby rejestracja nie konkurowała o pasmo z pierwszym renderem.
-    if (document.readyState === 'complete') onLoad();
-    else window.addEventListener('load', onLoad, { once: true });
-
-    let reloaded = false;
-    const onControllerChange = () => {
-      if (!hadController || reloaded) return;
-      reloaded = true;
-      window.location.reload();
-    };
-
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
-
-    return () => {
-      disposed = true;
-      window.removeEventListener('load', onLoad);
-      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
-    };
   }, []);
 
   return null;
