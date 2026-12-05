@@ -18,14 +18,11 @@ declare global {
  * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
  * (DevTools → Console, prefiks `[pwa]`).
  *
- * Manifest sprawdzany pod tą samą ścieżką co `<link rel="manifest">`
- * — czyli pod `/manifest-data?v=<build-id>`. Dzięki temu diagnostyka
- * pokazuje DOKŁADNIE to, co parsuje przeglądarka.
- *
- * Diagnostyka obejmuje bajty odpowiedzi (hex) — jeśli pierwsze bajty
- * NIE zaczynają się od `7b` (`{`), to znaczy że w odpowiedzi są śmieci
- * (BOM, HTML błędu z proxy, itp.). Wtedy problem NIE jest w JSON-ie —
- * jest w warstwie serwowania.
+ * Manifest sprawdzany pod href z `<link rel="manifest">`. Diagnostyka
+ * pokazuje **wszystkie** `<link rel="manifest">` w dokumencie — bo Chrome
+ * używa PIERWSZEGO z nich, a jeśli w HTML jest więcej niż jeden (np.
+ * resztka po starych layoutach, albo duplikat wstrzyknięty przez coś
+ * innego), łatwo testować nie ten, który parsuje przeglądarka.
  *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
@@ -60,13 +57,28 @@ export function RegisterServiceWorker() {
 
     // ---------- 2. Weryfikacja manifestu ----------
 
-    // Wyciągamy href z <link rel="manifest">, żeby sprawdzić DOKŁADNIE tę
-    // ścieżkę, którą parsuje przeglądarka (z query stringiem po build-ID).
-    const manifestLink = document.querySelector<HTMLLinkElement>(
-      'link[rel="manifest"]'
+    // WSZYSTKIE <link rel="manifest"> — Chrome używa PIERWSZEGO, więc jeśli
+    // jest ich kilka, warto wiedzieć. Wcześniejsze iteracje miały problem
+    // z DUPLIKATEM linku (metadata.manifest + auto-inject z app/manifest.ts).
+    const manifestLinks = Array.from(
+      document.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]')
     );
-    const manifestHref = manifestLink?.href ?? '/manifest-data';
-    log('manifest URL z <link>:', manifestHref);
+    log(
+      `manifest linków w <head>: ${manifestLinks.length} →`,
+      manifestLinks.map((el) => el.href)
+    );
+    if (manifestLinks.length === 0) {
+      warn('BRAK <link rel="manifest"> — Chrome nie znajdzie manifestu PWA');
+    } else if (manifestLinks.length > 1) {
+      warn(
+        'WIĘCEJ NIŻ JEDEN <link rel="manifest"> — Chrome użyje PIERWSZEGO, ' +
+          'a pozostałe są ignorowane. To może maskować prawdziwy problem. ' +
+          'Sprawdź, czy w kodzie nie ma dwóch źródeł manifestu.'
+      );
+    }
+
+    const manifestHref = manifestLinks[0]?.href ?? '/manifest-app.json';
+    log('manifest URL (pierwszy z <link>):', manifestHref);
 
     void (async () => {
       try {

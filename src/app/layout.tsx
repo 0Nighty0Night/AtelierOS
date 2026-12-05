@@ -35,23 +35,6 @@ const themeScript = `(function(){try{var T=${JSON.stringify(
 )};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
 
 /**
- * URL manifestu PWA, wersjonowany po build-ID.
- *
- * Chrome keyuje błędy parsowania manifestu PO URL — bug „Line: 1, column: 1,
- * Syntax error” występował mimo poprawnego JSON-a, bo pod tym samym URL
- * wcześniej poleciała zepsuta odpowiedź (najprawdopodobniej w trakcie
- * niedokończonego deployu, gdy route zwracał 404 lub HTML błędu). Chrome
- * trzymał ten werdykt w cache przez wszystkie kolejne testy.
- *
- * `?v=<build-id>` sprawia, że każdy deploy ma inny URL — Chrome widzi go
- * po raz pierwszy i parsuje manifest od zera. `NEXT_PUBLIC_BUILD_ID` jest
- * wstrzykiwany przez `env` w `next.config.ts`: VERCEL_GIT_COMMIT_SHA na
- * Vercelu, Date.now() lokalnie. Fallback '1' na wypadek, gdyby `env`
- * nie zadziałał — tracimy cache-busting, ale nic się nie psuje.
- */
-const MANIFEST_URL = `/manifest-data?v=${process.env.NEXT_PUBLIC_BUILD_ID ?? '1'}`;
-
-/**
  * Bazowy URL aplikacji — potrzebny, żeby OG/Twitter mogły rozwiązać
  * relatywne adresy obrazków (m.in. /opengraph-image). Kolejność:
  *   1. NEXT_PUBLIC_APP_URL — ustaw w produkcji.
@@ -109,8 +92,19 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: 'Atelier OS',
-    // Manifest z wersją build-ID w query string — szczegóły w MANIFEST_URL.
-    manifest: MANIFEST_URL,
+    // Manifest PWA jako STATYCZNY plik z `public/manifest-app.json`.
+    //
+    // Dlaczego nie route handler: parser manifestu Chrome'a wielokrotnie
+    // odrzucał odpowiedź z route handlera błędem „Line: 1, column: 1,
+    // Syntax error”, mimo że JS `fetch()` dostawał poprawny JSON bajt po
+    // bajcie (hex 7b 22 6e 61 6d 65 = `{"name`). To wskazuje na warstwę
+    // pośrednią (Next.js handler / Vercel edge / duplikat nagłówka
+    // Content-Type z `next.config.ts`) — statyczny plik z `public/` omija
+    // całe to pośrednictwo, hosting serwuje go natywnie z CDN.
+    //
+    // Nowa nazwa (`manifest-app.json`, nie `.webmanifest`) bo Chrome
+    // keyuje błędy parsowania manifestu po URL — potrzebny świeży klucz.
+    manifest: '/manifest-app.json',
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {

@@ -3,13 +3,13 @@
  *
  * Podbij VERSION przy KAŻDEJ zmianie logiki cache albo listy precache —
  * bez tego użytkownicy z zainstalowaną apką zostaną na starej wersji.
- * Aktualnie: v5 — bump z v4 wymusza purge cache stron i zasobów po
- * poprzednich deployach (m.in. po zmianie URL manifestu PWA).
+ * Aktualnie: v6 — bump z v5 wymusza purge cache stron i zasobów po
+ * poprzednich deployach (m.in. po przejściu manifestu na statyczny plik).
  *
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v5';
+const VERSION = 'v6';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
@@ -90,8 +90,8 @@ self.addEventListener('fetch', (event) => {
 
   // API, auth, SW i manifesty PWA (pod każdą historyczną ścieżką) zawsze
   // na żywo — żadnego cache. Manifest MUSI zawsze trafiać do sieci —
-  // jego `Cache-Control: no-store` działa tylko wtedy, gdy SW sam go
-  // nie buforuje.
+  // jego `Cache-Control: no-store` (route handler) albo statyczny plik
+  // z `public/` działają tylko wtedy, gdy SW sam go nie buforuje.
   //
   // Ikony PNG (`/icons/png/…`) generowane przez ImageResponse też
   // puszczamy do sieci — ich cache obsługuje HTTP (nagłówek `immutable`).
@@ -99,6 +99,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
     url.pathname === '/sw.js' ||
+    url.pathname === '/manifest-app.json' ||
     url.pathname === '/manifest-data' ||
     url.pathname === '/manifest-pwa.json' ||
     url.pathname === '/manifest.json' ||
