@@ -3,17 +3,19 @@
  *
  * Podbij VERSION przy KAŻDEJ zmianie logiki cache albo listy precache —
  * bez tego użytkownicy z zainstalowaną apką zostaną na starej wersji.
+ * Aktualnie: v2 (v1 miał precache nieistniejących PNG — 404-ki przy
+ * instalacji nie wywalały SW, ale zaśmiecały DevTools).
  *
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v1';
+const VERSION = 'v2';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
-const PRECACHE_URLS = [OFFLINE_URL, '/icons/icon-192.png', '/icons/icon-512.png'];
+const PRECACHE_URLS = [OFFLINE_URL, '/icons/icon.svg'];
 
 /* ------------------------------ INSTALL ------------------------------ */
 
@@ -23,8 +25,8 @@ self.addEventListener('install', (event) => {
       const cache = await caches.open(STATIC_CACHE);
 
       // Dodajemy pojedynczo: `addAll` wywala CAŁY install, jeśli jeden plik
-      // zwróci 404 (np. ikona jeszcze nie dodana) — a wtedy SW się nie
-      // aktywuje i instalacja PWA przestaje działać.
+      // zwróci 404 — a wtedy SW się nie aktywuje i instalacja PWA przestaje
+      // działać. Precache dotyczy wyłącznie plików, które NA PEWNO istnieją.
       await Promise.all(
         PRECACHE_URLS.map(async (url) => {
           try {

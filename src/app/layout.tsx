@@ -62,7 +62,7 @@ function resolveBaseUrl(): URL {
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
  *
  * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
- * identyczny z `theme_color` w public/manifest.webmanifest, inaczej
+ * identyczny z `theme_color` w manifeście PWA (app/manifest.ts), inaczej
  * pasek statusu w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
@@ -95,8 +95,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: 'Atelier OS',
-    // Manifest PWA — Next wstrzykuje <link rel="manifest">.
-    manifest: '/manifest.webmanifest',
+    // `<link rel="manifest">` NIE jest tu deklarowany — Next.js wstrzykuje go
+    // automatycznie z pliku `app/manifest.ts`, który serwuje manifest pod
+    // `/manifest.webmanifest` z poprawnym Content-Type. Ręczne ustawienie
+    // `manifest:` w metadata dawałoby DUPLIKAT tego linku.
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {
@@ -105,14 +107,10 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'default',
     },
     icons: {
-      icon: [
-        // SVG z `sizes: 'any'` jest akceptowany przez Chrome jako ikona
-        // instalowalna (wystarczy jedna ≥ 144×144 lub SVG „any”).
-        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
-        { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-        { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      ],
-      apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+      // Utrzymujemy tylko ikonę SVG — reszta (apple-touch-icon.png,
+      // icon-192.png, icon-512.png) fizycznie nie istnieje w `public/icons/`,
+      // a 404-ki w faviconach nie wnoszą nic do instalacji PWA.
+      icon: [{ url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
     },
     formatDetection: { telephone: false, email: false, address: false },
     openGraph: {
