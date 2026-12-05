@@ -8,6 +8,7 @@ import { StatusDim } from '@/components/status-dim';
 import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
+import { PwaInstallButton } from '@/components/pwa-install-button';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
 import {
@@ -105,9 +106,11 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [
+        // SVG z `sizes: 'any'` jest akceptowany przez Chrome jako ikona
+        // instalowalna (wystarczy jedna ≥ 144×144 lub SVG „any”).
+        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
         { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
         { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
       ],
       apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
     },
@@ -199,7 +202,9 @@ export default async function RootLayout({
             </ThemeProvider>
           </SessionProvider>
         </I18nProvider>
-        {/* Rejestracja service workera — renderuje `null`, więc nie wpływa na UI. */}
+        {/* Widoczny przycisk „Zainstaluj aplikację” (tylko gdy prompt dostępny). */}
+        <PwaInstallButton />
+        {/* Rejestracja service workera + diagnostyka `[pwa]` w konsoli. */}
         <RegisterServiceWorker />
       </body>
     </html>

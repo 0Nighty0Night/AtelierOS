@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Atelier OS">
+  <defs>
+    <linearGradient id="atelierGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8a6a3a" />
+      <stop offset="100%" stop-color="#c97a52" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#0d0c0b" />
+  <rect
+    x="40"
+    y="40"
+    width="432"
+    height="432"
+    rx="88"
+    fill="none"
+    stroke="url(#atelierGradient)"
+    stroke-width="6"
+    opacity="0.55"
+  />
+  <path
+    d="M148 380 L256 132 L364 380"
+    fill="none"
+    stroke="url(#atelierGradient)"
+    stroke-width="32"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <path
+    d="M196 300 H316"
+    fill="none"
+    stroke="url(#atelierGradient)"
+    stroke-width="32"
+    stroke-linecap="round"
+  />
+</svg>
