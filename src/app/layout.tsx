@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
@@ -7,6 +7,7 @@ import { StatusProvider } from '@/components/status-provider';
 import { StatusDim } from '@/components/status-dim';
 import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
+import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
 import {
@@ -54,6 +55,28 @@ function resolveBaseUrl(): URL {
   return new URL('http://localhost:3000');
 }
 
+/**
+ * `themeColor` musi siedzieć w `viewport`, nie w `metadata` (Next 15+).
+ * Kolory dopasowane do jasnego/ciemnego wariantu motywu — pasek adresu
+ * w Chrome na Androidzie i pasek statusu w standalone na iOS.
+ * Jeśli zmienisz paletę w `lib/themes.ts`, zaktualizuj też te dwie wartości.
+ *
+ * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
+ * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
+ * stronę od notcha, ale kosztem czarnych pasów przy gradiencie tła.
+ * Konsumentem tych wartości są klasy `.safe-area-header` / `.safe-area-main` /
+ * `.safe-area-nav` w `globals.css`.
+ */
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#f6f3ee' },
+    { media: '(prefers-color-scheme: dark)', color: '#0f0e0c' },
+  ],
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const language = await getServerLanguage();
   const isPl = language === 'pl';
@@ -67,6 +90,25 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: resolveBaseUrl(),
     title,
     description,
+    applicationName: 'Atelier OS',
+    // Manifest PWA — Next wstrzykuje <link rel="manifest">.
+    manifest: '/manifest.webmanifest',
+    // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
+    // więc potrzebuje własnych meta tagów.
+    appleWebApp: {
+      capable: true,
+      title: 'Atelier OS',
+      statusBarStyle: 'default',
+    },
+    icons: {
+      icon: [
+        { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      ],
+      apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    },
+    formatDetection: { telephone: false, email: false, address: false },
     openGraph: {
       type: 'website',
       siteName: 'Atelier OS',
@@ -136,7 +178,17 @@ export default async function RootLayout({
                     252 px) nadal mieści się w prawym pasie 256 px, więc
                     nie nachodzi na treść. */}
                 <div className="w-full xl:px-64">
-                  <main className="mx-auto w-full max-w-5xl px-4 pb-32 pt-20 sm:px-6">
+                  {/*
+                    `safe-area-main` (globals.css) zastępuje dawne
+                    `pt-20 pb-32 px-4 sm:px-6` — liczy te same odległości,
+                    ale od krawędzi BEZPIECZNEJ, a nie od krawędzi viewportu:
+                      5rem + notch     — tyle miejsca zajmuje górny <header>,
+                      8rem + pasek gestów — zapas nad dolnym <nav>,
+                      1rem / 1.5rem    — dawne px-4 / sm:px-6.
+                    Nie dokładaj tu `pt-*`/`pb-*`/`px-*` — klasa jest jedynym
+                    właścicielem paddingu (patrz komentarz w globals.css).
+                  */}
+                  <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AuthGate>{children}</AuthGate>
                   </main>
                 </div>
@@ -144,6 +196,8 @@ export default async function RootLayout({
             </ThemeProvider>
           </SessionProvider>
         </I18nProvider>
+        {/* Rejestracja service workera — renderuje `null`, więc nie wpływa na UI. */}
+        <RegisterServiceWorker />
       </body>
     </html>
   );
