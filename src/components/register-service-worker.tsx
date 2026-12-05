@@ -14,20 +14,36 @@ declare global {
 }
 
 /**
- * Rejestruje service worker `/sw.js` (scope: `/`), wymusza jego świeży fetch
- * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
- * (DevTools → Console, prefiks `[pwa]`).
+ * Rejestruje service worker `/sw.js` (scope: `/`), WYMUSZA ŚWIEŻY PARSE
+ * manifestu PWA przez Chrome (patrz „manifest link bump” niżej) i loguje
+ * pełną diagnostykę instalowalności do konsoli (DevTools → Console, `[pwa]`).
  *
- * Manifest sprawdzany pod href z `<link rel="manifest">`. Diagnostyka
- * pokazuje **wszystkie** `<link rel="manifest">` w dokumencie — bo Chrome
- * używa PIERWSZEGO z nich, a jeśli w HTML jest więcej niż jeden (np.
- * resztka po starych layoutach, albo duplikat wstrzyknięty przez coś
- * innego), łatwo testować nie ten, który parsuje przeglądarka.
+ * ─── KLUCZOWY FIX: manifest link bump ──────────────────────────────────
+ *
+ * Chrome keyuje błędy parsowania manifestu po URL — jeśli pod danym URL
+ * kiedykolwiek poleciał zepsuty response (np. w trakcie niedokończonego
+ * deployu, gdy plik jeszcze nie istniał, a Next.js odpowiadał HTML-em 404),
+ * Chrome zapamiętuje „ten manifest jest zepsuty” i NIE odświeża tej oceny
+ * nawet po wyczyszczeniu site data. W efekcie widzisz w DevTools
+ * `Manifest: Line: 1, column: 1, Syntax error.` mimo że `fetch()` w JS
+ * pobiera bajt po bajcie poprawny JSON (hex `7b 22 6e 61 6d 65` = `{"name`).
+ *
+ * Rozwiązanie: przy każdym mountcie komponentu nadpisujemy `href`
+ * elementu `<link rel="manifest">` na wersję z unikalnym query stringiem
+ * (`?v=<build-id>-<timestamp>`). Zmiana atrybutu `href` powoduje, że
+ * Chrome traktuje to jako NOWY manifest — pobiera go od zera i parsuje
+ * bez zapamiętanego werdyktu. To jest jedyny znany sposób obejścia tego
+ * cache bez resetowania profilu Chrome.
+ *
+ * ─── Warunki instalowalności (przypomnienie) ───────────────────────────
  *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
  *   2. manifest jest poprawnym JSON-em z ikoną PNG >= 192x192,
  *   3. zarejestrowany SW ma handler `fetch` i jest w stanie `activated`.
+ *
+ * W trybie dev rejestracja SW i bump manifestu są domyślnie WYŁĄCZONE
+ * (cache psułby HMR). Włącz przez `NEXT_PUBLIC_PWA_DEV=1` w `.env.local`.
  */
 export function RegisterServiceWorker() {
   useEffect(() => {
@@ -36,6 +52,10 @@ export function RegisterServiceWorker() {
     const log = (...args: unknown[]) => console.info('[pwa]', ...args);
     const warn = (...args: unknown[]) => console.warn('[pwa]', ...args);
     const error = (...args: unknown[]) => console.error('[pwa]', ...args);
+
+    const isDev = process.env.NODE_ENV !== 'production';
+    const devOverride = process.env.NEXT_PUBLIC_PWA_DEV === '1';
+    const isPwaContextAllowed = !isDev || devOverride;
 
     // ---------- 1. Sanity checks ----------
 
@@ -55,11 +75,10 @@ export function RegisterServiceWorker() {
       log('aplikacja działa już w trybie standalone (jest zainstalowana)');
     }
 
-    // ---------- 2. Weryfikacja manifestu ----------
+    // ---------- 2. MANIFEST LINK BUMP (główny fix) ----------
 
-    // WSZYSTKIE <link rel="manifest"> — Chrome używa PIERWSZEGO, więc jeśli
-    // jest ich kilka, warto wiedzieć. Wcześniejsze iteracje miały problem
-    // z DUPLIKATEM linku (metadata.manifest + auto-inject z app/manifest.ts).
+    // Znajdź WSZYSTKIE <link rel="manifest"> — Chrome używa PIERWSZEGO,
+    // więc jeśli jest ich więcej, warto to wiedzieć (maskowałoby problem).
     const manifestLinks = Array.from(
       document.querySelectorAll<HTMLLinkElement>('link[rel="manifest"]')
     );
@@ -68,17 +87,54 @@ export function RegisterServiceWorker() {
       manifestLinks.map((el) => el.href)
     );
     if (manifestLinks.length === 0) {
-      warn('BRAK <link rel="manifest"> — Chrome nie znajdzie manifestu PWA');
+      warn(
+        'BRAK <link rel="manifest"> — Chrome nie znajdzie manifestu PWA. ' +
+          'Sprawdź, czy `metadata.manifest` w `src/app/layout.tsx` jest ustawione.'
+      );
     } else if (manifestLinks.length > 1) {
       warn(
         'WIĘCEJ NIŻ JEDEN <link rel="manifest"> — Chrome użyje PIERWSZEGO, ' +
-          'a pozostałe są ignorowane. To może maskować prawdziwy problem. ' +
-          'Sprawdź, czy w kodzie nie ma dwóch źródeł manifestu.'
+          'a pozostałe są ignorowane. To może maskować prawdziwy problem.'
       );
     }
 
-    const manifestHref = manifestLinks[0]?.href ?? '/manifest-app.json';
-    log('manifest URL (pierwszy z <link>):', manifestHref);
+    // Bump PIERWSZEGO linku (bo Chrome używa pierwszego). Unikalny token:
+    // build-id (z next.config.ts) + timestamp. Nieważne, że token zmienia
+    // się przy każdym reloadzie — manifest jest tani (kilka KB), a każda
+    // zmiana wymusza świeży parse po stronie Chrome.
+    if (manifestLinks[0]) {
+      const originalHref = manifestLinks[0].href;
+      if (isPwaContextAllowed) {
+        try {
+          const url = new URL(originalHref, window.location.origin);
+          const token = `${process.env.NEXT_PUBLIC_BUILD_ID ?? 'dev'}-${Date.now()}`;
+          url.searchParams.set('v', token);
+          const newHref = url.toString();
+          manifestLinks[0].href = newHref;
+          log(
+            'manifest link bump (wymusza świeży parse przez Chrome\'a):',
+            originalHref,
+            '→',
+            newHref
+          );
+        } catch (e) {
+          warn('nie udało się zbumpować href manifestu:', e);
+        }
+      } else {
+        log(
+          'dev-mode: bump manifestu POMINIĘTY. ' +
+            'Do testów PWA użyj `bun run build && bun run start` ' +
+            'albo ustaw NEXT_PUBLIC_PWA_DEV=1 i zrestartuj dev.'
+        );
+      }
+    }
+
+    // ---------- 3. Weryfikacja manifestu (po bumpie) ----------
+
+    const manifestHref =
+      document.querySelector<HTMLLinkElement>('link[rel="manifest"]')?.href ??
+      '/manifest-app.json';
+    log('manifest URL (dla diagnostyki i fetch):', manifestHref);
 
     void (async () => {
       try {
@@ -105,8 +161,7 @@ export function RegisterServiceWorker() {
         if (buf[0] !== 0x7b) {
           warn(
             'manifest NIE zaczyna się od `{` (hex 7b) — to nie jest JSON. ' +
-              'Możliwe przyczyny: BOM, strona błędu proxy/CDN, albo zła kompresja. ' +
-              'Zgłoś pierwsze bajty powyżej.'
+              'Możliwe przyczyny: BOM, strona błędu proxy/CDN, albo zła kompresja.'
           );
         }
 
@@ -128,18 +183,11 @@ export function RegisterServiceWorker() {
       }
     })();
 
-    // ---------- 3. Rejestracja SW ----------
+    // ---------- 4. Rejestracja SW ----------
 
-    const isDev = process.env.NODE_ENV !== 'production';
-    const devOverride = process.env.NEXT_PUBLIC_PWA_DEV === '1';
-    const shouldRegister = !isDev || devOverride;
-
-    if (!shouldRegister) {
-      log(
-        'dev-mode: rejestracja SW POMINIĘTA. ' +
-          'Do testów PWA użyj `bun run build && bun run start` ' +
-          'albo ustaw NEXT_PUBLIC_PWA_DEV=1 i zrestartuj dev.'
-      );
+    if (!isPwaContextAllowed) {
+      // Ten komunikat poszedł już wyżej przy „manifest link bump”, tutaj
+      // nie dublujemy — reszta logiki i tak nie ma sensu w dev.
     } else {
       const register = async () => {
         try {
@@ -196,7 +244,7 @@ export function RegisterServiceWorker() {
       });
     }
 
-    // ---------- 4. Install prompt ----------
+    // ---------- 5. Install prompt ----------
 
     const onBeforeInstallPrompt = (event: Event) => {
       event.preventDefault();
@@ -215,9 +263,31 @@ export function RegisterServiceWorker() {
     window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
     window.addEventListener('appinstalled', onInstalled);
 
+    // Fallback: jeśli po 5s od mountu `beforeinstallprompt` nie wystrzelił,
+    // to znaczy że Chrome uważa aplikację za NIE-instalowalną. Wtedy jedyne
+    // miejsce, gdzie Chrome napisze prawdę, to Application → Manifest.
+    const installTimer =
+      isPwaContextAllowed
+        ? window.setTimeout(() => {
+            if (!window.__pwaInstallPrompt) {
+              warn(
+                'beforeinstallprompt NIE wystrzelił w ciągu 5s. Chrome uważa ' +
+                  'tę aplikację za NIE-instalowalną. Otwórz DevTools → ' +
+                  'Application → Manifest — tam Chrome WPROST pisze, co blokuje ' +
+                  '(np. „manifest syntax error”, „icon download failure”, ' +
+                  '„no matching service worker”). Bez tej informacji nie da ' +
+                  'się zawęzić przyczyny.'
+              );
+            }
+          }, 5000)
+        : undefined;
+
     return () => {
       window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
       window.removeEventListener('appinstalled', onInstalled);
+      if (installTimer !== undefined) {
+        window.clearTimeout(installTimer);
+      }
     };
   }, []);
 

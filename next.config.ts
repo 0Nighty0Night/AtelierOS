@@ -12,11 +12,11 @@ const nextConfig: NextConfig = {
   // Dopisz tu swój adres LAN / IP kontenera, jeśli dev chodzi zdalnie.
   allowedDevOrigins: ['localhost:3000', '127.0.0.1:3000'],
 
-  // Wersja manifestu PWA — wstrzykiwana do URL w `layout.tsx`
-  // (`/manifest-data?v=<hash>`). Chrome keyuje błędy parsowania manifestu
-  // po URL, więc każdy deploy z innym hashem = cache miss = świeży parse.
-  // Priorytet: VERCEL_GIT_COMMIT_SHA (build-time na Vercelu),
-  // fallback: Date.now() (build-time lokalnie i na innych hostingach).
+  // Build ID wstrzykiwany do klienta — używany przez
+  // `register-service-worker.tsx` do budowania unikalnego query stringa
+  // przy „bumpie” href linku manifestu. Patrz komentarz w komponencie:
+  // Chrome keyuje błędy parsowania manifestu po URL, a my potrzebujemy
+  // świeżego URL przy KAŻDYM załadowaniu strony.
   env: {
     NEXT_PUBLIC_BUILD_ID: (
       process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now())
@@ -29,8 +29,7 @@ const nextConfig: NextConfig = {
   // (a prawdopodobnie leży), generator typów Next.js produkuje broken
   // import '../../../src/app/manifest.json/route.js' i `next build`
   // wywala `TS2307`. Prawidłowe rozwiązanie: `rm -rf src/app/manifest.json`
-  // i zdjęcie tej flagi. Manifest PWA jest teraz pod `/manifest-data`,
-  // więc ten katalog jest MARTWY. Dopóki flaga tu jest, type-check jest
+  // i zdjęcie tej flagi. Dopóki flaga tu jest, type-check jest
   // WYŁĄCZONY w buildzie — pamiętaj o tym.
   typescript: {
     ignoreBuildErrors: true,
@@ -49,12 +48,16 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Manifest PWA — route handler ustawia już `no-store`, ale header
-        // tutaj gwarantuje, że CDN/edge też nie poda starej wersji.
-        source: '/manifest-data',
+        // Manifest PWA — statyczny plik z `public/`. Wymuszamy poprawny
+        // Content-Type (Next.js domyślnie daje `application/json` dla .json,
+        // Chrome to akceptuje, ale `application/manifest+json` jest
+        // właściwym typem i eliminuje potencjalne problemy z pośrednikami,
+        // które robią sniffing po MIME). `no-store` gwarantuje, że nawet
+        // CDN/edge nie poda starej wersji.
+        source: '/manifest-app.json',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
-          { key: 'Content-Type', value: 'application/manifest+json' },
+          { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
         ],
       },
       {
