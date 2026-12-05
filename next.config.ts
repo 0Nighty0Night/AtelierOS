@@ -12,22 +12,26 @@ const nextConfig: NextConfig = {
   // Dopisz tu swój adres LAN / IP kontenera, jeśli dev chodzi zdalnie.
   allowedDevOrigins: ['localhost:3000', '127.0.0.1:3000'],
 
-  // ⚠️ WORKAROUND — przejściowy, można (a nawet warto) zdjąć go później.
+  // Wersja manifestu PWA — wstrzykiwana do URL w `layout.tsx`
+  // (`/manifest-data?v=<hash>`). Chrome keyuje błędy parsowania manifestu
+  // po URL, więc każdy deploy z innym hashem = cache miss = świeży parse.
+  // Priorytet: VERCEL_GIT_COMMIT_SHA (build-time na Vercelu),
+  // fallback: Date.now() (build-time lokalnie i na innych hostingach).
+  env: {
+    NEXT_PUBLIC_BUILD_ID: (
+      process.env.VERCEL_GIT_COMMIT_SHA ?? String(Date.now())
+    ).slice(0, 12),
+  },
+
+  // ⚠️ WORKAROUND — CIEPLNIE ZALECANE USUNIĘCIE.
   //
-  // W projekcie leży katalog `src/app/manifest.json/` z plikiem `route.ts`.
-  // Nazwa `manifest.json` jest w Next.js App Routerze ZAREZERWOWANA
-  // (specjalny plik metadanych — web app manifest). Gdy tak nazwany jest
-  // KATALOG z route'em, generator typów produkuje broken import
-  // '../../../src/app/manifest.json/route.js' do pliku, którego kompilator
-  // NIE tworzy (bo traktuje `manifest.json` jako plik, nie katalog).
-  // Efekt: `next build` wywala `TS2307` w `.next/dev/types/validator.ts`.
-  //
-  // To NIE wpływa na działanie aplikacji w runtime — tylko na type-check
-  // przy buildzie. Prawidłowe rozwiązanie (jedyne, które zachowuje pełny
-  // type-check): `rm -rf src/app/manifest.json .next` i usunięcie tej flagi.
-  // Manifest PWA i tak jest serwowany z `/manifest-pwa.json` i
-  // `/manifest.webmanifest` (poniżej w headers()), więc ten katalog
-  // nie jest już do niczego potrzebny.
+  // Jeśli w repo wciąż leży katalog `src/app/manifest.json/` z `route.ts`
+  // (a prawdopodobnie leży), generator typów Next.js produkuje broken
+  // import '../../../src/app/manifest.json/route.js' i `next build`
+  // wywala `TS2307`. Prawidłowe rozwiązanie: `rm -rf src/app/manifest.json`
+  // i zdjęcie tej flagi. Manifest PWA jest teraz pod `/manifest-data`,
+  // więc ten katalog jest MARTWY. Dopóki flaga tu jest, type-check jest
+  // WYŁĄCZONY w buildzie — pamiętaj o tym.
   typescript: {
     ignoreBuildErrors: true,
   },
@@ -45,33 +49,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Manifest PWA nr 1 — route handler. `no-store` gwarantuje, że
-        // Chrome nie trzyma starej wersji (problemy z cache były już raz
-        // przyczyną zablokowania instalacji).
-        source: '/manifest-pwa.json',
+        // Manifest PWA — route handler ustawia już `no-store`, ale header
+        // tutaj gwarantuje, że CDN/edge też nie poda starej wersji.
+        source: '/manifest-data',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
-          { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
-        ],
-      },
-      {
-        // Manifest PWA nr 2 — plik z public/. Mimo że `metadata.manifest`
-        // wskazuje na `/manifest-pwa.json`, Chrome mógł z cache starych
-        // deployów zażądać `/manifest.webmanifest`. Zawartość pliku jest
-        // identyczna z route handlerem, a tutaj wymuszamy poprawny
-        // Content-Type — bez tego Next.js mógłby go podać jako
-        // `application/octet-stream` i Chrome odrzuciłby manifest.
-        source: '/manifest.webmanifest',
-        headers: [
-          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
-          { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
+          { key: 'Content-Type', value: 'application/manifest+json' },
         ],
       },
       {
         // Ikonki PNG generowane przez ImageResponse — IMMUTABLE, nie
-        // zmieniają się między deployami (chyba że zmienisz design w
-        // `src/app/icons/png/[size]/route.tsx`). Długi public cache —
-        // Chrome nie refetchuje ich przy każdej wizycie.
+        // zmieniają się między deployami. Długi public cache.
         source: '/icons/png/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },

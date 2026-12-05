@@ -18,18 +18,19 @@ declare global {
  * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
  * (DevTools → Console, prefiks `[pwa]`).
  *
- * Manifest sprawdzany pod `/manifest-pwa.json` — DOKŁADNIE ta sama ścieżka,
- * na którą wskazuje `<link rel="manifest">` z `metadata.manifest` w layout.
- * Wcześniej diagnostyka odpytywała inny URL niż przeglądarka parsowała —
- * stąd raporty „manifest OK” przy jednoczesnym błędzie parsowania.
+ * Manifest sprawdzany pod tą samą ścieżką co `<link rel="manifest">`
+ * — czyli pod `/manifest-data?v=<build-id>`. Dzięki temu diagnostyka
+ * pokazuje DOKŁADNIE to, co parsuje przeglądarka.
+ *
+ * Diagnostyka obejmuje bajty odpowiedzi (hex) — jeśli pierwsze bajty
+ * NIE zaczynają się od `7b` (`{`), to znaczy że w odpowiedzi są śmieci
+ * (BOM, HTML błędu z proxy, itp.). Wtedy problem NIE jest w JSON-ie —
+ * jest w warstwie serwowania.
  *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
- *   2. `/manifest-pwa.json` zwraca poprawny JSON z ikoną PNG ≥ 192×192,
- *      z `name`, `start_url`, `display: standalone`,
+ *   2. manifest jest poprawnym JSON-em z ikoną PNG >= 192x192,
  *   3. zarejestrowany SW ma handler `fetch` i jest w stanie `activated`.
- *
- * W trybie dev rejestracja jest domyślnie WYŁĄCZONA (cache psuł HMR).
  */
 export function RegisterServiceWorker() {
   useEffect(() => {
@@ -49,8 +50,7 @@ export function RegisterServiceWorker() {
     if (!window.isSecureContext) {
       warn(
         'brak secure context (strona NIE działa po HTTPS ani na localhost). ' +
-          'Service worker się NIE zarejestruje, prompt instalacji się NIE pojawi. ' +
-          'Otwórz aplikację pod https://… albo http://localhost:3000.'
+          'Service worker się NIE zarejestruje, prompt instalacji się NIE pojawi.'
       );
     }
 
@@ -60,9 +60,17 @@ export function RegisterServiceWorker() {
 
     // ---------- 2. Weryfikacja manifestu ----------
 
+    // Wyciągamy href z <link rel="manifest">, żeby sprawdzić DOKŁADNIE tę
+    // ścieżkę, którą parsuje przeglądarka (z query stringiem po build-ID).
+    const manifestLink = document.querySelector<HTMLLinkElement>(
+      'link[rel="manifest"]'
+    );
+    const manifestHref = manifestLink?.href ?? '/manifest-data';
+    log('manifest URL z <link>:', manifestHref);
+
     void (async () => {
       try {
-        const res = await fetch('/manifest-pwa.json', { cache: 'no-store' });
+        const res = await fetch(manifestHref, { cache: 'no-store' });
         const ct = res.headers.get('content-type');
         log('manifest:', res.status, res.statusText, '· Content-Type:', ct);
 
@@ -70,22 +78,28 @@ export function RegisterServiceWorker() {
           warn('manifest zwrócił błąd HTTP — Chrome odrzuci instalację');
           return;
         }
-        if (!ct || !/manifest\+json|application\/json/i.test(ct)) {
-          warn(
-            `manifest ma podejrzany Content-Type („${ct}”). ` +
-              'Chrome oczekuje `application/manifest+json` lub `application/json`.'
-          );
-        }
-        const raw = await res.text();
-        if (raw.trim().length === 0) {
-          warn(
-            'manifest jest PUSTY (0 bajtów). Chrome zgłosi „Syntax error at line 1, ' +
-              'column 1” i zablokuje instalację.'
-          );
+
+        // Bajty — jeśli nie zaczynają się od `7b` (`{`), to odpowiedź nie
+        // jest JSON-em, tylko śmieciami (BOM, HTML, kompresja).
+        const buf = new Uint8Array(await res.clone().arrayBuffer());
+        const head = Array.from(buf.slice(0, 16))
+          .map((b) => b.toString(16).padStart(2, '0'))
+          .join(' ');
+        log('manifest pierwsze 16 bajtów (hex):', head);
+        if (buf.length === 0) {
+          warn('manifest jest PUSTY (0 bajtów) — Chrome odrzuci instalację');
           return;
         }
+        if (buf[0] !== 0x7b) {
+          warn(
+            'manifest NIE zaczyna się od `{` (hex 7b) — to nie jest JSON. ' +
+              'Możliwe przyczyny: BOM, strona błędu proxy/CDN, albo zła kompresja. ' +
+              'Zgłoś pierwsze bajty powyżej.'
+          );
+        }
+
         try {
-          const data = JSON.parse(raw);
+          const data = JSON.parse(await res.text());
           log(
             'manifest JSON sparsowany — nazwa:',
             data?.name,
@@ -95,11 +109,7 @@ export function RegisterServiceWorker() {
             Array.isArray(data?.icons) ? data.icons.length : 'brak'
           );
         } catch {
-          warn(
-            'manifest NIE jest poprawnym JSON-em — Chrome go odrzuci. ' +
-              'Pierwsze 120 znaków:',
-            raw.slice(0, 120)
-          );
+          warn('manifest NIE jest poprawnym JSON-em — Chrome go odrzuci');
         }
       } catch (e) {
         error('nie udało się pobrać manifestu:', e);

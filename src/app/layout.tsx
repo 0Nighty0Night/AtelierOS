@@ -35,6 +35,23 @@ const themeScript = `(function(){try{var T=${JSON.stringify(
 )};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
 
 /**
+ * URL manifestu PWA, wersjonowany po build-ID.
+ *
+ * Chrome keyuje błędy parsowania manifestu PO URL — bug „Line: 1, column: 1,
+ * Syntax error” występował mimo poprawnego JSON-a, bo pod tym samym URL
+ * wcześniej poleciała zepsuta odpowiedź (najprawdopodobniej w trakcie
+ * niedokończonego deployu, gdy route zwracał 404 lub HTML błędu). Chrome
+ * trzymał ten werdykt w cache przez wszystkie kolejne testy.
+ *
+ * `?v=<build-id>` sprawia, że każdy deploy ma inny URL — Chrome widzi go
+ * po raz pierwszy i parsuje manifest od zera. `NEXT_PUBLIC_BUILD_ID` jest
+ * wstrzykiwany przez `env` w `next.config.ts`: VERCEL_GIT_COMMIT_SHA na
+ * Vercelu, Date.now() lokalnie. Fallback '1' na wypadek, gdyby `env`
+ * nie zadziałał — tracimy cache-busting, ale nic się nie psuje.
+ */
+const MANIFEST_URL = `/manifest-data?v=${process.env.NEXT_PUBLIC_BUILD_ID ?? '1'}`;
+
+/**
  * Bazowy URL aplikacji — potrzebny, żeby OG/Twitter mogły rozwiązać
  * relatywne adresy obrazków (m.in. /opengraph-image). Kolejność:
  *   1. NEXT_PUBLIC_APP_URL — ustaw w produkcji.
@@ -62,14 +79,11 @@ function resolveBaseUrl(): URL {
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
  *
  * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
- * identyczny z `theme_color` w manifeście PWA (app/manifest-pwa.json),
- * inaczej pasek statusu w zainstalowanej apce odcina się od tła.
+ * identyczny z `theme_color` w manifeście PWA, inaczej pasek statusu
+ * w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
- * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
- * stronę od notcha, ale kosztem czarnych pasów przy gradiencie tła.
- * Konsumentem tych wartości są klasy `.safe-area-header` / `.safe-area-main` /
- * `.safe-area-nav` w `globals.css`.
+ * w ogóle zwracało niezerowe wartości na iOS.
  */
 export const viewport: Viewport = {
   width: 'device-width',
@@ -87,19 +101,16 @@ export async function generateMetadata(): Promise<Metadata> {
 
   const title = 'Atelier OS';
   const description = isPl
-    ? 'Twoje centrum rozwoju artystycznego — mentor AI, dziennik praktyki i galeria prac.'
-    : 'Your artistic development hub — AI mentor, practice journal and gallery.';
+    ? 'Twoje centrum rozwoju artystycznego - mentor AI, dziennik praktyki i galeria prac.'
+    : 'Your artistic development hub - AI mentor, practice journal and gallery.';
 
   return {
     metadataBase: resolveBaseUrl(),
     title,
     description,
     applicationName: 'Atelier OS',
-    // Manifest pod NOWYM URL `/manifest-pwa.json` — route handler serwuje
-    // go z `Content-Type: application/manifest+json` i `Cache-Control: no-store`.
-    // ŚWIADOMIE NIE `/manifest.webmanifest` — Chrome trzymał tam w cache
-    // stary „parse error” i blokował instalację (szczegóły w route.ts).
-    manifest: '/manifest-pwa.json',
+    // Manifest z wersją build-ID w query string — szczegóły w MANIFEST_URL.
+    manifest: MANIFEST_URL,
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {
@@ -108,9 +119,6 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'default',
     },
     icons: {
-      // PNG 192/512 generowane przez ImageResponse — bezdyskusyjne dla
-      // weryfikacji instalowalności Chrome. SVG zostaje jako fallback
-      // i do faviconów przeglądarkowych.
       icon: [
         { url: '/icons/png/192', sizes: '192x192', type: 'image/png' },
         { url: '/icons/png/512', sizes: '512x512', type: 'image/png' },
@@ -174,27 +182,16 @@ export default async function RootLayout({
                     żeby `mx-auto` centrował treść względem OSI VIEWPORTU,
                     a nie względem obszaru „viewport − dock".
 
-                    Wcześniej było tu `xl:pr-64` (rezerwacja tylko z prawej)
-                    i właśnie dlatego środkowa zawartość zakładek była
-                    wizualnie przesunięta o ~128 px w lewo, mimo że header
-                    i dolny pasek były już wyśrodkowane.
-
                     Identyczna rezerwacja (`xl:px-64`) musi siedzieć na:
                       • <main>             — tutaj,
                       • górnym <header>    — patrz components/nav.tsx,
                       • dolnym <nav>       — patrz components/nav.tsx.
-                    Dzięki temu wszystkie trzy warstwy mają jedną wspólną oś.
-                    Panel znajomych (12 px offsetu + 240 px szerokości =
-                    252 px) nadal mieści się w prawym pasie 256 px, więc
-                    nie nachodzi na treść. */}
+                    Dzięki temu wszystkie trzy warstwy mają jedną wspólną oś. */}
                 <div className="w-full xl:px-64">
                   {/*
                     `safe-area-main` (globals.css) zastępuje dawne
                     `pt-20 pb-32 px-4 sm:px-6` — liczy te same odległości,
-                    ale od krawędzi BEZPIECZNEJ, a nie od krawędzi viewportu:
-                      5rem + notch     — tyle miejsca zajmuje górny <header>,
-                      8rem + pasek gestów — zapas nad dolnym <nav>,
-                      1rem / 1.5rem    — dawne px-4 / sm:px-6.
+                    ale od krawędzi BEZPIECZNEJ, a nie od krawędzi viewportu.
                     Nie dokładaj tu `pt-*`/`pb-*`/`px-*` — klasa jest jedynym
                     właścicielem paddingu (patrz komentarz w globals.css).
                   */}
