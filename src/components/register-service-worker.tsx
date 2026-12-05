@@ -18,9 +18,13 @@ declare global {
  * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
  * (DevTools → Console, prefiks `[pwa]`).
  *
+ * Manifest leży POD `/manifest.json` — świadomie Z DALA od historycznego
+ * `/manifest.webmanifest`, który Chrome cache'ował pusty z poprzednich
+ * deployów i odrzucał parserem („Syntax error at line 1, column 1”).
+ *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
- *   2. `/manifest.webmanifest` zwraca poprawny JSON z `application/manifest+json`,
+ *   2. `/manifest.json` zwraca poprawny JSON z `application/manifest+json`,
  *      z `name`, `start_url`, `display: standalone` i ikoną ≥ 144×144,
  *   3. zarejestrowany SW ma handler `fetch` i jest w stanie `activated`.
  *
@@ -57,7 +61,7 @@ export function RegisterServiceWorker() {
 
     void (async () => {
       try {
-        const res = await fetch('/manifest.webmanifest', { cache: 'no-store' });
+        const res = await fetch('/manifest.json', { cache: 'no-store' });
         const ct = res.headers.get('content-type');
         log('manifest:', res.status, res.statusText, '· Content-Type:', ct);
 

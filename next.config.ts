@@ -25,6 +25,17 @@ const nextConfig: NextConfig = {
         ],
       },
       {
+        // Manifest PWA: belt & suspenders — route handler już ustawia
+        // `Cache-Control: no-store`, ale nagłówek tutaj gwarantuje, że
+        // nawet gdyby handler kiedyś zmienił zachowanie, Edge/CDN nie
+        // poda przeglądarce starej wersji.
+        source: '/manifest.json',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
+        ],
+      },
+      {
         // Offline-fallback: krótki cache, żeby poprawki HTML dochodziły szybko.
         source: '/offline.html',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],

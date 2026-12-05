@@ -62,8 +62,8 @@ function resolveBaseUrl(): URL {
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
  *
  * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
- * identyczny z `theme_color` w manifeście PWA (app/manifest.ts), inaczej
- * pasek statusu w zainstalowanej apce odcina się od tła.
+ * identyczny z `theme_color` w manifeście PWA (app/manifest.json/route.ts),
+ * inaczej pasek statusu w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
  * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
@@ -95,10 +95,12 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: 'Atelier OS',
-    // `<link rel="manifest">` NIE jest tu deklarowany — Next.js wstrzykuje go
-    // automatycznie z pliku `app/manifest.ts`, który serwuje manifest pod
-    // `/manifest.webmanifest` z poprawnym Content-Type. Ręczne ustawienie
-    // `manifest:` w metadata dawałoby DUPLIKAT tego linku.
+    // Manifest pod nowym URL `/manifest.json` (NIE `/manifest.webmanifest`).
+    // Chrome trzymał w cache stary, pusty response pod `/manifest.webmanifest`
+    // z poprzednich deployów — nawet po wdrożeniu poprawnego manifestu pod
+    // tym samym URL parser Chrome'a dalej rzucał „Syntax error at line 1,
+    // column 1”. Zmiana URL wymusza cache miss po stronie przeglądarki.
+    manifest: '/manifest.json',
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {

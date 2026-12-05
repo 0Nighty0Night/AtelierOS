@@ -3,13 +3,13 @@
  *
  * Podbij VERSION przy KAŻDEJ zmianie logiki cache albo listy precache —
  * bez tego użytkownicy z zainstalowaną apką zostaną na starej wersji.
- * Aktualnie: v2 (v1 miał precache nieistniejących PNG — 404-ki przy
- * instalacji nie wywalały SW, ale zaśmiecały DevTools).
+ * Aktualnie: v3 — bump z v2 wymusza purge cache stron i zasobów po
+ * poprzednich deployach, w których m.in. manifest leżał pod starym URL.
  *
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v2';
+const VERSION = 'v3';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
@@ -89,10 +89,14 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   // API, auth i sam SW zawsze na żywo — żadnego cache.
+  // `/manifest.json` też puszczamy na żywo: manifest ma zawsze świeży,
+  // z nagłówkiem `Cache-Control: no-store` z route handlera. Buforowanie
+  // go w SW tylko odtwarzałoby problem ze starym manifestem.
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
-    url.pathname === '/sw.js'
+    url.pathname === '/sw.js' ||
+    url.pathname === '/manifest.json'
   ) {
     return;
   }
