@@ -62,8 +62,8 @@ function resolveBaseUrl(): URL {
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
  *
  * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
- * identyczny z `theme_color` w manifeście PWA, inaczej pasek statusu
- * w zainstalowanej apce odcina się od tła.
+ * identyczny z `theme_color` w manifeście PWA (app/manifest-pwa.json),
+ * inaczej pasek statusu w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
  * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
@@ -95,15 +95,11 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: 'Atelier OS',
-    // `manifest:` w metadata ŚWIADOMIE POMINIĘTE.
-    // Link `<link rel="manifest" href="/manifest.webmanifest">` i tak
-    // wstrzykuje Next.js automatycznie na podstawie pliku
-    // `src/app/manifest.ts`. Dodatkowo `metadata.manifest` dawał DUPLIKAT
-    // linku — dwa manifesty w <head>, z których Chrome wybierał pierwszy
-    // (a tym pierwszym bywał stary, pusty `/manifest.webmanifest` z
-    // `public/`, co kończyło się błędem parsowania i blokadą instalacji).
-    // Teraz mamy jeden link → `/manifest.webmanifest`, serwowany z
-    // `public/manifest.webmanifest` (pełny JSON, nie pusty plik).
+    // Manifest pod NOWYM URL `/manifest-pwa.json` — route handler serwuje
+    // go z `Content-Type: application/manifest+json` i `Cache-Control: no-store`.
+    // ŚWIADOMIE NIE `/manifest.webmanifest` — Chrome trzymał tam w cache
+    // stary „parse error” i blokował instalację (szczegóły w route.ts).
+    manifest: '/manifest-pwa.json',
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {
@@ -112,10 +108,15 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'default',
     },
     icons: {
-      // Utrzymujemy tylko ikonę SVG — reszta (apple-touch-icon.png,
-      // icon-192.png, icon-512.png) fizycznie nie istnieje w `public/icons/`,
-      // a 404-ki w faviconach nie wnoszą nic do instalacji PWA.
-      icon: [{ url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' }],
+      // PNG 192/512 generowane przez ImageResponse — bezdyskusyjne dla
+      // weryfikacji instalowalności Chrome. SVG zostaje jako fallback
+      // i do faviconów przeglądarkowych.
+      icon: [
+        { url: '/icons/png/192', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/png/512', sizes: '512x512', type: 'image/png' },
+        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+      ],
+      apple: [{ url: '/icons/png/192', sizes: '192x192', type: 'image/png' }],
     },
     formatDetection: { telephone: false, email: false, address: false },
     openGraph: {

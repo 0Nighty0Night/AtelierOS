@@ -18,16 +18,14 @@ declare global {
  * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
  * (DevTools → Console, prefiks `[pwa]`).
  *
- * Manifest sprawdzany pod `/manifest.webmanifest` — to DOKŁADNIE ta sama
- * ścieżka, na którą wskazuje `<link rel="manifest">` wstrzykiwany przez
- * Next.js z `src/app/manifest.ts`. Wcześniej diagnostyka odpytywała
- * `/manifest.json` (route handler), przez co raportowała „manifest OK”
- * mimo że przeglądarka parsowała INNY plik — pusty `/manifest.webmanifest`
- * z `public/`, który kończył się błędem i blokował instalację.
+ * Manifest sprawdzany pod `/manifest-pwa.json` — DOKŁADNIE ta sama ścieżka,
+ * na którą wskazuje `<link rel="manifest">` z `metadata.manifest` w layout.
+ * Wcześniej diagnostyka odpytywała inny URL niż przeglądarka parsowała —
+ * stąd raporty „manifest OK” przy jednoczesnym błędzie parsowania.
  *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
- *   2. `/manifest.webmanifest` zwraca poprawny JSON z ikoną ≥ 144×144,
+ *   2. `/manifest-pwa.json` zwraca poprawny JSON z ikoną PNG ≥ 192×192,
  *      z `name`, `start_url`, `display: standalone`,
  *   3. zarejestrowany SW ma handler `fetch` i jest w stanie `activated`.
  *
@@ -64,7 +62,7 @@ export function RegisterServiceWorker() {
 
     void (async () => {
       try {
-        const res = await fetch('/manifest.webmanifest', { cache: 'no-store' });
+        const res = await fetch('/manifest-pwa.json', { cache: 'no-store' });
         const ct = res.headers.get('content-type');
         log('manifest:', res.status, res.statusText, '· Content-Type:', ct);
 
@@ -82,14 +80,20 @@ export function RegisterServiceWorker() {
         if (raw.trim().length === 0) {
           warn(
             'manifest jest PUSTY (0 bajtów). Chrome zgłosi „Syntax error at line 1, ' +
-              'column 1” i zablokuje instalację. Sprawdź, czy plik ' +
-              'public/manifest.webmanifest zawiera poprawny JSON.'
+              'column 1” i zablokuje instalację.'
           );
           return;
         }
         try {
           const data = JSON.parse(raw);
-          log('manifest JSON sparsowany — nazwa:', data?.name, '· display:', data?.display);
+          log(
+            'manifest JSON sparsowany — nazwa:',
+            data?.name,
+            '· display:',
+            data?.display,
+            '· ikony:',
+            Array.isArray(data?.icons) ? data.icons.length : 'brak'
+          );
         } catch {
           warn(
             'manifest NIE jest poprawnym JSON-em — Chrome go odrzuci. ' +

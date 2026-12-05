@@ -25,14 +25,24 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Manifest PWA: belt & suspenders — route handler już ustawia
-        // `Cache-Control: no-store`, ale nagłówek tutaj gwarantuje, że
-        // nawet gdyby handler kiedyś zmienił zachowanie, Edge/CDN nie
-        // poda przeglądarce starej wersji.
-        source: '/manifest.json',
+        // Manifest PWA: route handler już ustawia `Cache-Control: no-store`,
+        // ale nagłówek tutaj gwarantuje, że CDN/edge hostingu też nie poda
+        // starej wersji. „no-store” + „Vary: *” eliminują cache po stronie
+        // każdego pośrednika.
+        source: '/manifest-pwa.json',
         headers: [
           { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
           { key: 'Content-Type', value: 'application/manifest+json; charset=utf-8' },
+        ],
+      },
+      {
+        // Ikonki PNG generowane przez ImageResponse są IMMUTABLE — nie
+        // zmieniają się między deployami (chyba że zmienisz design w
+        // `src/app/icons/png/[size]/route.tsx`). Długi public cache —
+        // Chrome nie refetchuje ich przy każdej wizycie.
+        source: '/icons/png/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
         ],
       },
       {
@@ -41,8 +51,8 @@ const nextConfig: NextConfig = {
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],
       },
       {
-        // Ikony PWA: mogą leżeć w cache długo, mają stałe nazwy.
-        source: '/icons/:path*',
+        // Ikony PWA (statyczne SVG): mogą leżeć w cache długo, mają stałe nazwy.
+        source: '/icons/icon.svg',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];

@@ -3,13 +3,13 @@
  *
  * Podbij VERSION przy KAŻDEJ zmianie logiki cache albo listy precache —
  * bez tego użytkownicy z zainstalowaną apką zostaną na starej wersji.
- * Aktualnie: v3 — bump z v2 wymusza purge cache stron i zasobów po
- * poprzednich deployach, w których m.in. manifest leżał pod starym URL.
+ * Aktualnie: v4 — bump z v3 wymusza purge cache stron i zasobów po
+ * poprzednich deployach (m.in. po zmianie URL manifestu PWA).
  *
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v3';
+const VERSION = 'v4';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
@@ -88,15 +88,20 @@ self.addEventListener('fetch', (event) => {
   // Nie ruszamy innych originów (Supabase, Brevo itd.).
   if (url.origin !== self.location.origin) return;
 
-  // API, auth i sam SW zawsze na żywo — żadnego cache.
-  // `/manifest.json` też puszczamy na żywo: manifest ma zawsze świeży,
-  // z nagłówkiem `Cache-Control: no-store` z route handlera. Buforowanie
-  // go w SW tylko odtwarzałoby problem ze starym manifestem.
+  // API, auth, sam SW i manifest PWA zawsze na żywo — żadnego cache.
+  // Manifest MUSI zawsze trafiać do sieci — jego `Cache-Control: no-store`
+  // z route handlera działa tylko wtedy, gdy SW sam go nie buforuje.
+  //
+  // Ikony PNG (`/icons/png/…`) generowane przez ImageResponse też
+  // puszczamy do sieci — ich cache obsługuje HTTP (nagłówek `immutable`
+  // z `next.config.ts`), a nie SW. Dzięki temu nie trzymamy dwóch kopii
+  // tego samego PNG-a.
   if (
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
     url.pathname === '/sw.js' ||
-    url.pathname === '/manifest.json'
+    url.pathname === '/manifest-pwa.json' ||
+    url.pathname.startsWith('/icons/png/')
   ) {
     return;
   }
