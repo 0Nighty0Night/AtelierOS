@@ -62,8 +62,8 @@ function resolveBaseUrl(): URL {
  * w Chrome na Androidzie i pasek statusu w standalone na iOS.
  *
  * Ciemny wariant = `--c-canvas` z globals.css (#0d0c0b) — musi być
- * identyczny z `theme_color` w manifeście PWA (app/manifest.json/route.ts),
- * inaczej pasek statusu w zainstalowanej apce odcina się od tła.
+ * identyczny z `theme_color` w manifeście PWA, inaczej pasek statusu
+ * w zainstalowanej apce odcina się od tła.
  *
  * `viewportFit: 'cover'` to warunek konieczny, żeby `env(safe-area-inset-*)`
  * w ogóle zwracało niezerowe wartości na iOS — bez tego Safari odsuwa całą
@@ -95,12 +95,15 @@ export async function generateMetadata(): Promise<Metadata> {
     title,
     description,
     applicationName: 'Atelier OS',
-    // Manifest pod nowym URL `/manifest.json` (NIE `/manifest.webmanifest`).
-    // Chrome trzymał w cache stary, pusty response pod `/manifest.webmanifest`
-    // z poprzednich deployów — nawet po wdrożeniu poprawnego manifestu pod
-    // tym samym URL parser Chrome'a dalej rzucał „Syntax error at line 1,
-    // column 1”. Zmiana URL wymusza cache miss po stronie przeglądarki.
-    manifest: '/manifest.json',
+    // `manifest:` w metadata ŚWIADOMIE POMINIĘTE.
+    // Link `<link rel="manifest" href="/manifest.webmanifest">` i tak
+    // wstrzykuje Next.js automatycznie na podstawie pliku
+    // `src/app/manifest.ts`. Dodatkowo `metadata.manifest` dawał DUPLIKAT
+    // linku — dwa manifesty w <head>, z których Chrome wybierał pierwszy
+    // (a tym pierwszym bywał stary, pusty `/manifest.webmanifest` z
+    // `public/`, co kończyło się błędem parsowania i blokadą instalacji).
+    // Teraz mamy jeden link → `/manifest.webmanifest`, serwowany z
+    // `public/manifest.webmanifest` (pełny JSON, nie pusty plik).
     // iOS nie czyta manifestu przy „Dodaj do ekranu początkowego”,
     // więc potrzebuje własnych meta tagów.
     appleWebApp: {

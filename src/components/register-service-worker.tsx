@@ -18,14 +18,17 @@ declare global {
  * (bez HTTP cache) i loguje pełną diagnostykę instalowalności PWA do konsoli
  * (DevTools → Console, prefiks `[pwa]`).
  *
- * Manifest leży POD `/manifest.json` — świadomie Z DALA od historycznego
- * `/manifest.webmanifest`, który Chrome cache'ował pusty z poprzednich
- * deployów i odrzucał parserem („Syntax error at line 1, column 1”).
+ * Manifest sprawdzany pod `/manifest.webmanifest` — to DOKŁADNIE ta sama
+ * ścieżka, na którą wskazuje `<link rel="manifest">` wstrzykiwany przez
+ * Next.js z `src/app/manifest.ts`. Wcześniej diagnostyka odpytywała
+ * `/manifest.json` (route handler), przez co raportowała „manifest OK”
+ * mimo że przeglądarka parsowała INNY plik — pusty `/manifest.webmanifest`
+ * z `public/`, który kończył się błędem i blokował instalację.
  *
  * Prompt „Zainstaluj” w Chrome pojawi się TYLKO, gdy jednocześnie:
  *   1. strona działa po HTTPS albo na `localhost`,
- *   2. `/manifest.json` zwraca poprawny JSON z `application/manifest+json`,
- *      z `name`, `start_url`, `display: standalone` i ikoną ≥ 144×144,
+ *   2. `/manifest.webmanifest` zwraca poprawny JSON z ikoną ≥ 144×144,
+ *      z `name`, `start_url`, `display: standalone`,
  *   3. zarejestrowany SW ma handler `fetch` i jest w stanie `activated`.
  *
  * W trybie dev rejestracja jest domyślnie WYŁĄCZONA (cache psuł HMR).
@@ -61,7 +64,7 @@ export function RegisterServiceWorker() {
 
     void (async () => {
       try {
-        const res = await fetch('/manifest.json', { cache: 'no-store' });
+        const res = await fetch('/manifest.webmanifest', { cache: 'no-store' });
         const ct = res.headers.get('content-type');
         log('manifest:', res.status, res.statusText, '· Content-Type:', ct);
 
@@ -75,11 +78,24 @@ export function RegisterServiceWorker() {
               'Chrome oczekuje `application/manifest+json` lub `application/json`.'
           );
         }
+        const raw = await res.text();
+        if (raw.trim().length === 0) {
+          warn(
+            'manifest jest PUSTY (0 bajtów). Chrome zgłosi „Syntax error at line 1, ' +
+              'column 1” i zablokuje instalację. Sprawdź, czy plik ' +
+              'public/manifest.webmanifest zawiera poprawny JSON.'
+          );
+          return;
+        }
         try {
-          const data = await res.json();
+          const data = JSON.parse(raw);
           log('manifest JSON sparsowany — nazwa:', data?.name, '· display:', data?.display);
         } catch {
-          warn('manifest NIE jest poprawnym JSON-em — Chrome go odrzuci');
+          warn(
+            'manifest NIE jest poprawnym JSON-em — Chrome go odrzuci. ' +
+              'Pierwsze 120 znaków:',
+            raw.slice(0, 120)
+          );
         }
       } catch (e) {
         error('nie udało się pobrać manifestu:', e);
@@ -101,10 +117,6 @@ export function RegisterServiceWorker() {
     } else {
       const register = async () => {
         try {
-          // Wylistuj istniejące rejestracje — na produkcji może siedzieć
-          // stary, popsuty SW z poprzednich deployów, który blokuje
-          // aktualizację. Logujemy je, żeby użytkownik mógł je rozpoznać
-          // w DevTools (Application → Service Workers → Unregister).
           const existing = await navigator.serviceWorker.getRegistrations();
           if (existing.length > 0) {
             log(
@@ -126,7 +138,6 @@ export function RegisterServiceWorker() {
           });
           log('SW zarejestrowany · scope:', reg.scope);
 
-          // Wymuś sprawdzenie aktualizacji (ignorujemy cache HTTP).
           await reg.update().catch(() => undefined);
 
           const reportState = () => {
