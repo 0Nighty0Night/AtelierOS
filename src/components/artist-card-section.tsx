@@ -6,6 +6,7 @@ import {
   buildArtistCardData,
   type ArtistCardProfileRow,
 } from '@/lib/artist-card-data';
+import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { translate, type TranslationKey } from '@/lib/i18n';
 import {
   DEFAULT_LANGUAGE,
@@ -139,10 +140,28 @@ export function ArtistCardSection({
     };
   }, []);
 
-  const data = useMemo(
-    () => (profile ? buildArtistCardData(profile, { works }) : null),
-    [profile, works]
-  );
+  const data = useMemo(() => {
+    if (!profile) return null;
+
+    // Zgodność ze Stats (`loadProfile` z `src/lib/profile-client.ts`):
+    // migracja 0001 ustawia `profiles.skills` domyślnie na `'[]'::jsonb`.
+    // `loadProfile` traktuje pustą tablicę jak „profil bez statystyk”
+    // i podmienia ją na `DEFAULT_SKILLS`. Karta musi zrobić dokładnie to samo —
+    // inaczej dla świeżego profilu stats pokazuje wartości startowe, a karta
+    // same zera (i dlatego paski się rozjeżdżają).
+    //
+    // Gdy użytkownik ma już realne paski (mentor je zaktualizował), ścieżka
+    // `isEmpty === false` przepuszcza surowy `skills` — dalsza normalizacja
+    // (obiekt / `[{key, value}]` / tablica liczb) dzieje się w
+    // `readArtistCardSkills` z `lib/artist-card.ts`.
+    const raw = profile.skills;
+    const isEmpty = !Array.isArray(raw) || raw.length === 0;
+    const row: ArtistCardProfileRow = isEmpty
+      ? { ...profile, skills: DEFAULT_SKILLS }
+      : profile;
+
+    return buildArtistCardData(row, { works });
+  }, [profile, works]);
 
   if (state === 'loading') {
     return (
