@@ -18,6 +18,11 @@ import {
   isArtistCardEmpty,
   readArtistCardSkills,
 } from '@/lib/artist-card';
+import {
+  artistCardFileName,
+  createArtistCardImage,
+  downloadBlob,
+} from '@/lib/artist-card-image';
 
 export interface ArtistCardProps {
   name: string;
@@ -350,7 +355,7 @@ export interface ArtistCardPanelProps extends ArtistCardProps {
 }
 
 /**
- * Karta + pasek akcji (udostępnij systemowo / kopiuj link).
+ * Karta + pasek akcji (pobierz PNG / udostępnij systemowo / kopiuj link).
  * Wystarczy wrzucić na stronę profilu — reszta dzieje się sama.
  */
 export function ArtistCardPanel({
@@ -361,7 +366,10 @@ export function ArtistCardPanel({
   t,
   ...cardProps
 }: ArtistCardPanelProps) {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [status, setStatus] = useState<
+    'idle' | 'copied' | 'downloading' | 'error'
+  >('idle');
+  const [errorText, setErrorText] = useState<string | null>(null);
 
   const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
   const average = artistCardAverage(safeSkills);
@@ -381,16 +389,19 @@ export function ArtistCardPanel({
     [average, classId, name, rankId, t]
   );
 
+  const flash = useCallback((next: 'copied' | 'error', message?: string) => {
+    setStatus(next);
+    setErrorText(next === 'error' ? message ?? null : null);
+    window.setTimeout(() => {
+      setStatus((current) => (current === next ? 'idle' : current));
+    }, 2600);
+  }, []);
+
   const resolveUrl = useCallback(() => {
     if (shareUrl) return shareUrl;
     if (typeof window !== 'undefined') return window.location.href;
     return null;
   }, [shareUrl]);
-
-  const markStatus = useCallback((next: 'copied' | 'error') => {
-    setStatus(next);
-    window.setTimeout(() => setStatus('idle'), 2600);
-  }, []);
 
   const handleShare = useCallback(async () => {
     const url = resolveUrl();
@@ -409,27 +420,46 @@ export function ArtistCardPanel({
         return;
       }
       await navigator.clipboard.writeText(text);
-      markStatus('copied');
+      flash('copied');
     } catch (error) {
       // Anulowanie systemowego dialogu nie jest błędem.
       if (error instanceof Error && error.name === 'AbortError') return;
-      markStatus('error');
+      flash('error', t('artistCard.copyError'));
     }
-  }, [markStatus, name, resolveUrl, shareText, t]);
+  }, [flash, name, resolveUrl, shareText, t]);
 
   const handleCopyLink = useCallback(async () => {
     const url = resolveUrl();
     if (!url) {
-      markStatus('error');
+      flash('error', t('artistCard.copyError'));
       return;
     }
     try {
       await navigator.clipboard.writeText(url);
-      markStatus('copied');
+      flash('copied');
     } catch {
-      markStatus('error');
+      flash('error', t('artistCard.copyError'));
     }
-  }, [markStatus, resolveUrl]);
+  }, [flash, resolveUrl, t]);
+
+  const handleDownload = useCallback(async () => {
+    setStatus('downloading');
+    setErrorText(null);
+    try {
+      const blob = await createArtistCardImage({
+        ...cardProps,
+        name,
+        rank: rankId,
+        skills: safeSkills,
+        t,
+      });
+      downloadBlob(blob, artistCardFileName(name));
+      setStatus('idle');
+    } catch (error) {
+      console.error('[artist-card] png export failed:', error);
+      flash('error', t('artistCard.downloadError'));
+    }
+  }, [cardProps, flash, name, rankId, safeSkills, t]);
 
   return (
     <section className="space-y-3">
@@ -442,7 +472,17 @@ export function ArtistCardPanel({
             {t('artistCard.subtitle')}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleDownload}
+            disabled={status === 'downloading'}
+            className="rounded-md border border-[#c9a227]/60 bg-[#c9a227]/20 px-3 py-1.5 text-xs font-semibold text-[#e8c96a] transition hover:bg-[#c9a227]/30 disabled:cursor-wait disabled:opacity-60"
+          >
+            {status === 'downloading'
+              ? t('artistCard.downloading')
+              : t('artistCard.download')}
+          </button>
           <button
             type="button"
             onClick={handleShare}
@@ -462,8 +502,8 @@ export function ArtistCardPanel({
         </div>
       </header>
 
-      {status === 'error' ? (
-        <p className="text-xs text-red-400">{t('artistCard.copyError')}</p>
+      {status === 'error' && errorText ? (
+        <p className="text-xs text-red-400">{errorText}</p>
       ) : null}
 
       <ArtistCard

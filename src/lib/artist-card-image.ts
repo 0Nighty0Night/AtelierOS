@@ -1,0 +1,703 @@
+/**
+ * Eksport karty artysty do PNG — rysowany bezpośrednio na <canvas>.
+ *
+ * Zalety takiego podejścia: zero nowych zależności (nie ma html-to-image ani
+ * next/og), działa w przeglądarce, nie wymaga sesji po stronie serwera i daje
+ * powtarzalny plik 1080×1350 (format 4:5 — Instagram / Story).
+ *
+ * Plik jest bezpieczny do importu w SSR: `document` używamy wyłącznie
+ * wewnątrz funkcji, więc moduł można zaimportować także w komponencie
+ * serwerowym, bez efektów ubocznych.
+ */
+
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import {
+  ARTIST_CARD_SKILL_IDS,
+  artistCardAverage,
+  artistCardClassIdFromSkills,
+  artistCardClassNameKey,
+  artistCardMediumKey,
+  artistCardRankDescriptionKey,
+  artistCardRankFromAverage,
+  artistCardRankNameKey,
+  artistCardSkillKey,
+  artistCardTopSkills,
+  clampRankId,
+  cleanArtistCardMediums,
+  readArtistCardSkills,
+} from './artist-card';
+
+export const ARTIST_CARD_IMAGE_WIDTH = 1080;
+export const ARTIST_CARD_IMAGE_HEIGHT = 1350;
+
+const PAD = 64;
+const FONT_STACK =
+  'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+
+const COLOR_BG = '#0f0d0c';
+const COLOR_TEXT = '#f6ecd7';
+const COLOR_GOLD = '#c9a227';
+const COLOR_GOLD_LIGHT = '#e8c96a';
+const COLOR_PANEL = '#1b1714';
+
+export interface ArtistCardImageInput {
+  name: string;
+  handle?: string | null;
+  avatarUrl?: string | null;
+  tagline?: string | null;
+  location?: string | null;
+  mediums?: unknown;
+  rank?: string | null;
+  skills: unknown;
+  streak?: number | null;
+  works?: number | null;
+  friends?: number | null;
+  daysSinceStart?: number | null;
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+}
+
+// ---------------------------------------------------------------------------
+// Pomocnicze funkcje rysujące
+// ---------------------------------------------------------------------------
+
+function font(weight: number, size: number, style: 'normal' | 'italic' = 'normal'): string {
+  return `${style} ${weight} ${size}px ${FONT_STACK}`;
+}
+
+function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
+}
+
+function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number
+): string {
+  const value = text ?? '';
+  if (ctx.measureText(value).width <= maxWidth) return value;
+
+  let out = '';
+  for (const char of Array.from(value)) {
+    if (ctx.measureText(`${out}${char}…`).width > maxWidth) break;
+    out += char;
+  }
+  return out ? `${out.trimEnd()}…` : '…';
+}
+
+function wrapText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines: number
+): string[] {
+  const words = (text ?? '').split(/\s+/).filter(Boolean);
+  if (!words.length || maxLines < 1) return [];
+
+  const lines: string[] = [];
+  let current = '';
+
+  for (let i = 0; i < words.length; i += 1) {
+    const word = words[i];
+    const candidate = current ? `${current} ${word}` : word;
+
+    if (ctx.measureText(candidate).width <= maxWidth) {
+      current = candidate;
+      continue;
+    }
+
+    if (lines.length === maxLines - 1) {
+      const rest = [current, ...words.slice(i)].join(' ');
+      lines.push(fitText(ctx, rest, maxWidth));
+      return lines;
+    }
+
+    if (current) lines.push(current);
+    current = word;
+  }
+
+  if (current) lines.push(current);
+
+  if (lines.length > maxLines) {
+    lines.length = maxLines;
+    lines[maxLines - 1] = fitText(ctx, `${lines[maxLines - 1]} …`, maxWidth);
+  }
+
+  return lines;
+}
+
+/** Rysuje tekst z ręcznym trackingiem (canvas nie ma letter-spacing w Safari). */
+function drawSpacedText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  centerX: number,
+  y: number,
+  spacing: number
+): void {
+  const chars = Array.from(text);
+  const widths = chars.map((char) => ctx.measureText(char).width);
+  const total =
+    widths.reduce((sum, width) => sum + width, 0) +
+    spacing * Math.max(0, chars.length - 1);
+
+  const previousAlign = ctx.textAlign;
+  ctx.textAlign = 'left';
+
+  let x = centerX - total / 2;
+  chars.forEach((char, index) => {
+    ctx.fillText(char, x, y);
+    x += widths[index] + spacing;
+  });
+
+  ctx.textAlign = previousAlign;
+}
+
+interface ChipItem {
+  text: string;
+  kind: 'location' | 'medium';
+}
+
+/** Rysuje rząd „chipsów” (lokacja + ekwipunek). Zwraca dolny Y. */
+function drawChips(
+  ctx: CanvasRenderingContext2D,
+  items: ChipItem[],
+  startX: number,
+  startY: number,
+  maxWidth: number
+): number {
+  const height = 40;
+  const gap = 12;
+
+  ctx.font = font(500, 20);
+  ctx.textBaseline = 'middle';
+
+  let x = startX;
+  let y = startY;
+
+  for (const item of items) {
+    const width = ctx.measureText(item.text).width + 36;
+    if (x + width > startX + maxWidth && x > startX) {
+      x = startX;
+      y += height + gap;
+    }
+
+    roundRect(ctx, x, y, width, height, height / 2);
+    ctx.fillStyle = 'rgba(201,162,39,0.10)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(201,162,39,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle =
+      item.kind === 'location' ? 'rgba(246,236,215,0.55)' : 'rgba(232,201,106,0.9)';
+    ctx.fillText(
+      fitText(ctx, item.text, width - 30),
+      x + 18,
+      y + height / 2 + 1
+    );
+
+    x += width + gap;
+  }
+
+  ctx.textBaseline = 'alphabetic';
+  return y + height;
+}
+
+function drawSoftDivider(ctx: CanvasRenderingContext2D, y: number): void {
+  const gradient = ctx.createLinearGradient(PAD, y, ARTIST_CARD_IMAGE_WIDTH - PAD, y);
+  gradient.addColorStop(0, 'rgba(201,162,39,0)');
+  gradient.addColorStop(0.5, 'rgba(201,162,39,0.5)');
+  gradient.addColorStop(1, 'rgba(201,162,39,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(PAD, y, ARTIST_CARD_IMAGE_WIDTH - PAD * 2, 2);
+}
+
+function radarPoint(
+  cx: number,
+  cy: number,
+  radius: number,
+  index: number,
+  ratio: number
+): { x: number; y: number } {
+  const angle =
+    (Math.PI * 2 * index) / ARTIST_CARD_SKILL_IDS.length - Math.PI / 2;
+  return {
+    x: cx + Math.cos(angle) * radius * ratio,
+    y: cy + Math.sin(angle) * radius * ratio,
+  };
+}
+
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  const width = img.naturalWidth || img.width;
+  const height = img.naturalHeight || img.height;
+  if (!width || !height) return;
+
+  const scale = Math.max(w / width, h / height);
+  const drawW = width * scale;
+  const drawH = height * scale;
+  ctx.drawImage(img, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
+}
+
+function loadImage(url: string | null | undefined): Promise<HTMLImageElement | null> {
+  if (!url) return Promise.resolve(null);
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Publiczne API
+// ---------------------------------------------------------------------------
+
+/** Nazwa pliku z nickiem (bez polskich znaków, z bezpiecznym fallbackiem). */
+export function artistCardFileName(name: string | null | undefined): string {
+  const base = (name ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ł/g, 'l')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+
+  return `atelier-os-karta-${base || 'artysty'}.png`;
+}
+
+/** Wymusza pobranie Bloba jako pliku (bez zależności). */
+export function downloadBlob(blob: Blob, fileName: string): void {
+  if (typeof document === 'undefined') return;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export async function createArtistCardImage(
+  input: ArtistCardImageInput
+): Promise<Blob> {
+  if (typeof document === 'undefined') {
+    throw new Error('Kartę PNG można wyrenderować tylko w przeglądarce.');
+  }
+
+  const W = ARTIST_CARD_IMAGE_WIDTH;
+  const H = ARTIST_CARD_IMAGE_HEIGHT;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error('Canvas 2D nie jest dostępny w tej przeglądarce.');
+
+  const skills = readArtistCardSkills(input.skills);
+  const average = artistCardAverage(skills);
+  const rankId = clampRankId(input.rank) ?? artistCardRankFromAverage(average);
+  const classId = artistCardClassIdFromSkills(skills);
+  const topSkills = artistCardTopSkills(skills, 3);
+  const mediumIds = cleanArtistCardMediums(input.mediums).slice(0, 4);
+  const displayName = input.name?.trim() || input.t('common.artist');
+
+  // ---- tło + poświata ----
+  ctx.fillStyle = COLOR_BG;
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W / 2, -140, 0, W / 2, -140, 940);
+  glow.addColorStop(0, 'rgba(201,162,39,0.30)');
+  glow.addColorStop(1, 'rgba(201,162,39,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  // ---- ramki ----
+  ctx.strokeStyle = 'rgba(201,162,39,0.45)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(30.5, 30.5, W - 61, H - 61);
+
+  ctx.strokeStyle = 'rgba(201,162,39,0.14)';
+  ctx.strokeRect(46.5, 46.5, W - 93, H - 93);
+
+  // ---- nagłówek karty ----
+  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.font = font(600, 22);
+  drawSpacedText(
+    ctx,
+    input.t('artistCard.cardLabel').toUpperCase(),
+    W / 2,
+    134,
+    6
+  );
+
+  // ---- avatar ----
+  const avatarR = 60;
+  const avatarCx = PAD + avatarR;
+  const avatarCy = 272;
+
+  const avatar = await loadImage(input.avatarUrl);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
+  ctx.closePath();
+  ctx.fillStyle = COLOR_PANEL;
+  ctx.fill();
+  ctx.clip();
+
+  if (avatar) {
+    drawCoverImage(
+      ctx,
+      avatar,
+      avatarCx - avatarR,
+      avatarCy - avatarR,
+      avatarR * 2,
+      avatarR * 2
+    );
+  } else {
+    ctx.fillStyle = COLOR_GOLD;
+    ctx.font = font(700, 44);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      Array.from(displayName)[0]?.toUpperCase() ?? '?',
+      avatarCx,
+      avatarCy + 2
+    );
+    ctx.textBaseline = 'alphabetic';
+  }
+  ctx.restore();
+
+  ctx.beginPath();
+  ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(201,162,39,0.5)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // ---- nick / handle / ranga ----
+  const rankBlockWidth = 300;
+  const nameX = avatarCx + avatarR + 28;
+  const nameMaxWidth = W - PAD - rankBlockWidth - nameX;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = COLOR_TEXT;
+  ctx.font = font(700, 40);
+  ctx.fillText(fitText(ctx, displayName, nameMaxWidth), nameX, 262);
+
+  if (input.handle) {
+    ctx.fillStyle = 'rgba(246,236,215,0.45)';
+    ctx.font = font(500, 22);
+    ctx.fillText(fitText(ctx, `@${input.handle}`, nameMaxWidth), nameX, 302);
+  }
+
+  const rankRight = W - PAD;
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.font = font(600, 18);
+  ctx.fillText(input.t('artistCard.rank').toUpperCase(), rankRight, 226);
+
+  ctx.fillStyle = COLOR_GOLD_LIGHT;
+  ctx.font = font(700, 34);
+  ctx.fillText(input.t(artistCardRankNameKey(rankId)), rankRight, 268);
+
+  ctx.fillStyle = 'rgba(246,236,215,0.42)';
+  ctx.font = font(400, 20, 'italic');
+  ctx.fillText(
+    fitText(ctx, input.t(artistCardRankDescriptionKey(rankId)), rankBlockWidth),
+    rankRight,
+    302
+  );
+
+  drawSoftDivider(ctx, 372);
+
+  // ---- epitet / lokacja / ekwipunek ----
+  let cursor = 420;
+
+  if (input.tagline) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(246,236,215,0.62)';
+    ctx.font = font(400, 26, 'italic');
+
+    const lines = wrapText(ctx, input.tagline, W - PAD * 2, 2);
+    lines.forEach((line, index) => ctx.fillText(line, PAD, cursor + index * 36));
+    cursor += lines.length * 36;
+  }
+
+  const chips: ChipItem[] = [];
+  if (input.location) {
+    chips.push({ text: input.location.toUpperCase(), kind: 'location' });
+  }
+  mediumIds.forEach((id) => {
+    chips.push({ text: input.t(artistCardMediumKey(id)), kind: 'medium' });
+  });
+
+  if (chips.length) {
+    cursor += 18;
+    cursor = drawChips(ctx, chips, PAD, cursor, W - PAD * 2) + 10;
+  }
+
+  // ---- klasa postaci ----
+  cursor += 40;
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.font = font(600, 20);
+  drawSpacedText(ctx, input.t('artistCard.class').toUpperCase(), W / 2, cursor, 4);
+
+  cursor += 52;
+  ctx.fillStyle = COLOR_TEXT;
+  ctx.font = font(700, 52);
+  ctx.fillText(
+    fitText(
+      ctx,
+      classId
+        ? input.t(artistCardClassNameKey(classId))
+        : input.t('artistCard.unknownClass'),
+      W - PAD * 2
+    ),
+    W / 2,
+    cursor
+  );
+
+  if (topSkills.length === 3) {
+    cursor += 34;
+    ctx.fillStyle = 'rgba(246,236,215,0.45)';
+    ctx.font = font(400, 22);
+    ctx.fillText(
+      fitText(
+        ctx,
+        input.t('artistCard.classSkills', {
+          a: input.t(artistCardSkillKey(topSkills[0])),
+          b: input.t(artistCardSkillKey(topSkills[1])),
+          c: input.t(artistCardSkillKey(topSkills[2])),
+        }),
+        W - PAD * 2
+      ),
+      W / 2,
+      cursor
+    );
+  }
+
+  // ---- radar + paski ----
+  const statsTop = H - 196;
+  const statsHeight = 92;
+
+  const radarTop = cursor + 26;
+  const radarSpace = Math.max(220, statsTop - 48 - radarTop);
+  const radarR = Math.max(96, Math.min(168, radarSpace / 2));
+  const radarCx = PAD + radarR;
+  const radarCy = radarTop + radarSpace / 2;
+
+  for (const ratio of [0.25, 0.5, 0.75, 1]) {
+    ctx.beginPath();
+    ARTIST_CARD_SKILL_IDS.forEach((_, index) => {
+      const point = radarPoint(radarCx, radarCy, radarR, index, ratio);
+      if (index === 0) ctx.moveTo(point.x, point.y);
+      else ctx.lineTo(point.x, point.y);
+    });
+    ctx.closePath();
+    ctx.strokeStyle =
+      ratio === 1 ? 'rgba(201,162,39,0.45)' : 'rgba(201,162,39,0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  ARTIST_CARD_SKILL_IDS.forEach((_, index) => {
+    const point = radarPoint(radarCx, radarCy, radarR, index, 1);
+    ctx.beginPath();
+    ctx.moveTo(radarCx, radarCy);
+    ctx.lineTo(point.x, point.y);
+    ctx.strokeStyle = 'rgba(201,162,39,0.16)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  });
+
+  ctx.beginPath();
+  ARTIST_CARD_SKILL_IDS.forEach((id, index) => {
+    const point = radarPoint(radarCx, radarCy, radarR, index, skills[id] / 100);
+    if (index === 0) ctx.moveTo(point.x, point.y);
+    else ctx.lineTo(point.x, point.y);
+  });
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(201,162,39,0.24)';
+  ctx.fill();
+  ctx.strokeStyle = COLOR_GOLD_LIGHT;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.stroke();
+
+  ARTIST_CARD_SKILL_IDS.forEach((id, index) => {
+    const point = radarPoint(radarCx, radarCy, radarR, index, skills[id] / 100);
+    ctx.beginPath();
+    ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
+    ctx.fillStyle = COLOR_TEXT;
+    ctx.fill();
+  });
+
+  const barsLeft = radarCx + radarR + 52;
+  const barsWidth = W - PAD - barsLeft;
+  const rowHeight = Math.min(46, radarSpace / 6);
+  const rowsTop = radarCy - (rowHeight * 6) / 2 + rowHeight / 2;
+
+  const labelWidth = Math.min(190, barsWidth * 0.42);
+  const barX = barsLeft + labelWidth + 12;
+  const barWidth = Math.max(60, barsWidth - labelWidth - 70);
+
+  ARTIST_CARD_SKILL_IDS.forEach((id, index) => {
+    const rowY = rowsTop + index * rowHeight;
+
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(246,236,215,0.6)';
+    ctx.font = font(500, 20);
+    ctx.fillText(
+      fitText(ctx, input.t(artistCardSkillKey(id)), labelWidth),
+      barsLeft,
+      rowY
+    );
+
+    roundRect(ctx, barX, rowY - 5, barWidth, 10, 5);
+    ctx.fillStyle = 'rgba(246,236,215,0.12)';
+    ctx.fill();
+
+    const value = skills[id] / 100;
+    if (value > 0) {
+      roundRect(ctx, barX, rowY - 5, Math.max(10, barWidth * value), 10, 5);
+      ctx.fillStyle = COLOR_GOLD_LIGHT;
+      ctx.fill();
+    }
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(246,236,215,0.7)';
+    ctx.font = font(500, 20);
+    ctx.fillText(String(skills[id]), W - PAD, rowY);
+
+    ctx.textBaseline = 'alphabetic';
+  });
+
+  // ---- stopka: średnia + liczniki ----
+  roundRect(ctx, PAD, statsTop, 196, statsHeight, 12);
+  ctx.fillStyle = 'rgba(201,162,39,0.12)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,162,39,0.45)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(201,162,39,0.85)';
+  ctx.font = font(600, 16);
+  drawSpacedText(
+    ctx,
+    input.t('artistCard.average').toUpperCase(),
+    PAD + 98,
+    statsTop + 34,
+    3
+  );
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = COLOR_TEXT;
+  ctx.font = font(700, 40);
+  ctx.fillText(String(average), PAD + 98, statsTop + 76);
+
+  const stats: { label: string; value: string }[] = [];
+  if (typeof input.streak === 'number' && input.streak >= 0) {
+    stats.push({
+      label: input.t('artistCard.streak'),
+      value: input.t('artistCard.streakValue', { n: input.streak }),
+    });
+  }
+  if (typeof input.works === 'number' && input.works >= 0) {
+    stats.push({ label: input.t('artistCard.works'), value: String(input.works) });
+  }
+  if (typeof input.friends === 'number' && input.friends >= 0) {
+    stats.push({
+      label: input.t('artistCard.friends'),
+      value: String(input.friends),
+    });
+  }
+  if (typeof input.daysSinceStart === 'number' && input.daysSinceStart >= 0) {
+    stats.push({
+      label: input.t('artistCard.days'),
+      value: input.t('artistCard.daysValue', { n: input.daysSinceStart }),
+    });
+  }
+
+  if (stats.length) {
+    const pillsX = PAD + 196 + 18;
+    const pillsWidth = W - PAD - pillsX;
+    const gap = 12;
+    const pillWidth = (pillsWidth - gap * (stats.length - 1)) / stats.length;
+
+    stats.forEach((stat, index) => {
+      const x = pillsX + index * (pillWidth + gap);
+
+      roundRect(ctx, x, statsTop, pillWidth, statsHeight, 12);
+      ctx.fillStyle = 'rgba(201,162,39,0.05)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(201,162,39,0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.fillStyle = 'rgba(201,162,39,0.7)';
+      ctx.font = font(600, 15);
+      drawSpacedText(
+        ctx,
+        fitText(ctx, stat.label.toUpperCase(), pillWidth - 24),
+        x + pillWidth / 2,
+        statsTop + 34,
+        2
+      );
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = COLOR_TEXT;
+      ctx.font = font(700, 26);
+      ctx.fillText(
+        fitText(ctx, stat.value, pillWidth - 24),
+        x + pillWidth / 2,
+        statsTop + 70
+      );
+    });
+  }
+
+  // ---- podpis ----
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(201,162,39,0.35)';
+  ctx.font = font(600, 16);
+  drawSpacedText(ctx, 'ATELIER OS', W / 2, H - 74, 8);
+
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, 'image/png');
+  });
+
+  if (!blob) throw new Error('Nie udało się zakodować karty do PNG.');
+  return blob;
+}
