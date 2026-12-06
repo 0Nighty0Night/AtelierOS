@@ -10,7 +10,6 @@ import {
   Check,
   ChevronLeft,
   Heart,
-  IdCard,
   ImagePlus,
   Loader2,
   MessageSquare,
@@ -1128,15 +1127,6 @@ export function SocialHub() {
 
   return (
     <>
-      <Link
-        href="/karta"
-        aria-label={t('artistCard.title')}
-        title={t('artistCard.title')}
-        className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#c9a227]/40 bg-[#c9a227]/10 text-[#e8c96a] transition hover:bg-[#c9a227]/20"
-      >
-        <IdCard size={14} strokeWidth={2} />
-      </Link>
-
       <button
         type="button"
         onClick={openNotifications}
@@ -1491,19 +1481,6 @@ export function SocialHub() {
               {/* ----- LISTA ROZMÓW / GRUP ----- */}
               {!inThread && (
                 <div className="flex-1 overflow-y-auto p-3">
-                  <Link
-                    href="/karta"
-                    onClick={() => setChatOpen(false)}
-                    className="mb-1.5 flex w-full items-center gap-2 rounded-2xl border border-[#c9a227]/40 bg-[#c9a227]/10 px-3 py-2 text-xs font-medium text-[#e8c96a] transition hover:bg-[#c9a227]/20"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#c9a227]/40 bg-[#c9a227]/10">
-                      <IdCard size={12} strokeWidth={2} />
-                    </span>
-                    <span className="min-w-0 flex-1 truncate">
-                      {t('artistCard.title')}
-                    </span>
-                  </Link>
-
                   <button
                     type="button"
                     onClick={openNewGroupModal}
