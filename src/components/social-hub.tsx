@@ -1127,16 +1127,23 @@ export function SocialHub() {
 
   return (
     <>
+      {/*
+        Dwa przyciski w headerze są responsywne:
+          • < sm  — h-7/w-7, licznik h-3.5 i `text-[8px]`,
+          • ≥ sm  — dotychczasowe h-8/w-8 i licznik h-4.
+        Dzięki temu na telefonie oba mieszczą się obok `StatusBadge`,
+        awatara i wylogowania w jednej linii (patrz nav.tsx).
+      */}
       <button
         type="button"
         onClick={openNotifications}
         aria-label={t('a11y.notifications')}
         title={t('a11y.notifications')}
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
       >
         <Bell size={14} strokeWidth={1.75} />
         {unreadTotal > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[9px] leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-1 font-mono text-[8px] leading-none text-white sm:h-4 sm:min-w-4 sm:text-[9px]">
             {unreadTotal > 9 ? '9+' : unreadTotal}
           </span>
         )}
@@ -1147,11 +1154,11 @@ export function SocialHub() {
         onClick={toggleChat}
         aria-label={t('a11y.messages')}
         title={t('a11y.messages')}
-        className="relative inline-flex h-8 w-8 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
       >
         <MessageSquare size={14} strokeWidth={1.75} />
         {unreadMessages > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 font-mono text-[9px] leading-none text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[8px] leading-none text-white sm:h-4 sm:min-w-4 sm:text-[9px]">
             {unreadMessages > 9 ? '9+' : unreadMessages}
           </span>
         )}
