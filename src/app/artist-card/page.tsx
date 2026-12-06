@@ -20,7 +20,8 @@ import { getRank } from '@/lib/ranks';
  * statystykach kończył się 404.
  *
  * Strona czyta te same dane, co zakładka Statystyki i Profil:
- *  - `loadProfile()` → nick, avatar, skills[], streak, created_at,
+ *  - `loadProfile()` → nick, avatar, tagline, lokacja, medium, skills[],
+ *    streak, created_at (wszystkie te kolumny dodaje migracja 0010),
  *  - `loadMyHandle()` → publiczne ID (chip @handle na karcie),
  *  - `loadMyPosts()` → licznik prac,
  *  - `loadFriendsOverview()` → licznik znajomych.
@@ -29,6 +30,11 @@ import { getRank } from '@/lib/ranks';
  * używa Statystyki (`getRank`), więc karta i statystyki nigdy się nie rozjadą.
  * Karta i tak umie wyliczyć rangę sama, ale podajemy ją jawnie — wtedy oba
  * widoki pokazują dokładnie to samo.
+ *
+ * Uwaga o medium: `mediums` z profilu to wolny `text[]` (migracja 0010) i może
+ * zawierać id spoza `DRAWING_MEDIA_IDS`. Karta filtruje je przez
+ * `cleanArtistCardMediums`, więc nieznane id po prostu nie wyrenderują chipu
+ * — brak danych degraduje się do „mniej chipów”, nie do błędu.
  */
 export default function ArtistCardPage() {
   const { user, loading: sessionLoading } = useSession();
@@ -175,6 +181,10 @@ export default function ArtistCardPage() {
       <ArtistCardPanel
         name={profile.display_name?.trim() || t('common.artist')}
         handle={handle}
+        avatarUrl={profile.avatar_url}
+        tagline={profile.tagline}
+        location={profile.location}
+        mediums={profile.mediums}
         rank={rank.id}
         skills={profile.skills}
         streak={profile.streak_count}
