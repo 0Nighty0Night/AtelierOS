@@ -8,6 +8,10 @@
  * Plik jest bezpieczny do importu w SSR: `document` używamy wyłącznie
  * wewnątrz funkcji, więc moduł można zaimportować także w komponencie
  * serwerowym, bez efektów ubocznych.
+ *
+ * Paleta kolorów pochodzi z `artist-card-palette.ts` — ten sam zestaw
+ * pięciu wariantów, co w podglądzie DOM, więc plik wychodzi 1:1 z tym,
+ * co widać na stronie.
  */
 
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -26,6 +30,10 @@ import {
   cleanArtistCardMediums,
   readArtistCardSkills,
 } from './artist-card';
+import {
+  ARTIST_CARD_PALETTES,
+  readArtistCardPalette,
+} from './artist-card-palette';
 
 export const ARTIST_CARD_IMAGE_WIDTH = 1080;
 export const ARTIST_CARD_IMAGE_HEIGHT = 1350;
@@ -33,12 +41,6 @@ export const ARTIST_CARD_IMAGE_HEIGHT = 1350;
 const PAD = 64;
 const FONT_STACK =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
-
-const COLOR_BG = '#0f0d0c';
-const COLOR_TEXT = '#f6ecd7';
-const COLOR_GOLD = '#c9a227';
-const COLOR_GOLD_LIGHT = '#e8c96a';
-const COLOR_PANEL = '#1b1714';
 
 export interface ArtistCardImageInput {
   name: string;
@@ -53,6 +55,8 @@ export interface ArtistCardImageInput {
   works?: number | null;
   friends?: number | null;
   daysSinceStart?: number | null;
+  /** Id palety kolorów (Atelier/Midnight/…). Nieznane wartości → domyślna. */
+  palette?: string | null;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
@@ -62,6 +66,19 @@ export interface ArtistCardImageInput {
 
 function font(weight: number, size: number, style: 'normal' | 'italic' = 'normal'): string {
   return `${style} ${weight} ${size}px ${FONT_STACK}`;
+}
+
+/** Zamienia hex (#rrggbb lub #rgb) na `rgba(..., alpha)` — canvas nie zna CSS vars. */
+function withAlpha(hex: string, alpha: number): string {
+  const h = hex.replace('#', '');
+  const full =
+    h.length === 3
+      ? `${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`
+      : h;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 function roundRect(
@@ -176,7 +193,8 @@ function drawChips(
   items: ChipItem[],
   startX: number,
   startY: number,
-  maxWidth: number
+  maxWidth: number,
+  palette: { gold: string; ink: string; goldLight: string }
 ): number {
   const height = 40;
   const gap = 12;
@@ -195,15 +213,17 @@ function drawChips(
     }
 
     roundRect(ctx, x, y, width, height, height / 2);
-    ctx.fillStyle = 'rgba(201,162,39,0.10)';
+    ctx.fillStyle = withAlpha(palette.gold, 0.10);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(201,162,39,0.35)';
+    ctx.strokeStyle = withAlpha(palette.gold, 0.35);
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     ctx.textAlign = 'left';
     ctx.fillStyle =
-      item.kind === 'location' ? 'rgba(246,236,215,0.55)' : 'rgba(232,201,106,0.9)';
+      item.kind === 'location'
+        ? withAlpha(palette.ink, 0.55)
+        : withAlpha(palette.goldLight, 0.9);
     ctx.fillText(
       fitText(ctx, item.text, width - 30),
       x + 18,
@@ -217,11 +237,15 @@ function drawChips(
   return y + height;
 }
 
-function drawSoftDivider(ctx: CanvasRenderingContext2D, y: number): void {
+function drawSoftDivider(
+  ctx: CanvasRenderingContext2D,
+  y: number,
+  gold: string
+): void {
   const gradient = ctx.createLinearGradient(PAD, y, ARTIST_CARD_IMAGE_WIDTH - PAD, y);
-  gradient.addColorStop(0, 'rgba(201,162,39,0)');
-  gradient.addColorStop(0.5, 'rgba(201,162,39,0.5)');
-  gradient.addColorStop(1, 'rgba(201,162,39,0)');
+  gradient.addColorStop(0, withAlpha(gold, 0));
+  gradient.addColorStop(0.5, withAlpha(gold, 0.5));
+  gradient.addColorStop(1, withAlpha(gold, 0));
   ctx.fillStyle = gradient;
   ctx.fillRect(PAD, y, ARTIST_CARD_IMAGE_WIDTH - PAD * 2, 2);
 }
@@ -315,6 +339,8 @@ export async function createArtistCardImage(
   const W = ARTIST_CARD_IMAGE_WIDTH;
   const H = ARTIST_CARD_IMAGE_HEIGHT;
 
+  const palette = ARTIST_CARD_PALETTES[readArtistCardPalette(input.palette)];
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -331,25 +357,25 @@ export async function createArtistCardImage(
   const displayName = input.name?.trim() || input.t('common.artist');
 
   // ---- tło + poświata ----
-  ctx.fillStyle = COLOR_BG;
+  ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, W, H);
 
   const glow = ctx.createRadialGradient(W / 2, -140, 0, W / 2, -140, 940);
-  glow.addColorStop(0, 'rgba(201,162,39,0.30)');
-  glow.addColorStop(1, 'rgba(201,162,39,0)');
+  glow.addColorStop(0, withAlpha(palette.gold, 0.30));
+  glow.addColorStop(1, withAlpha(palette.gold, 0));
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   // ---- ramki ----
-  ctx.strokeStyle = 'rgba(201,162,39,0.45)';
+  ctx.strokeStyle = withAlpha(palette.gold, 0.45);
   ctx.lineWidth = 2;
   ctx.strokeRect(30.5, 30.5, W - 61, H - 61);
 
-  ctx.strokeStyle = 'rgba(201,162,39,0.14)';
+  ctx.strokeStyle = withAlpha(palette.gold, 0.14);
   ctx.strokeRect(46.5, 46.5, W - 93, H - 93);
 
   // ---- nagłówek karty ----
-  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.75);
   ctx.font = font(600, 22);
   drawSpacedText(
     ctx,
@@ -370,7 +396,7 @@ export async function createArtistCardImage(
   ctx.beginPath();
   ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
   ctx.closePath();
-  ctx.fillStyle = COLOR_PANEL;
+  ctx.fillStyle = palette.panel;
   ctx.fill();
   ctx.clip();
 
@@ -384,7 +410,7 @@ export async function createArtistCardImage(
       avatarR * 2
     );
   } else {
-    ctx.fillStyle = COLOR_GOLD;
+    ctx.fillStyle = palette.gold;
     ctx.font = font(700, 44);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -399,7 +425,7 @@ export async function createArtistCardImage(
 
   ctx.beginPath();
   ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
-  ctx.strokeStyle = 'rgba(201,162,39,0.5)';
+  ctx.strokeStyle = withAlpha(palette.gold, 0.5);
   ctx.lineWidth = 2;
   ctx.stroke();
 
@@ -409,12 +435,12 @@ export async function createArtistCardImage(
   const nameMaxWidth = W - PAD - rankBlockWidth - nameX;
 
   ctx.textAlign = 'left';
-  ctx.fillStyle = COLOR_TEXT;
+  ctx.fillStyle = palette.ink;
   ctx.font = font(700, 40);
   ctx.fillText(fitText(ctx, displayName, nameMaxWidth), nameX, 262);
 
   if (input.handle) {
-    ctx.fillStyle = 'rgba(246,236,215,0.45)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.45);
     ctx.font = font(500, 22);
     ctx.fillText(fitText(ctx, `@${input.handle}`, nameMaxWidth), nameX, 302);
   }
@@ -422,15 +448,15 @@ export async function createArtistCardImage(
   const rankRight = W - PAD;
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.75);
   ctx.font = font(600, 18);
   ctx.fillText(input.t('artistCard.rank').toUpperCase(), rankRight, 226);
 
-  ctx.fillStyle = COLOR_GOLD_LIGHT;
+  ctx.fillStyle = palette.goldLight;
   ctx.font = font(700, 34);
   ctx.fillText(input.t(artistCardRankNameKey(rankId)), rankRight, 268);
 
-  ctx.fillStyle = 'rgba(246,236,215,0.42)';
+  ctx.fillStyle = withAlpha(palette.ink, 0.42);
   ctx.font = font(400, 20, 'italic');
   ctx.fillText(
     fitText(ctx, input.t(artistCardRankDescriptionKey(rankId)), rankBlockWidth),
@@ -438,14 +464,14 @@ export async function createArtistCardImage(
     302
   );
 
-  drawSoftDivider(ctx, 372);
+  drawSoftDivider(ctx, 372, palette.gold);
 
   // ---- epitet / lokacja / ekwipunek ----
   let cursor = 420;
 
   if (input.tagline) {
     ctx.textAlign = 'left';
-    ctx.fillStyle = 'rgba(246,236,215,0.62)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.62);
     ctx.font = font(400, 26, 'italic');
 
     const lines = wrapText(ctx, input.tagline, W - PAD * 2, 2);
@@ -463,19 +489,20 @@ export async function createArtistCardImage(
 
   if (chips.length) {
     cursor += 18;
-    cursor = drawChips(ctx, chips, PAD, cursor, W - PAD * 2) + 10;
+    cursor =
+      drawChips(ctx, chips, PAD, cursor, W - PAD * 2, palette) + 10;
   }
 
   // ---- klasa postaci ----
   cursor += 40;
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(201,162,39,0.75)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.75);
   ctx.font = font(600, 20);
   drawSpacedText(ctx, input.t('artistCard.class').toUpperCase(), W / 2, cursor, 4);
 
   cursor += 52;
-  ctx.fillStyle = COLOR_TEXT;
+  ctx.fillStyle = palette.ink;
   ctx.font = font(700, 52);
   ctx.fillText(
     fitText(
@@ -491,7 +518,7 @@ export async function createArtistCardImage(
 
   if (topSkills.length === 3) {
     cursor += 34;
-    ctx.fillStyle = 'rgba(246,236,215,0.45)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.45);
     ctx.font = font(400, 22);
     ctx.fillText(
       fitText(
@@ -527,7 +554,7 @@ export async function createArtistCardImage(
     });
     ctx.closePath();
     ctx.strokeStyle =
-      ratio === 1 ? 'rgba(201,162,39,0.45)' : 'rgba(201,162,39,0.16)';
+      ratio === 1 ? withAlpha(palette.gold, 0.45) : withAlpha(palette.gold, 0.16);
     ctx.lineWidth = 1.5;
     ctx.stroke();
   }
@@ -537,7 +564,7 @@ export async function createArtistCardImage(
     ctx.beginPath();
     ctx.moveTo(radarCx, radarCy);
     ctx.lineTo(point.x, point.y);
-    ctx.strokeStyle = 'rgba(201,162,39,0.16)';
+    ctx.strokeStyle = withAlpha(palette.gold, 0.16);
     ctx.lineWidth = 1.5;
     ctx.stroke();
   });
@@ -549,9 +576,9 @@ export async function createArtistCardImage(
     else ctx.lineTo(point.x, point.y);
   });
   ctx.closePath();
-  ctx.fillStyle = 'rgba(201,162,39,0.24)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.24);
   ctx.fill();
-  ctx.strokeStyle = COLOR_GOLD_LIGHT;
+  ctx.strokeStyle = palette.goldLight;
   ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.stroke();
@@ -560,7 +587,7 @@ export async function createArtistCardImage(
     const point = radarPoint(radarCx, radarCy, radarR, index, skills[id] / 100);
     ctx.beginPath();
     ctx.arc(point.x, point.y, 4, 0, Math.PI * 2);
-    ctx.fillStyle = COLOR_TEXT;
+    ctx.fillStyle = palette.ink;
     ctx.fill();
   });
 
@@ -578,7 +605,7 @@ export async function createArtistCardImage(
 
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = 'rgba(246,236,215,0.6)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.6);
     ctx.font = font(500, 20);
     ctx.fillText(
       fitText(ctx, input.t(artistCardSkillKey(id)), labelWidth),
@@ -587,18 +614,18 @@ export async function createArtistCardImage(
     );
 
     roundRect(ctx, barX, rowY - 5, barWidth, 10, 5);
-    ctx.fillStyle = 'rgba(246,236,215,0.12)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.12);
     ctx.fill();
 
     const value = skills[id] / 100;
     if (value > 0) {
       roundRect(ctx, barX, rowY - 5, Math.max(10, barWidth * value), 10, 5);
-      ctx.fillStyle = COLOR_GOLD_LIGHT;
+      ctx.fillStyle = palette.goldLight;
       ctx.fill();
     }
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = 'rgba(246,236,215,0.7)';
+    ctx.fillStyle = withAlpha(palette.ink, 0.7);
     ctx.font = font(500, 20);
     ctx.fillText(String(skills[id]), W - PAD, rowY);
 
@@ -607,13 +634,13 @@ export async function createArtistCardImage(
 
   // ---- stopka: średnia + liczniki ----
   roundRect(ctx, PAD, statsTop, 196, statsHeight, 12);
-  ctx.fillStyle = 'rgba(201,162,39,0.12)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.12);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(201,162,39,0.45)';
+  ctx.strokeStyle = withAlpha(palette.gold, 0.45);
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  ctx.fillStyle = 'rgba(201,162,39,0.85)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.85);
   ctx.font = font(600, 16);
   drawSpacedText(
     ctx,
@@ -624,7 +651,7 @@ export async function createArtistCardImage(
   );
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = COLOR_TEXT;
+  ctx.fillStyle = palette.ink;
   ctx.font = font(700, 40);
   ctx.fillText(String(average), PAD + 98, statsTop + 76);
 
@@ -661,13 +688,13 @@ export async function createArtistCardImage(
       const x = pillsX + index * (pillWidth + gap);
 
       roundRect(ctx, x, statsTop, pillWidth, statsHeight, 12);
-      ctx.fillStyle = 'rgba(201,162,39,0.05)';
+      ctx.fillStyle = withAlpha(palette.gold, 0.05);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(201,162,39,0.22)';
+      ctx.strokeStyle = withAlpha(palette.gold, 0.22);
       ctx.lineWidth = 1.5;
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(201,162,39,0.7)';
+      ctx.fillStyle = withAlpha(palette.gold, 0.7);
       ctx.font = font(600, 15);
       drawSpacedText(
         ctx,
@@ -678,7 +705,7 @@ export async function createArtistCardImage(
       );
 
       ctx.textAlign = 'center';
-      ctx.fillStyle = COLOR_TEXT;
+      ctx.fillStyle = palette.ink;
       ctx.font = font(700, 26);
       ctx.fillText(
         fitText(ctx, stat.value, pillWidth - 24),
@@ -690,7 +717,7 @@ export async function createArtistCardImage(
 
   // ---- podpis ----
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(201,162,39,0.35)';
+  ctx.fillStyle = withAlpha(palette.gold, 0.35);
   ctx.font = font(600, 16);
   drawSpacedText(ctx, 'ATELIER OS', W / 2, H - 74, 8);
 

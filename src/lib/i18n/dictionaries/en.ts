@@ -45,6 +45,7 @@ const en = {
   'nav.gallery': 'Gallery',
   'nav.profile': 'Profile',
   'nav.settings': 'Settings',
+  'nav.artistCard': 'Card',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profile',
@@ -545,6 +546,13 @@ const en = {
     '{name} — {rank} · {class} · average {average}/100 · Atelier OS',
   'artistCard.streakValue': '{n} days',
   'artistCard.daysValue': '{n} days',
+
+  'artistCard.palette.label': 'Card color',
+  'artistCard.palette.atelier': 'Atelier',
+  'artistCard.palette.midnight': 'Midnight',
+  'artistCard.palette.sakura': 'Sakura',
+  'artistCard.palette.forest': 'Forest',
+  'artistCard.palette.violet': 'Violet',
 
   'artistCard.class.anatomy-pose-line': 'Anatomist',
   'artistCard.class.anatomy-pose-light': 'Gesture Master',

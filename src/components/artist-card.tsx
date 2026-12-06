@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   ARTIST_CARD_SKILL_IDS,
@@ -18,6 +19,17 @@ import {
   isArtistCardEmpty,
   readArtistCardSkills,
 } from '@/lib/artist-card';
+import {
+  ARTIST_CARD_PALETTES,
+  ARTIST_CARD_PALETTE_IDS,
+  DEFAULT_ARTIST_CARD_PALETTE,
+  artistCardPaletteKey,
+  artistCardPaletteStyle,
+  loadArtistCardPalette,
+  readArtistCardPalette,
+  saveArtistCardPalette,
+  type ArtistCardPaletteId,
+} from '@/lib/artist-card-palette';
 import {
   artistCardFileName,
   createArtistCardImage,
@@ -45,6 +57,8 @@ export interface ArtistCardProps {
   works?: number | null;
   friends?: number | null;
   daysSinceStart?: number | null;
+  /** Id palety kolorów karty; nieznane wartości degradują do domyślnej. */
+  palette?: string | null;
   /** Funkcja tłumaczeń z warstwy i18n. */
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
@@ -74,11 +88,13 @@ function radarPolygon(ratios: number[]): string {
 
 function StatPill({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col items-center rounded-md border border-[#c9a227]/25 bg-[#c9a227]/5 px-2 py-1.5">
-      <span className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227]/70">
+    <div className="flex flex-col items-center rounded-md border border-[color:var(--card-gold)]/25 bg-[color:var(--card-gold)]/5 px-2 py-1.5">
+      <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]/70">
         {label}
       </span>
-      <span className="text-sm font-semibold text-[#f6ecd7]">{value}</span>
+      <span className="text-sm font-semibold text-[color:var(--card-ink)]">
+        {value}
+      </span>
     </div>
   );
 }
@@ -100,8 +116,12 @@ export function ArtistCard({
   works,
   friends,
   daysSinceStart,
+  palette,
   t,
 }: ArtistCardProps) {
+  const paletteId = readArtistCardPalette(palette);
+  const paletteStyle = artistCardPaletteStyle(paletteId) as CSSProperties;
+
   const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
   const average = artistCardAverage(safeSkills);
   const topSkills = artistCardTopSkills(safeSkills, 3);
@@ -154,24 +174,25 @@ export function ArtistCard({
   return (
     <article
       aria-label={t('artistCard.title')}
-      className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#c9a227]/40 bg-[#0f0d0c] shadow-[0_18px_60px_-20px_rgba(0,0,0,0.85)]"
+      style={paletteStyle}
+      className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-[color:var(--card-gold)]/40 bg-[color:var(--card-bg)] shadow-[0_18px_60px_-20px_rgba(0,0,0,0.85)]"
     >
       {/* Dekoracyjne narożniki */}
-      <span className="pointer-events-none absolute left-2 top-2 h-5 w-5 rounded-tl-md border-l border-t border-[#c9a227]/50" />
-      <span className="pointer-events-none absolute right-2 top-2 h-5 w-5 rounded-tr-md border-r border-t border-[#c9a227]/50" />
-      <span className="pointer-events-none absolute bottom-2 left-2 h-5 w-5 rounded-bl-md border-b border-l border-[#c9a227]/50" />
-      <span className="pointer-events-none absolute bottom-2 right-2 h-5 w-5 rounded-br-md border-b border-r border-[#c9a227]/50" />
+      <span className="pointer-events-none absolute left-2 top-2 h-5 w-5 rounded-tl-md border-l border-t border-[color:var(--card-gold)]/50" />
+      <span className="pointer-events-none absolute right-2 top-2 h-5 w-5 rounded-tr-md border-r border-t border-[color:var(--card-gold)]/50" />
+      <span className="pointer-events-none absolute bottom-2 left-2 h-5 w-5 rounded-bl-md border-b border-l border-[color:var(--card-gold)]/50" />
+      <span className="pointer-events-none absolute bottom-2 right-2 h-5 w-5 rounded-br-md border-b border-r border-[color:var(--card-gold)]/50" />
 
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(201,162,39,0.18),transparent_60%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,color-mix(in_srgb,var(--card-gold)_18%,transparent),transparent_60%)]" />
 
       <div className="relative px-5 py-5">
-        <p className="text-center text-[10px] uppercase tracking-[0.32em] text-[#c9a227]/70">
+        <p className="text-center text-[10px] uppercase tracking-[0.32em] text-[color:var(--card-gold)]/70">
           {t('artistCard.cardLabel')}
         </p>
 
         {/* Nagłówek: avatar + nick + ranga */}
         <header className="mt-4 flex items-center gap-3">
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#c9a227]/50 bg-[#1b1714]">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[color:var(--card-gold)]/50 bg-[color:var(--card-panel)]">
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -180,25 +201,29 @@ export function ArtistCard({
                 className="h-full w-full object-cover"
               />
             ) : (
-              <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[#c9a227]">
+              <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[color:var(--card-gold)]">
                 {displayName.slice(0, 1)}
               </span>
             )}
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold leading-tight text-[#f6ecd7]">
+            <h2 className="truncate text-lg font-semibold leading-tight text-[color:var(--card-ink)]">
               {displayName}
             </h2>
             {handle ? (
-              <p className="truncate text-xs text-[#f6ecd7]/45">@{handle}</p>
+              <p className="truncate text-xs text-[color:var(--card-ink)]/45">
+                @{handle}
+              </p>
             ) : null}
           </div>
           <div className="ml-auto shrink-0 text-right">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[#c9a227]/70">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--card-gold)]/70">
               {t('artistCard.rank')}
             </p>
-            <p className="text-sm font-semibold text-[#e8c96a]">{rankLabel}</p>
-            <p className="text-[10px] italic leading-tight text-[#f6ecd7]/40">
+            <p className="text-sm font-semibold text-[color:var(--card-gold-light)]">
+              {rankLabel}
+            </p>
+            <p className="text-[10px] italic leading-tight text-[color:var(--card-ink)]/40">
               {rankHint}
             </p>
           </div>
@@ -208,21 +233,21 @@ export function ArtistCard({
         {tagline || location || mediumIds.length ? (
           <div className="mt-3 space-y-1.5">
             {tagline ? (
-              <p className="text-[11px] italic leading-snug text-[#f6ecd7]/55">
+              <p className="text-[11px] italic leading-snug text-[color:var(--card-ink)]/55">
                 {tagline}
               </p>
             ) : null}
             {location || mediumIds.length ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {location ? (
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-[#f6ecd7]/40">
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-ink)]/40">
                     {location}
                   </span>
                 ) : null}
                 {mediumIds.map((id) => (
                   <span
                     key={id}
-                    className="rounded-full border border-[#c9a227]/30 bg-[#c9a227]/5 px-2 py-0.5 text-[10px] text-[#c9a227]/80"
+                    className="rounded-full border border-[color:var(--card-gold)]/30 bg-[color:var(--card-gold)]/5 px-2 py-0.5 text-[10px] text-[color:var(--card-gold)]/80"
                   >
                     {t(artistCardMediumKey(id))}
                   </span>
@@ -232,18 +257,20 @@ export function ArtistCard({
           </div>
         ) : null}
 
-        <div className="my-4 h-px bg-gradient-to-r from-transparent via-[#c9a227]/40 to-transparent" />
+        <div className="my-4 h-px bg-gradient-to-r from-transparent via-[color:var(--card-gold)]/40 to-transparent" />
 
         {/* Klasa postaci */}
         <div className="text-center">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-[#c9a227]/70">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--card-gold)]/70">
             {t('artistCard.class')}
           </p>
-          <p className="mt-0.5 text-xl font-semibold tracking-tight text-[#f6ecd7]">
+          <p className="mt-0.5 text-xl font-semibold tracking-tight text-[color:var(--card-ink)]">
             {classLabel}
           </p>
           {classHint ? (
-            <p className="mt-0.5 text-[11px] text-[#f6ecd7]/45">{classHint}</p>
+            <p className="mt-0.5 text-[11px] text-[color:var(--card-ink)]/45">
+              {classHint}
+            </p>
           ) : null}
         </div>
 
@@ -260,7 +287,7 @@ export function ArtistCard({
                 key={ring}
                 points={radarPolygon(ARTIST_CARD_SKILL_IDS.map(() => ring))}
                 fill="none"
-                stroke="#c9a227"
+                style={{ stroke: 'var(--card-gold)' }}
                 strokeOpacity={ring === 1 ? 0.45 : 0.16}
                 strokeWidth={1}
               />
@@ -274,7 +301,7 @@ export function ArtistCard({
                   y1={RADAR_CENTER}
                   x2={x}
                   y2={y}
-                  stroke="#c9a227"
+                  style={{ stroke: 'var(--card-gold)' }}
                   strokeOpacity={0.16}
                   strokeWidth={1}
                 />
@@ -282,9 +309,11 @@ export function ArtistCard({
             })}
             <polygon
               points={radarPolygon(ratios)}
-              fill="#c9a227"
+              style={{
+                fill: 'var(--card-gold)',
+                stroke: 'var(--card-gold-light)',
+              }}
               fillOpacity={0.24}
-              stroke="#e8c96a"
               strokeWidth={1.6}
               strokeLinejoin="round"
             />
@@ -296,7 +325,7 @@ export function ArtistCard({
                   cx={x}
                   cy={y}
                   r={2.4}
-                  fill="#f6ecd7"
+                  style={{ fill: 'var(--card-ink)' }}
                 />
               );
             })}
@@ -305,16 +334,16 @@ export function ArtistCard({
           <ul className="flex-1 space-y-1.5">
             {ARTIST_CARD_SKILL_IDS.map((id) => (
               <li key={id} className="flex items-center gap-2">
-                <span className="w-[92px] shrink-0 truncate text-[11px] text-[#f6ecd7]/60">
+                <span className="w-[92px] shrink-0 truncate text-[11px] text-[color:var(--card-ink)]/60">
                   {t(artistCardSkillKey(id))}
                 </span>
-                <span className="h-1 flex-1 overflow-hidden rounded-full bg-[#f6ecd7]/10">
+                <span className="h-1 flex-1 overflow-hidden rounded-full bg-[color:var(--card-ink)]/10">
                   <span
-                    className="block h-full rounded-full bg-[#e8c96a]"
+                    className="block h-full rounded-full bg-[color:var(--card-gold-light)]"
                     style={{ width: `${safeSkills[id]}%` }}
                   />
                 </span>
-                <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-[#f6ecd7]/70">
+                <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-[color:var(--card-ink)]/70">
                   {safeSkills[id]}
                 </span>
               </li>
@@ -323,18 +352,18 @@ export function ArtistCard({
         </div>
 
         {empty ? (
-          <p className="mt-3 text-center text-[11px] text-[#f6ecd7]/40">
+          <p className="mt-3 text-center text-[11px] text-[color:var(--card-ink)]/40">
             {t('artistCard.emptySkills')}
           </p>
         ) : null}
 
         {/* Stopka: średnia + liczniki */}
         <div className="mt-4 flex items-end gap-2">
-          <div className="flex flex-col items-center rounded-md border border-[#c9a227]/40 bg-[#c9a227]/10 px-3 py-1.5">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227]/80">
+          <div className="flex flex-col items-center rounded-md border border-[color:var(--card-gold)]/40 bg-[color:var(--card-gold)]/10 px-3 py-1.5">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]/80">
               {t('artistCard.average')}
             </span>
-            <span className="text-lg font-semibold leading-none text-[#f6ecd7]">
+            <span className="text-lg font-semibold leading-none text-[color:var(--card-ink)]">
               {average}
             </span>
           </div>
@@ -349,17 +378,21 @@ export function ArtistCard({
   );
 }
 
-export interface ArtistCardPanelProps extends ArtistCardProps {
+export interface ArtistCardPanelProps extends Omit<ArtistCardProps, 'palette'> {
   /** Docelowy link do udostępnienia; domyślnie aktualny URL. */
   shareUrl?: string | null;
+  /** Opcjonalna paleta inicjalna — jeśli brak, bierzemy z localStorage. */
+  initialPalette?: string | null;
 }
 
 /**
- * Karta + pasek akcji (pobierz PNG / udostępnij systemowo / kopiuj link).
- * Wystarczy wrzucić na stronę profilu — reszta dzieje się sama.
+ * Karta + pasek akcji (pobierz PNG / udostępnij systemowo / kopiuj link)
+ * + wybór kolorystyki. Stan palety trzyma ten komponent, żeby picker i eksport
+ * PNG zawsze widziały ten sam kolor.
  */
 export function ArtistCardPanel({
   shareUrl,
+  initialPalette,
   name,
   rank,
   skills,
@@ -370,6 +403,20 @@ export function ArtistCardPanel({
     'idle' | 'copied' | 'downloading' | 'error'
   >('idle');
   const [errorText, setErrorText] = useState<string | null>(null);
+  const [paletteId, setPaletteId] = useState<ArtistCardPaletteId>(
+    initialPalette ? readArtistCardPalette(initialPalette) : DEFAULT_ARTIST_CARD_PALETTE
+  );
+
+  // Paletę wczytujemy w efekcie — nie w inicjalizatorze useState — żeby
+  // pierwszy render po SSR i pierwszy render po hydratacji wyglądały tak
+  // samo (inaczej React zgłosi hydration mismatch).
+  useEffect(() => {
+    setPaletteId(loadArtistCardPalette());
+  }, []);
+
+  useEffect(() => {
+    saveArtistCardPalette(paletteId);
+  }, [paletteId]);
 
   const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
   const average = artistCardAverage(safeSkills);
@@ -451,6 +498,7 @@ export function ArtistCardPanel({
         name,
         rank: rankId,
         skills: safeSkills,
+        palette: paletteId,
         t,
       });
       downloadBlob(blob, artistCardFileName(name));
@@ -459,7 +507,7 @@ export function ArtistCardPanel({
       console.error('[artist-card] png export failed:', error);
       flash('error', t('artistCard.downloadError'));
     }
-  }, [cardProps, flash, name, rankId, safeSkills, t]);
+  }, [cardProps, flash, name, paletteId, rankId, safeSkills, t]);
 
   return (
     <section className="space-y-3">
@@ -511,8 +559,45 @@ export function ArtistCardPanel({
         name={name}
         rank={rankId}
         skills={safeSkills}
+        palette={paletteId}
         t={t}
       />
+
+      {/* Wybór kolorystyki — pod kartą, więc próbniki nie zasłaniają treści. */}
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+          {t('artistCard.palette.label')}
+        </span>
+        <div className="flex items-center gap-1.5">
+          {ARTIST_CARD_PALETTE_IDS.map((id) => {
+            const p = ARTIST_CARD_PALETTES[id];
+            const active = id === paletteId;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setPaletteId(id)}
+                aria-label={t(artistCardPaletteKey(id))}
+                aria-pressed={active}
+                title={t(artistCardPaletteKey(id))}
+                className={[
+                  'h-6 w-6 rounded-full border-2 transition',
+                  active
+                    ? 'scale-110 opacity-100'
+                    : 'opacity-60 hover:opacity-100',
+                ].join(' ')}
+                style={{
+                  background: `linear-gradient(135deg, ${p.gold}, ${p.goldLight})`,
+                  borderColor: active ? p.ink : 'transparent',
+                  boxShadow: active
+                    ? `0 0 0 2px ${p.bg}, 0 0 0 4px ${p.gold}`
+                    : undefined,
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
     </section>
   );
 }

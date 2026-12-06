@@ -41,6 +41,7 @@ export const plDictionary: Dictionary = {
   'nav.gallery': 'Galeria',
   'nav.profile': 'Profil',
   'nav.settings': 'Ustawienia',
+  'nav.artistCard': 'Karta',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profil',
@@ -543,6 +544,13 @@ export const plDictionary: Dictionary = {
     '{name} — {rank} · {class} · średnia {average}/100 · Atelier OS',
   'artistCard.streakValue': '{n} dni',
   'artistCard.daysValue': '{n} dni',
+
+  'artistCard.palette.label': 'Kolor karty',
+  'artistCard.palette.atelier': 'Atelier',
+  'artistCard.palette.midnight': 'Midnight',
+  'artistCard.palette.sakura': 'Sakura',
+  'artistCard.palette.forest': 'Las',
+  'artistCard.palette.violet': 'Fiolet',
 
   'artistCard.class.anatomy-pose-line': 'Anatomista',
   'artistCard.class.anatomy-pose-light': 'Mistrz gestu',
