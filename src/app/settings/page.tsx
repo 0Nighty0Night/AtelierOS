@@ -38,25 +38,25 @@ import { loadProfile } from '@/lib/profile-client';
 type Provider = 'gemini' | 'groq';
 
 const GEMINI_MODELS = [
-  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash (domyślny)' },
+  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (default)' },
+  { id: 'gemini-3.6-flash', label: 'gemini-3.6-flash' },
   { id: 'gemini-3.8-flash', label: 'gemini-3.8-flash' },
   { id: 'gemini-3.8-pro', label: 'gemini-3.8-pro' },
   { id: 'gemini-2.5-pro', label: 'gemini-2.5-pro' },
-  { id: 'gemini-2.5-flash', label: 'gemini-2.5-flash (stare konta)' },
 ];
 
 const GROQ_MODELS = [
   {
     id: 'qwen/qwen3.8-27b',
-    label: 'Qwen 3.8 27B (domyślny, multimodalny)',
+    label: 'Qwen 3.8 27B (default, multimodal)',
   },
   {
     id: 'qwen/qwen3.6-27b',
-    label: 'Qwen 3.6 27B (multimodalny)',
+    label: 'Qwen 3.6 27B (multimodal)',
   },
   {
     id: 'meta-models/muse-spark-open',
-    label: 'Muse Spark Open (multimodalny)',
+    label: 'Muse Spark Open (multimodal)',
   },
 ];
 
@@ -66,7 +66,7 @@ export default function SettingsPage() {
   const { isAdmin } = useSession();
 
   const [provider, setProvider] = useState<Provider>('gemini');
-  const [geminiModel, setGeminiModel] = useState('gemini-3.6-flash');
+  const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
   const [groqModel, setGroqModel] = useState('qwen/qwen3.8-27b');
 
   const [apiKey, setApiKey] = useState('');
