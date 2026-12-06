@@ -80,7 +80,13 @@ export function Nav() {
   return (
     <>
       <header className="fixed inset-x-0 top-0 z-50">
-        <div className="border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
+        {/* `safe-area-header` dokłada padding-top = wysokość notcha/paska
+            statusu. Klasa siedzi na warstwie z tłem i `backdrop-blur`, więc
+            rozmycie i dolna linia malują się POD paskiem statusu (tak jak
+            chce iOS w trybie standalone), a sama treść headera jest już
+            poniżej niego. Nie dodawaj tu `pt-*` z Tailwinda — patrz komentarz
+            przy `.safe-area-header` w globals.css. */}
+        <div className="safe-area-header border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
           {/* Symetryczna rezerwacja pasa pod `FriendsRail` (16rem z każdej
               strony) — dzięki temu header centruje się względem OSI STRONY,
               a nie względem obszaru „viewport − dock". Musi być identyczna
@@ -162,10 +168,12 @@ export function Nav() {
       <FriendsRail />
 
       <nav className="fixed inset-x-0 bottom-0 z-50">
-        <div
-          className="border-t border-line/60 bg-canvas/85 backdrop-blur-xl"
-          style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
-        >
+        {/* `safe-area-nav` robi dokładnie to, co wcześniej inline
+            `style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}`, ale
+            dodatkowo ogarnia boczne wcięcia w landscape. Padding siedzi na
+            warstwie z tłem, więc pasek gestów iOS leży POD panelem, a nie
+            zasłania przycisków. */}
+        <div className="safe-area-nav border-t border-line/60 bg-canvas/85 backdrop-blur-xl">
           {/* Ta sama symetryczna rezerwacja co w headerze i <main> — środek
               dolnego paska pokrywa się ze środkiem strony. */}
           <div className="w-full xl:px-64">
