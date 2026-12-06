@@ -51,7 +51,12 @@ export interface ArtistCardProps {
    * rangę ze średniej (patrz artistCardRankFromAverage).
    */
   rank?: string | null;
-  /** Paski umiejętności 0–100; dowolny kształt, normalizowany w środku. */
+  /**
+   * Paski umiejętności 0–100. Dowolny kształt — normalizowany w środku przez
+   * `readArtistCardSkills`, który rozumie zarówno `Skill[]`
+   * (`[{ key, value }]`, domyślny kształt w aplikacji), jak i obiekt
+   * `{ anatomy: 42, … }`.
+   */
   skills: unknown;
   streak?: number | null;
   works?: number | null;
@@ -88,11 +93,11 @@ function radarPolygon(ratios: number[]): string {
 
 function StatPill({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex flex-col items-center rounded-md border border-[color:var(--card-gold)]/25 bg-[color:var(--card-gold)]/5 px-2 py-1.5">
-      <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]/70">
+    <div className="flex min-w-0 flex-col items-center rounded-md border border-[color:var(--card-gold)]/25 bg-[color:var(--card-gold)]/5 px-2 py-1.5 text-center">
+      <span className="break-words text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-gold)]/70">
         {label}
       </span>
-      <span className="text-sm font-semibold text-[color:var(--card-ink)]">
+      <span className="mt-0.5 break-words text-sm font-semibold leading-tight text-[color:var(--card-ink)]">
         {value}
       </span>
     </div>
@@ -185,45 +190,53 @@ export function ArtistCard({
 
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,color-mix(in_srgb,var(--card-gold)_18%,transparent),transparent_60%)]" />
 
-      <div className="relative px-5 py-5">
-        <p className="text-center text-[10px] uppercase tracking-[0.32em] text-[color:var(--card-gold)]/70">
+      <div className="relative px-4 py-5 sm:px-5">
+        <p className="text-center text-[10px] uppercase leading-tight tracking-[0.32em] text-[color:var(--card-gold)]/70">
           {t('artistCard.cardLabel')}
         </p>
 
         {/* Nagłówek: avatar + nick + ranga */}
-        <header className="mt-4 flex items-center gap-3">
-          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[color:var(--card-gold)]/50 bg-[color:var(--card-panel)]">
-            {avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={avatarUrl}
-                alt={displayName}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[color:var(--card-gold)]">
-                {displayName.slice(0, 1)}
-              </span>
-            )}
+        <header className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[color:var(--card-gold)]/50 bg-[color:var(--card-panel)]">
+              {avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={avatarUrl}
+                  alt={displayName}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[color:var(--card-gold)]">
+                  {displayName.slice(0, 1)}
+                </span>
+              )}
+            </div>
+            <div className="min-w-0">
+              <h2 className="break-words text-lg font-semibold leading-tight text-[color:var(--card-ink)]">
+                {displayName}
+              </h2>
+              {handle ? (
+                <p className="break-words text-xs leading-tight text-[color:var(--card-ink)]/45">
+                  @{handle}
+                </p>
+              ) : null}
+            </div>
           </div>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold leading-tight text-[color:var(--card-ink)]">
-              {displayName}
-            </h2>
-            {handle ? (
-              <p className="truncate text-xs text-[color:var(--card-ink)]/45">
-                @{handle}
-              </p>
-            ) : null}
-          </div>
-          <div className="ml-auto shrink-0 text-right">
-            <p className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--card-gold)]/70">
+          {/*
+            Blok rangi: `max-w-[45%]` + `break-words` zamiast `truncate`.
+            Wcześniej długie opisy rangi (np. „linia się stabilizuje",
+            „mistrzostwo w stylu") były ucinane wielokropkiem na wąskiej
+            karcie. Teraz zawijają się do dwóch–trzech linii.
+          */}
+          <div className="ml-auto min-w-0 max-w-[45%] shrink-0 text-right">
+            <p className="text-[10px] uppercase leading-tight tracking-[0.16em] text-[color:var(--card-gold)]/70">
               {t('artistCard.rank')}
             </p>
-            <p className="text-sm font-semibold text-[color:var(--card-gold-light)]">
+            <p className="break-words text-sm font-semibold leading-tight text-[color:var(--card-gold-light)]">
               {rankLabel}
             </p>
-            <p className="text-[10px] italic leading-tight text-[color:var(--card-ink)]/40">
+            <p className="break-words text-[10px] italic leading-tight text-[color:var(--card-ink)]/40">
               {rankHint}
             </p>
           </div>
@@ -233,21 +246,21 @@ export function ArtistCard({
         {tagline || location || mediumIds.length ? (
           <div className="mt-3 space-y-1.5">
             {tagline ? (
-              <p className="text-[11px] italic leading-snug text-[color:var(--card-ink)]/55">
+              <p className="break-words text-[11px] italic leading-snug text-[color:var(--card-ink)]/55">
                 {tagline}
               </p>
             ) : null}
             {location || mediumIds.length ? (
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 {location ? (
-                  <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-ink)]/40">
+                  <span className="break-words text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-ink)]/40">
                     {location}
                   </span>
                 ) : null}
                 {mediumIds.map((id) => (
                   <span
                     key={id}
-                    className="rounded-full border border-[color:var(--card-gold)]/30 bg-[color:var(--card-gold)]/5 px-2 py-0.5 text-[10px] text-[color:var(--card-gold)]/80"
+                    className="max-w-full break-words rounded-full border border-[color:var(--card-gold)]/30 bg-[color:var(--card-gold)]/5 px-2 py-0.5 text-[10px] leading-tight text-[color:var(--card-gold)]/80"
                   >
                     {t(artistCardMediumKey(id))}
                   </span>
@@ -260,22 +273,27 @@ export function ArtistCard({
         <div className="my-4 h-px bg-gradient-to-r from-transparent via-[color:var(--card-gold)]/40 to-transparent" />
 
         {/* Klasa postaci */}
-        <div className="text-center">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-[color:var(--card-gold)]/70">
+        <div className="px-1 text-center">
+          <p className="text-[10px] uppercase leading-tight tracking-[0.18em] text-[color:var(--card-gold)]/70">
             {t('artistCard.class')}
           </p>
-          <p className="mt-0.5 text-xl font-semibold tracking-tight text-[color:var(--card-ink)]">
+          <p className="mt-0.5 break-words text-xl font-semibold leading-tight tracking-tight text-[color:var(--card-ink)]">
             {classLabel}
           </p>
           {classHint ? (
-            <p className="mt-0.5 text-[11px] text-[color:var(--card-ink)]/45">
+            <p className="mt-0.5 break-words text-[11px] leading-snug text-[color:var(--card-ink)]/45">
               {classHint}
             </p>
           ) : null}
         </div>
 
-        {/* Radar + wartości */}
-        <div className="mt-4 flex items-center gap-3">
+        {/*
+          Radar + wartości.
+          Mobile: radar nad listą (kolumna), bo 180 px radaru + lista w jednym
+          rzędzie zostawiały listę na ~120 px i ucinały etykiety umiejętności.
+          Od `sm`: klasyczny układ dwukolumnowy.
+        */}
+        <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-center">
           <svg
             viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
             className="h-[180px] w-[180px] shrink-0"
@@ -331,20 +349,29 @@ export function ArtistCard({
             })}
           </svg>
 
-          <ul className="flex-1 space-y-1.5">
+          {/*
+            Etykieta umiejętności i wartość w jednej linii (zawijanej), pasek
+            pod nimi na pełną szerokość. Wcześniej etykieta miała sztywne
+            `w-[92px] shrink-0 truncate`, więc dłuższe polskie nazwy
+            („Poza, ruch i gest", „Detal, ubiór i styl") kończyły się
+            wielokropkiem.
+          */}
+          <ul className="w-full min-w-0 flex-1 space-y-1.5">
             {ARTIST_CARD_SKILL_IDS.map((id) => (
-              <li key={id} className="flex items-center gap-2">
-                <span className="w-[92px] shrink-0 truncate text-[11px] text-[color:var(--card-ink)]/60">
-                  {t(artistCardSkillKey(id))}
-                </span>
-                <span className="h-1 flex-1 overflow-hidden rounded-full bg-[color:var(--card-ink)]/10">
+              <li key={id} className="min-w-0">
+                <div className="flex items-baseline gap-2">
+                  <span className="min-w-0 flex-1 break-words text-[11px] leading-tight text-[color:var(--card-ink)]/60">
+                    {t(artistCardSkillKey(id))}
+                  </span>
+                  <span className="shrink-0 text-[11px] tabular-nums leading-tight text-[color:var(--card-ink)]/70">
+                    {safeSkills[id]}
+                  </span>
+                </div>
+                <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-[color:var(--card-ink)]/10">
                   <span
                     className="block h-full rounded-full bg-[color:var(--card-gold-light)]"
                     style={{ width: `${safeSkills[id]}%` }}
                   />
-                </span>
-                <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-[color:var(--card-ink)]/70">
-                  {safeSkills[id]}
                 </span>
               </li>
             ))}
@@ -352,22 +379,22 @@ export function ArtistCard({
         </div>
 
         {empty ? (
-          <p className="mt-3 text-center text-[11px] text-[color:var(--card-ink)]/40">
+          <p className="mt-3 break-words text-center text-[11px] leading-snug text-[color:var(--card-ink)]/40">
             {t('artistCard.emptySkills')}
           </p>
         ) : null}
 
         {/* Stopka: średnia + liczniki */}
-        <div className="mt-4 flex items-end gap-2">
-          <div className="flex flex-col items-center rounded-md border border-[color:var(--card-gold)]/40 bg-[color:var(--card-gold)]/10 px-3 py-1.5">
-            <span className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]/80">
+        <div className="mt-4 flex flex-wrap items-end gap-2">
+          <div className="flex shrink-0 flex-col items-center rounded-md border border-[color:var(--card-gold)]/40 bg-[color:var(--card-gold)]/10 px-3 py-1.5">
+            <span className="text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-gold)]/80">
               {t('artistCard.average')}
             </span>
             <span className="text-lg font-semibold leading-none text-[color:var(--card-ink)]">
               {average}
             </span>
           </div>
-          <div className="grid flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4">
             {stats.map((stat) => (
               <StatPill key={stat.label} label={stat.label} value={stat.value} />
             ))}
@@ -512,11 +539,11 @@ export function ArtistCardPanel({
   return (
     <section className="space-y-3">
       <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-foreground">
+        <div className="min-w-0">
+          <h2 className="break-words text-base font-semibold leading-tight text-foreground">
             {t('artistCard.title')}
           </h2>
-          <p className="text-xs text-foreground/50">
+          <p className="break-words text-xs leading-tight text-foreground/50">
             {t('artistCard.subtitle')}
           </p>
         </div>
@@ -551,7 +578,7 @@ export function ArtistCardPanel({
       </header>
 
       {status === 'error' && errorText ? (
-        <p className="text-xs text-red-400">{errorText}</p>
+        <p className="break-words text-xs text-red-400">{errorText}</p>
       ) : null}
 
       <ArtistCard
@@ -565,7 +592,7 @@ export function ArtistCardPanel({
 
       {/* Wybór kolorystyki — pod kartą, więc próbniki nie zasłaniają treści. */}
       <div className="flex flex-wrap items-center gap-2 pt-1">
-        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+        <span className="font-mono text-[10px] uppercase leading-tight tracking-[0.18em] text-ink-muted">
           {t('artistCard.palette.label')}
         </span>
         <div className="flex items-center gap-1.5">

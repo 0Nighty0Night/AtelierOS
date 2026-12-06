@@ -107,10 +107,46 @@ function clampSkill(value: unknown): number {
   return Math.max(0, Math.min(100, Math.round(n)));
 }
 
-/** Normalizuje dowolny kształt (profil z bazy, props) do 6 liczb 0–100. */
+/**
+ * Normalizuje dowolny kształt do 6 liczb 0–100.
+ *
+ * Obsługiwane kształty wejścia:
+ *  1. Tablica `Skill[]` — czyli `ClientProfile.skills` z `@/lib/types`:
+ *        [{ key: 'anatomy', value: 42 }, ...]
+ *     To jest DOMYŚLNY kształt w aplikacji (tak samo liczy strona główna
+ *     i zakładka Statystyki), więc karta MUSI go rozumieć. Wcześniej tablica
+ *     była czytana jak obiekt: `source['anatomy']` → `undefined` →
+ *     `clampSkill` → 0. Efekt: radar i paski stały na 0, mimo że strona
+ *     główna pokazywała realne wartości.
+ *  2. Obiekt z kluczami umiejętności:
+ *        { anatomy: 42, pose: 40, line: 38, color: 55, light: 30, detail: 60 }
+ *     (np. gdy caller sam zmapuje profil na obiekt).
+ *  3. Tablica `{ id, value }` / `{ name, score }` — defensywnie, gdyby
+ *     inny caller podał wiersze w takim kształcie.
+ *
+ * Wszystko inne (null, undefined, string, obcy kształt bez kluczy) →
+ * bezpiecznie same 0.
+ */
 export function readArtistCardSkills(input: unknown): ArtistCardSkills {
-  const source = (input ?? {}) as Record<string, unknown>;
   const out: ArtistCardSkills = { ...EMPTY_ARTIST_CARD_SKILLS };
+
+  // Przypadek 1 i 3 — tablica wierszy.
+  if (Array.isArray(input)) {
+    for (const item of input) {
+      if (!item || typeof item !== 'object') continue;
+      const row = item as Record<string, unknown>;
+      const rawKey = row.key ?? row.id ?? row.name ?? row.skill;
+      if (typeof rawKey !== 'string') continue;
+      const id = rawKey.trim();
+      if (!(ARTIST_CARD_SKILL_IDS as readonly string[]).includes(id)) continue;
+      const rawValue = row.value ?? row.score ?? row.level;
+      out[id as ArtistCardSkillId] = clampSkill(rawValue);
+    }
+    return out;
+  }
+
+  // Przypadek 2 — obiekt z kluczami.
+  const source = (input ?? {}) as Record<string, unknown>;
   for (const id of ARTIST_CARD_SKILL_IDS) {
     out[id] = clampSkill(source[id]);
   }

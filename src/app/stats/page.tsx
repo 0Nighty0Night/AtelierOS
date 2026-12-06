@@ -53,6 +53,15 @@ import {
 
 /* ---------- Static config ------------------------------------------------- */
 
+/**
+ * Wejście do karty artysty.
+ *
+ * UWAGA: trzymamy to w jednej stałej, bo route strony karty nie jest częścią
+ * tego pliku. Jeśli karta jest w innym miejscu (np. `/card` albo `/artist`),
+ * wystarczy zmienić ten jeden string — reszta UI zostaje bez zmian.
+ */
+const ARTIST_CARD_HREF = '/artist-card';
+
 const AI_ACTIONS: ReadonlyArray<{
   id: string;
   labelKey: TranslationKey;
@@ -380,6 +389,19 @@ export default function StatsPage() {
               <MessageSquare size={14} strokeWidth={1.75} />
               {t('community.title')}
             </Link>
+            {/*
+              Nowe, główne wejście do karty artysty. Wcześniej link siedział
+              w górnym pasku i na widoku telefonowym nie było już na niego
+              miejsca. Tutaj jest wyróżniony (tint primary), więc nie ginie
+              wśród pozostałych akcji.
+            */}
+            <Link
+              href={ARTIST_CARD_HREF}
+              className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm text-ink transition hover:bg-primary/15"
+            >
+              <Award size={14} strokeWidth={1.75} />
+              {t('nav.artistCard')}
+            </Link>
             <Link
               href={publicProfileHref}
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/40 px-4 py-2 text-sm text-ink-muted transition hover:bg-surface-2 hover:text-ink"
@@ -697,12 +719,17 @@ export default function StatsPage() {
           })}
         </div>
 
-        {/* Skróty nawigacyjne — inne zakładki / profil publiczny */}
+        {/* Skróty nawigacyjne — inne zakładki / profil publiczny / karta */}
         <div className="space-y-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             {t('stats.navigate')}
           </p>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {/*
+            Pięć kafelków: przy `sm:grid-cols-4` ostatni (karta) lądował sam
+            w drugim rzędzie. Trzy kolumny na `sm` i pięć na `lg` układają się
+            równo (3 + 2 → 5 w jednym rzędzie na szerokim ekranie).
+          */}
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
             <Link
               href="/community/new"
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
@@ -730,6 +757,14 @@ export default function StatsPage() {
             >
               <CalendarDays size={13} strokeWidth={1.75} />
               <span className="truncate">{t('stats.actionProfile')}</span>
+            </Link>
+            {/* Drugie wejście do karty — spójne z resztą skrótów. */}
+            <Link
+              href={ARTIST_CARD_HREF}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <Award size={13} strokeWidth={1.75} />
+              <span className="truncate">{t('nav.artistCard')}</span>
             </Link>
           </div>
         </div>
