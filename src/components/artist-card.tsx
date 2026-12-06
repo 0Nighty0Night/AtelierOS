@@ -1,0 +1,478 @@
+'use client';
+
+import { useCallback, useMemo, useState } from 'react';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import {
+  ARTIST_CARD_SKILL_IDS,
+  artistCardAverage,
+  artistCardClassIdFromSkills,
+  artistCardClassNameKey,
+  artistCardMediumKey,
+  artistCardRankDescriptionKey,
+  artistCardRankFromAverage,
+  artistCardRankNameKey,
+  artistCardSkillKey,
+  artistCardTopSkills,
+  clampRankId,
+  cleanArtistCardMediums,
+  isArtistCardEmpty,
+  readArtistCardSkills,
+} from '@/lib/artist-card';
+
+export interface ArtistCardProps {
+  name: string;
+  handle?: string | null;
+  avatarUrl?: string | null;
+  /** Krótkie motto / epitet postaci — np. z kolumny `tagline`. */
+  tagline?: string | null;
+  /** Lokacja — np. z kolumny `location`. */
+  location?: string | null;
+  /** „Ekwipunek” — id medium z profilu rysunku (nieznane id są pomijane). */
+  mediums?: unknown;
+  /**
+   * Id rangi — 'void' | 'adept' | … Gdy brak lub nieznane, karta wylicza
+   * rangę ze średniej (patrz artistCardRankFromAverage).
+   */
+  rank?: string | null;
+  /** Paski umiejętności 0–100; dowolny kształt, normalizowany w środku. */
+  skills: unknown;
+  streak?: number | null;
+  works?: number | null;
+  friends?: number | null;
+  daysSinceStart?: number | null;
+  /** Funkcja tłumaczeń z warstwy i18n. */
+  t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+}
+
+const SKILL_COUNT = ARTIST_CARD_SKILL_IDS.length;
+const RADAR_SIZE = 220;
+const RADAR_CENTER = RADAR_SIZE / 2;
+const RADAR_RADIUS = 84;
+
+function radarPoint(index: number, ratio: number) {
+  const angle = (Math.PI * 2 * index) / SKILL_COUNT - Math.PI / 2;
+  const r = RADAR_RADIUS * ratio;
+  return {
+    x: RADAR_CENTER + Math.cos(angle) * r,
+    y: RADAR_CENTER + Math.sin(angle) * r,
+  };
+}
+
+function radarPolygon(ratios: number[]): string {
+  return ratios
+    .map((ratio, index) => {
+      const { x, y } = radarPoint(index, ratio);
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    })
+    .join(' ');
+}
+
+function StatPill({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col items-center rounded-md border border-[#c9a227]/25 bg-[#c9a227]/5 px-2 py-1.5">
+      <span className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227]/70">
+        {label}
+      </span>
+      <span className="text-sm font-semibold text-[#f6ecd7]">{value}</span>
+    </div>
+  );
+}
+
+/**
+ * Sama karta — bez przycisków i bez sieci. Można ją wstawić w modal,
+ * na stronę profilu albo wyrenderować serwerowo do PNG.
+ */
+export function ArtistCard({
+  name,
+  handle,
+  avatarUrl,
+  tagline,
+  location,
+  mediums,
+  rank,
+  skills,
+  streak,
+  works,
+  friends,
+  daysSinceStart,
+  t,
+}: ArtistCardProps) {
+  const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
+  const average = artistCardAverage(safeSkills);
+  const topSkills = artistCardTopSkills(safeSkills, 3);
+  const classId = artistCardClassIdFromSkills(safeSkills);
+  const mediumIds = useMemo(() => cleanArtistCardMediums(mediums), [mediums]);
+
+  // Ranga jawna > ranga ze średniej.
+  const rankId = clampRankId(rank) ?? artistCardRankFromAverage(average);
+  const empty = isArtistCardEmpty(safeSkills);
+  const displayName = name?.trim() || t('common.artist');
+
+  const ratios = ARTIST_CARD_SKILL_IDS.map((id) => safeSkills[id] / 100);
+
+  const classLabel = classId
+    ? t(artistCardClassNameKey(classId))
+    : t('artistCard.unknownClass');
+
+  const classHint =
+    topSkills.length === 3
+      ? t('artistCard.classSkills', {
+          a: t(artistCardSkillKey(topSkills[0])),
+          b: t(artistCardSkillKey(topSkills[1])),
+          c: t(artistCardSkillKey(topSkills[2])),
+        })
+      : null;
+
+  const rankLabel = t(artistCardRankNameKey(rankId));
+  const rankHint = t(artistCardRankDescriptionKey(rankId));
+
+  const stats: { label: string; value: string }[] = [];
+  if (typeof streak === 'number') {
+    stats.push({
+      label: t('artistCard.streak'),
+      value: t('artistCard.streakValue', { n: streak }),
+    });
+  }
+  if (typeof works === 'number') {
+    stats.push({ label: t('artistCard.works'), value: String(works) });
+  }
+  if (typeof friends === 'number') {
+    stats.push({ label: t('artistCard.friends'), value: String(friends) });
+  }
+  if (typeof daysSinceStart === 'number') {
+    stats.push({
+      label: t('artistCard.days'),
+      value: t('artistCard.daysValue', { n: daysSinceStart }),
+    });
+  }
+
+  return (
+    <article
+      aria-label={t('artistCard.title')}
+      className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-[#c9a227]/40 bg-[#0f0d0c] shadow-[0_18px_60px_-20px_rgba(0,0,0,0.85)]"
+    >
+      {/* Dekoracyjne narożniki */}
+      <span className="pointer-events-none absolute left-2 top-2 h-5 w-5 rounded-tl-md border-l border-t border-[#c9a227]/50" />
+      <span className="pointer-events-none absolute right-2 top-2 h-5 w-5 rounded-tr-md border-r border-t border-[#c9a227]/50" />
+      <span className="pointer-events-none absolute bottom-2 left-2 h-5 w-5 rounded-bl-md border-b border-l border-[#c9a227]/50" />
+      <span className="pointer-events-none absolute bottom-2 right-2 h-5 w-5 rounded-br-md border-b border-r border-[#c9a227]/50" />
+
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,rgba(201,162,39,0.18),transparent_60%)]" />
+
+      <div className="relative px-5 py-5">
+        <p className="text-center text-[10px] uppercase tracking-[0.32em] text-[#c9a227]/70">
+          {t('artistCard.cardLabel')}
+        </p>
+
+        {/* Nagłówek: avatar + nick + ranga */}
+        <header className="mt-4 flex items-center gap-3">
+          <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[#c9a227]/50 bg-[#1b1714]">
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={avatarUrl}
+                alt={displayName}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[#c9a227]">
+                {displayName.slice(0, 1)}
+              </span>
+            )}
+          </div>
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold leading-tight text-[#f6ecd7]">
+              {displayName}
+            </h2>
+            {handle ? (
+              <p className="truncate text-xs text-[#f6ecd7]/45">@{handle}</p>
+            ) : null}
+          </div>
+          <div className="ml-auto shrink-0 text-right">
+            <p className="text-[10px] uppercase tracking-[0.16em] text-[#c9a227]/70">
+              {t('artistCard.rank')}
+            </p>
+            <p className="text-sm font-semibold text-[#e8c96a]">{rankLabel}</p>
+            <p className="text-[10px] italic leading-tight text-[#f6ecd7]/40">
+              {rankHint}
+            </p>
+          </div>
+        </header>
+
+        {/* Epitet + lokacja + ekwipunek */}
+        {tagline || location || mediumIds.length ? (
+          <div className="mt-3 space-y-1.5">
+            {tagline ? (
+              <p className="text-[11px] italic leading-snug text-[#f6ecd7]/55">
+                {tagline}
+              </p>
+            ) : null}
+            {location || mediumIds.length ? (
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                {location ? (
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-[#f6ecd7]/40">
+                    {location}
+                  </span>
+                ) : null}
+                {mediumIds.map((id) => (
+                  <span
+                    key={id}
+                    className="rounded-full border border-[#c9a227]/30 bg-[#c9a227]/5 px-2 py-0.5 text-[10px] text-[#c9a227]/80"
+                  >
+                    {t(artistCardMediumKey(id))}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="my-4 h-px bg-gradient-to-r from-transparent via-[#c9a227]/40 to-transparent" />
+
+        {/* Klasa postaci */}
+        <div className="text-center">
+          <p className="text-[10px] uppercase tracking-[0.18em] text-[#c9a227]/70">
+            {t('artistCard.class')}
+          </p>
+          <p className="mt-0.5 text-xl font-semibold tracking-tight text-[#f6ecd7]">
+            {classLabel}
+          </p>
+          {classHint ? (
+            <p className="mt-0.5 text-[11px] text-[#f6ecd7]/45">{classHint}</p>
+          ) : null}
+        </div>
+
+        {/* Radar + wartości */}
+        <div className="mt-4 flex items-center gap-3">
+          <svg
+            viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
+            className="h-[180px] w-[180px] shrink-0"
+            role="img"
+            aria-label={t('artistCard.skills')}
+          >
+            {[0.25, 0.5, 0.75, 1].map((ring) => (
+              <polygon
+                key={ring}
+                points={radarPolygon(ARTIST_CARD_SKILL_IDS.map(() => ring))}
+                fill="none"
+                stroke="#c9a227"
+                strokeOpacity={ring === 1 ? 0.45 : 0.16}
+                strokeWidth={1}
+              />
+            ))}
+            {ARTIST_CARD_SKILL_IDS.map((id, index) => {
+              const { x, y } = radarPoint(index, 1);
+              return (
+                <line
+                  key={id}
+                  x1={RADAR_CENTER}
+                  y1={RADAR_CENTER}
+                  x2={x}
+                  y2={y}
+                  stroke="#c9a227"
+                  strokeOpacity={0.16}
+                  strokeWidth={1}
+                />
+              );
+            })}
+            <polygon
+              points={radarPolygon(ratios)}
+              fill="#c9a227"
+              fillOpacity={0.24}
+              stroke="#e8c96a"
+              strokeWidth={1.6}
+              strokeLinejoin="round"
+            />
+            {ratios.map((ratio, index) => {
+              const { x, y } = radarPoint(index, ratio);
+              return (
+                <circle
+                  key={ARTIST_CARD_SKILL_IDS[index]}
+                  cx={x}
+                  cy={y}
+                  r={2.4}
+                  fill="#f6ecd7"
+                />
+              );
+            })}
+          </svg>
+
+          <ul className="flex-1 space-y-1.5">
+            {ARTIST_CARD_SKILL_IDS.map((id) => (
+              <li key={id} className="flex items-center gap-2">
+                <span className="w-[92px] shrink-0 truncate text-[11px] text-[#f6ecd7]/60">
+                  {t(artistCardSkillKey(id))}
+                </span>
+                <span className="h-1 flex-1 overflow-hidden rounded-full bg-[#f6ecd7]/10">
+                  <span
+                    className="block h-full rounded-full bg-[#e8c96a]"
+                    style={{ width: `${safeSkills[id]}%` }}
+                  />
+                </span>
+                <span className="w-7 shrink-0 text-right text-[11px] tabular-nums text-[#f6ecd7]/70">
+                  {safeSkills[id]}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {empty ? (
+          <p className="mt-3 text-center text-[11px] text-[#f6ecd7]/40">
+            {t('artistCard.emptySkills')}
+          </p>
+        ) : null}
+
+        {/* Stopka: średnia + liczniki */}
+        <div className="mt-4 flex items-end gap-2">
+          <div className="flex flex-col items-center rounded-md border border-[#c9a227]/40 bg-[#c9a227]/10 px-3 py-1.5">
+            <span className="text-[10px] uppercase tracking-[0.14em] text-[#c9a227]/80">
+              {t('artistCard.average')}
+            </span>
+            <span className="text-lg font-semibold leading-none text-[#f6ecd7]">
+              {average}
+            </span>
+          </div>
+          <div className="grid flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {stats.map((stat) => (
+              <StatPill key={stat.label} label={stat.label} value={stat.value} />
+            ))}
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export interface ArtistCardPanelProps extends ArtistCardProps {
+  /** Docelowy link do udostępnienia; domyślnie aktualny URL. */
+  shareUrl?: string | null;
+}
+
+/**
+ * Karta + pasek akcji (udostępnij systemowo / kopiuj link).
+ * Wystarczy wrzucić na stronę profilu — reszta dzieje się sama.
+ */
+export function ArtistCardPanel({
+  shareUrl,
+  name,
+  rank,
+  skills,
+  t,
+  ...cardProps
+}: ArtistCardPanelProps) {
+  const [status, setStatus] = useState<'idle' | 'copied' | 'error'>('idle');
+
+  const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
+  const average = artistCardAverage(safeSkills);
+  const rankId = clampRankId(rank) ?? artistCardRankFromAverage(average);
+  const classId = artistCardClassIdFromSkills(safeSkills);
+
+  const shareText = useMemo(
+    () =>
+      t('artistCard.shareText', {
+        name: name?.trim() || t('common.artist'),
+        rank: t(artistCardRankNameKey(rankId)),
+        class: classId
+          ? t(artistCardClassNameKey(classId))
+          : t('artistCard.unknownClass'),
+        average,
+      }),
+    [average, classId, name, rankId, t]
+  );
+
+  const resolveUrl = useCallback(() => {
+    if (shareUrl) return shareUrl;
+    if (typeof window !== 'undefined') return window.location.href;
+    return null;
+  }, [shareUrl]);
+
+  const markStatus = useCallback((next: 'copied' | 'error') => {
+    setStatus(next);
+    window.setTimeout(() => setStatus('idle'), 2600);
+  }, []);
+
+  const handleShare = useCallback(async () => {
+    const url = resolveUrl();
+    const text = url ? `${shareText}\n${url}` : shareText;
+
+    try {
+      if (
+        typeof navigator !== 'undefined' &&
+        typeof navigator.share === 'function'
+      ) {
+        await navigator.share({
+          title: name?.trim() || t('common.artist'),
+          text: shareText,
+          url: url ?? undefined,
+        });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      markStatus('copied');
+    } catch (error) {
+      // Anulowanie systemowego dialogu nie jest błędem.
+      if (error instanceof Error && error.name === 'AbortError') return;
+      markStatus('error');
+    }
+  }, [markStatus, name, resolveUrl, shareText, t]);
+
+  const handleCopyLink = useCallback(async () => {
+    const url = resolveUrl();
+    if (!url) {
+      markStatus('error');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      markStatus('copied');
+    } catch {
+      markStatus('error');
+    }
+  }, [markStatus, resolveUrl]);
+
+  return (
+    <section className="space-y-3">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h2 className="text-base font-semibold text-foreground">
+            {t('artistCard.title')}
+          </h2>
+          <p className="text-xs text-foreground/50">
+            {t('artistCard.subtitle')}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleShare}
+            className="rounded-md border border-[#c9a227]/50 bg-[#c9a227]/10 px-3 py-1.5 text-xs font-medium text-[#c9a227] transition hover:bg-[#c9a227]/20"
+          >
+            {status === 'copied'
+              ? t('artistCard.copied')
+              : t('artistCard.share')}
+          </button>
+          <button
+            type="button"
+            onClick={handleCopyLink}
+            className="rounded-md border border-foreground/15 px-3 py-1.5 text-xs font-medium text-foreground/70 transition hover:bg-foreground/5"
+          >
+            {t('artistCard.copyLink')}
+          </button>
+        </div>
+      </header>
+
+      {status === 'error' ? (
+        <p className="text-xs text-red-400">{t('artistCard.copyError')}</p>
+      ) : null}
+
+      <ArtistCard
+        {...cardProps}
+        name={name}
+        rank={rankId}
+        skills={safeSkills}
+        t={t}
+      />
+    </section>
+  );
+}
