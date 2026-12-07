@@ -51,12 +51,15 @@ export function parseSkillLines(raw: string): ParsedSkill[] {
     .map((line) => {
       const [labelRaw, valueRaw] = line.split('|').map((s) => s.trim());
       const label = (labelRaw || '').trim();
-      const numeric = Number.parseInt(
-        (valueRaw || '').replace(/[^\d-]/g, ''),
-        10
+      // UWAGA: wcześniejszy regex `[^\d-]` WYCINAŁ kropkę dziesiętną,
+      // przez co "8.5" trafiało do parsera jako "85" (czyli 8.5% lądowało
+      // jako 85% na pasku). Zachowujemy kropkę i parsujemy jako float —
+      // zaokrąglenie do całkowitej robimy dopiero w `Math.round`.
+      const numeric = Number.parseFloat(
+        (valueRaw || '').replace(/[^\d.-]/g, '')
       );
       const value = Number.isFinite(numeric)
-        ? Math.max(0, Math.min(100, numeric))
+        ? Math.max(0, Math.min(100, Math.round(numeric)))
         : 0;
       return { label, value };
     })
@@ -84,9 +87,33 @@ export function parseReviewBody(body: string): ParsedReview {
     if (parts.length < 2) continue;
     const label = parts[0].replace(/^[*-]\s*/, '').trim();
     if (!label) continue;
-    const num = Number.parseInt(parts[1].replace(/[^\d-]/g, ''), 10);
+    // Jak w `parseSkillLines` — zachowujemy kropkę i parsujemy jako float.
+    const num = Number.parseFloat(parts[1].replace(/[^\d.-]/g, ''));
     if (!Number.isFinite(num)) continue;
-    scores.push({ label, value: Math.max(0, Math.min(10, num)) });
+
+    /*
+     * Reskalujemy wartości spoza skali 1-10.
+     *
+     * Wcześniej: `Math.max(0, Math.min(10, num))` — czyli KAŻDA liczba >10
+     * stawała się 10. To tłumaczy zgłoszony bug: model (zgodnie z nawykiem
+     * z bloku `skill-update`) wpisywał w `review` wartości ze skali 0-100
+     * (85, 92, 100), a aplikacja pokazywała "10/10 w każdej kategorii".
+     * Do tego `[^\d-]` wycinał kropkę, więc nawet "8.5" trafiało jako "85"
+     * i było obcinane do 10 — stąd pozornie "poprawny" 10/10.
+     *
+     * Teraz: jeśli liczba >10, traktujemy ją jako procent i dzielimy przez
+     * 10 (85 → 8.5 → 9 po zaokrągleniu; 100 → 10 → 10). Wartości 1-10
+     * zostają bez zmian — jeśli model faktycznie dał 10/10, użytkownik to
+     * zobaczy, ale to nie jest już artefakt clampowania. Dolną granicę
+     * trzymamy na 1 (skala recenzji to 1-10, nie 0-10).
+     */
+    let value = num;
+    if (num > 10) {
+      value = num / 10;
+    }
+    value = Math.max(1, Math.min(10, Math.round(value)));
+
+    scores.push({ label, value });
   }
 
   return { header, scores };
