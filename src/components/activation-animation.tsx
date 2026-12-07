@@ -41,17 +41,9 @@ export function ActivationAnimation({
    * co — zgodnie ze specyfikacją CSS — tworzy tzw. „containing block" dla
    * potomków z `position: fixed`. Efekt: `fixed inset-0` NIE liczy się
    * względem viewportu, tylko względem `.page-transition` (elementu
-   * o szerokości `max-w-5xl` z paddingami safe-area). Wtedy:
-   *   • overlay był WĘŻSZY i NIŻSZY niż viewport,
-   *   • `overflow-hidden` ucinał pierścienie na tych granicach
-   *     → widoczny „mały kwadrat",
-   *   • pierścienie „uciekały" pozornie w prawo (bo prawa krawędź
-   *     overlayu była w środku viewportu).
-   *
-   * `createPortal(…, document.body)` renderuje overlay bezpośrednio pod
-   * `<body>` — a `body` nie ma `transform`, więc `fixed inset-0` znowu
-   * znaczy „względem viewportu". Pierścienie rozchodzą się na cały ekran,
-   * a `overflow-hidden` przycina je symetrycznie na krawędziach.
+   * o szerokości `max-w-5xl` z paddingami safe-area). `createPortal`
+   * renderuje overlay bezpośrednio pod `<body>` — a `body` nie ma
+   * `transform`, więc `fixed inset-0` znowu znaczy „względem viewportu".
    */
   return createPortal(
     <div
@@ -74,10 +66,25 @@ export function ActivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            // `min(60vmin, 520px)` — na desktopie `70vmin` dawało pierścienie
-            // > 700 px, które po `scale(2.5)` wychodziły daleko za kadr.
-            width: 'min(60vmin, 520px)',
-            height: 'min(60vmin, 520px)',
+            // `150vmax` = 150 % WIĘKSZEGO boku viewportu (a nie mniejszego
+            // jak `vmin`). Poprzednio `min(60vmin, 520px)` dawało na
+            // desktopie bazę 520 px, więc przy `scale(0.85)` (peak opacity
+            // w klatce `atelierRing`) promień pierścienia wynosił ~221 px
+            // od środka — krawędzie ekranu 1920 px były oddalone o 960 px,
+            // więc pierścień NIGDY do nich nie docierał. Widoczny efekt:
+            // „rozchodzi się tylko na połowę ekranu".
+            //
+            // `150vmax` daje na 1920 × 1080:
+            //   • start (`scale 0.3`):   864 px średnicy — widoczny nucleus,
+            //   • peak (`scale 0.85`):  2448 px średnicy, promień 1224 px
+            //     — z zapasem ponad przekątną viewportu (~1101 px),
+            //   • koniec (`scale 2.5`): 7200 px — czysto ucinane przez
+            //     `overflow-hidden`.
+            // Analogicznie na mobile: 390 × 844 → peak promień ~612 px >
+            // przekątna 464 px. Pierścienie przelatują przez CAŁY ekran
+            // niezależnie od formatu.
+            width: '150vmax',
+            height: '150vmax',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:

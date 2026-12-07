@@ -33,7 +33,6 @@ export function DeactivationAnimation({
   // `.page-transition` (app/template.tsx + components/page-transition.tsx)
   // ma `transform`, który staje się containing blockiem dla `fixed`, więc
   // bez portalu overlay liczył się względem `<main>`, a nie viewportu.
-  // Efekt: pierścienie wychodziły z małego prostokąta zamiast z całego ekranu.
   return createPortal(
     <div
       aria-hidden
@@ -41,9 +40,7 @@ export function DeactivationAnimation({
       style={{
         // Tło ujednolicone z `activation-animation.tsx`: dwuwarstwowe
         // (`radial-gradient(...transparent 55%) + var(--c-canvas)`) zamiast
-        // pojedynczego gradientu z domieszką `--c-primary`. Różnica
-        // w renderowaniu tła między animacjami bywa źródłem artefaktów
-        // widocznych tylko na jednej z nich.
+        // pojedynczego gradientu z domieszką `--c-primary`.
         background:
           'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
@@ -57,8 +54,18 @@ export function DeactivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            width: 'min(60vmin, 520px)',
-            height: 'min(60vmin, 520px)',
+            // `150vmax` — patrz komentarz w `activation-animation.tsx`.
+            // Wcześniejsze `min(60vmin, 520px)` na desktopie (cap 520 px)
+            // dawało pierścienie, które „rozchodziły się tylko na połowę
+            // ekranu": przy `atelierRingIn` start `scale(2.6)` dawał
+            // 520 × 2.6 = 1352 px, ale po pół sekundy animacji (scale
+            // spada w stronę 0.2) pierścień malał zamiast rozchodzić się
+            // od centrum do krawędzi. Przy 150vmax start to `2880 × 2.6
+            // = 7488 px` (cały ekran pokryty od razu — zgodne z naturą
+            // „odlatujących" pierścieni dezaktywacji), a koniec i tak
+            // chowa się pod `opacity` i `overflow-hidden`.
+            width: '150vmax',
+            height: '150vmax',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:
