@@ -27,8 +27,11 @@ export function ActivationAnimation({
       aria-hidden
       className="fixed inset-0 z-[300] flex items-center justify-center transition-opacity duration-700"
       style={{
+        // Tło oparte na SAMYM `--c-canvas` + subtelna ciepła poświata.
+        // Wcześniejszy gradient `var(--c-surface) → var(--c-canvas)` na
+        // jasnych motywach robił z środka ekranu ciemną plamę.
         background:
-          'radial-gradient(circle at 50% 45%, var(--c-surface), var(--c-canvas))',
+          'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 10%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
@@ -39,10 +42,18 @@ export function ActivationAnimation({
             key={i}
             className="absolute rounded-full border"
             style={{
-              width: '70vmin',
-              height: '70vmin',
+              // `inset: 0` + `margin: auto` centruje absolutnie
+              // pozycjonowany element w kontenerze.
+              inset: 0,
+              margin: 'auto',
+              width: 'min(60vmin, 520px)',
+              height: 'min(60vmin, 520px)',
+              // 60 % krycia — pełne kolory motywu na jasnym tle rysują
+              // zbyt ciężkie, ciemne kręgi.
               borderColor:
-                i % 2 === 0 ? 'var(--c-primary)' : 'var(--c-accent)',
+                i % 2 === 0
+                  ? 'color-mix(in srgb, var(--c-primary) 60%, transparent)'
+                  : 'color-mix(in srgb, var(--c-accent) 60%, transparent)',
               opacity: 0,
               animation: `atelierRing 2.4s ease-out ${i * 0.25}s forwards`,
             }}
@@ -52,8 +63,12 @@ export function ActivationAnimation({
           className="h-4 w-4 rounded-full"
           style={{
             background: 'var(--c-accent)',
+            // Poprzednio `0 0 140px 40px var(--c-accent)` przy `scale(1.4)`
+            // tworzyło solidną plamę o promieniu ~330 px — na jasnym
+            // motywie widoczną jako ciemny prostokąt wypełniający
+            // większość ekranu. Teraz glow jest mniejszy, półprzezroczysty.
             boxShadow:
-              '0 0 60px 20px var(--c-primary), 0 0 140px 40px var(--c-accent)',
+              '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
             animation: 'atelierCore 2.4s ease-in-out forwards',
           }}
         />
@@ -63,7 +78,8 @@ export function ActivationAnimation({
           className="font-serif text-4xl tracking-tight"
           style={{
             color: 'var(--c-ink)',
-            textShadow: '0 0 30px var(--c-primary)',
+            textShadow:
+              '0 0 30px color-mix(in srgb, var(--c-primary) 60%, transparent)',
             animation: 'atelierFadeUp 1.4s ease-out 0.4s both',
           }}
         >

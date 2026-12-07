@@ -27,8 +27,12 @@ export function DeactivationAnimation({
       aria-hidden
       className="fixed inset-0 z-[300] flex items-center justify-center transition-opacity duration-500"
       style={{
+        // Wcześniej: `color-mix(in srgb, var(--c-canvas) 85%, black 15%)`
+        // na zewnętrznej krawędzi radial-gradientu — na jasnym motywie
+        // ta domieszka 15 % czerni rysowała ciemniejszą „ramkę" wokół
+        // ekranu. Teraz baza to czysty `--c-canvas`.
         background:
-          'radial-gradient(circle at 50% 45%, var(--c-canvas), color-mix(in srgb, var(--c-canvas) 85%, black 15%))',
+          'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, var(--c-canvas)), var(--c-canvas))',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
@@ -39,10 +43,18 @@ export function DeactivationAnimation({
             key={i}
             className="absolute rounded-full border"
             style={{
-              width: '70vmin',
-              height: '70vmin',
+              // To samo wyśrodkowanie i limit rozmiaru co w animacji
+              // aktywacji.
+              inset: 0,
+              margin: 'auto',
+              width: 'min(60vmin, 520px)',
+              height: 'min(60vmin, 520px)',
+              // Subtelniejsza obwódka — pełne kolory motywu na jasnym tle
+              // rysowały zbyt ciężkie kręgi.
               borderColor:
-                i % 2 === 0 ? 'var(--c-primary)' : 'var(--c-accent)',
+                i % 2 === 0
+                  ? 'color-mix(in srgb, var(--c-primary) 60%, transparent)'
+                  : 'color-mix(in srgb, var(--c-accent) 60%, transparent)',
               opacity: 0,
               animation: `atelierRingIn 1.8s ease-in ${i * 0.16}s forwards`,
             }}
@@ -52,8 +64,10 @@ export function DeactivationAnimation({
           className="h-4 w-4 rounded-full"
           style={{
             background: 'var(--c-accent)',
+            // Zmniejszony, półprzezroczysty glow — to samo uzasadnienie
+            // co w activation-animation.tsx.
             boxShadow:
-              '0 0 60px 20px var(--c-primary), 0 0 140px 40px var(--c-accent)',
+              '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
             animation: 'atelierCoreDown 1.8s ease-in forwards',
           }}
         />
@@ -63,7 +77,8 @@ export function DeactivationAnimation({
           className="font-serif text-4xl tracking-tight"
           style={{
             color: 'var(--c-ink)',
-            textShadow: '0 0 30px var(--c-primary)',
+            textShadow:
+              '0 0 30px color-mix(in srgb, var(--c-primary) 60%, transparent)',
             animation: 'atelierFadeDown 1.6s ease-in 0.2s both',
           }}
         >
