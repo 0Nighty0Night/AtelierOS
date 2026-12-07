@@ -20,6 +20,8 @@ import {
 import { chatRequestSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
+import { getServerLanguage } from '@/lib/i18n/server';
+import type { Language } from '@/lib/i18n/types';
 
 export const runtime = 'nodejs';
 
@@ -75,8 +77,8 @@ function sanitizeSkills(input: unknown): Skill[] {
 
 /**
  * Fragment promptu z aktualnymi paskami umiejętności. Wydzielone z
- * `buildSystemInstruction`, bo od teraz prompt ma trzy części:
- * SYSTEM_PROMPT + profil użytkownika + paski.
+ * `buildSystemInstruction`, bo prompt ma teraz cztery części:
+ * SYSTEM_PROMPT + instrukcja językowa + profil użytkownika + paski.
  */
 function buildSkillsBlock(skills: Skill[]): string {
   if (skills.length === 0) return '';
@@ -94,23 +96,89 @@ ZASADA ABSOLUTNA — przeczytaj dwa razy:
 - Gdy emitujesz blok "skill" (podgląd) – użyj DOKŁADNIE tych wartości.
 - Gdy emitujesz blok "skill-update" (aktualizacja) – TWOIM ZADANIEM JEST OCENIĆ ARTYSTĘ NA NOWO na podstawie tej konkretnej pracy i wpisać BEZWZGLĘDNY % opanowania każdej kategorii (0-100). Aplikacja NADPISZE pasek tą liczbą — nie dodaje, nie odejmuje. Pasek może się zwiększyć, zmniejszyć albo zostać bez zmian.
 - NIE UŻYWAJ znaku "+" ani "-" w wartościach. Tylko liczba 0-100. Nie "43+3", nie "+4", po prostu nowa liczba (np. 47).
-- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0. Twoja pierwsza ocena (np. 35) JEST już wartością bezwzględną — nie "krok pierwszy".`;
+- Jeżeli wszystkie paski są na 0 (świeży użytkownik) – blok "skill" pokaże same 0. Twoja pierwsza ocena (np. 35) JEST już wartością bezwzględną – nie "krok pierwszy".`;
+}
+
+/**
+ * Instrukcja językowa — mentor odpowiada w języku interfejsu ustawionym
+ * przez użytkownika w Ustawieniach.
+ *
+ * Źródło prawdy: ciasteczko `atelier-os:language` zapisywane w kliencie
+ * przez `I18nProvider.setLanguage` (patrz src/lib/i18n/context.tsx).
+ * Route handler je odczytuje przez `getServerLanguage()`. Wartość
+ * domyślna to `DEFAULT_LANGUAGE` z src/lib/i18n/types.ts (obecnie 'en').
+ *
+ * Dlaczego ten blok jest konieczny:
+ *  - `SYSTEM_PROMPT` jest po polsku (instruction text — to nie problem
+ *    sam w sobie), więc bez tego bloku model dziedziczy polszczyznę
+ *    niezależnie od ustawień,
+ *  - `SYSTEM_PROMPT` ma w `FORMAT ODPOWIEDZI` szablon paska statusu
+ *    z `<tagline>` — ten blok dostarcza konkretny tagline i etykiety
+ *    w języku docelowym.
+ *
+ * Identyfikatory techniczne (klucze JSON, tagi bloków, klucze kategorii)
+ * zostają w oryginale — tłumaczone są tylko teksty widoczne dla
+ * użytkownika.
+ */
+function buildLanguageBlock(language: Language): string {
+  const target =
+    language === 'pl'
+      ? 'polskim (Polish, pl-PL)'
+      : 'angielskim (English, en-US)';
+  const other = language === 'pl' ? 'angielskim' : 'polskim';
+
+  const tagline =
+    language === 'pl'
+      ? 'CENTRUM ROZWOJU ARTYSTYCZNEGO'
+      : 'ARTISTIC DEVELOPMENT CENTER';
+
+  const labels =
+    language === 'pl'
+      ? 'STATUS SYSTEMU / TRYB / DATA / ONLINE'
+      : 'SYSTEM STATUS / MODE / DATE / ONLINE';
+
+  return `## JĘZYK ODPOWIEDZI (twarde wymaganie)
+
+Użytkownik ustawił język interfejsu na: ${target}.
+Pisz WYŁĄCZNIE w tym języku — każde słowo widoczne dla użytkownika:
+nagłówki, opisy, oceny, uzasadnienia, komentarze do prac, treść bloków
+"skill", "skill-update" i "review".
+
+Pasek statusu na początku odpowiedzi (format "ATELIER OS v1.0 // ..."):
+- tagline po "//" → "${tagline}"
+- etykiety → ${labels}
+- data → w formacie naturalnym dla tego języka (np. 24.11.2026).
+
+- Jeśli użytkownik napisze do Ciebie w innym języku (np. po ${other}) —
+  zrozum treść, ale odpowiedz po ${target}.
+- Identyfikatory techniczne pozostają bez zmian: klucze JSON, nazwy pól,
+  tagi bloków (\`skill\`, \`skill-update\`, \`review\`) i klucze kategorii
+  (\`anatomy\`, \`pose\`, \`line\`, \`color\`, \`light\`, \`detail\`).`;
 }
 
 /**
  * Skleja cały systemowy prompt:
  *   1) stałe zasady (defaults.ts),
- *   2) profil użytkownika z bazy (migracja 0021) — jedyne źródło prawdy,
- *   3) aktualne paski umiejętności (jeśli są).
+ *   2) instrukcja językowa (język interfejsu użytkownika),
+ *   3) profil użytkownika z bazy (migracja 0021) — jedyne źródło prawdy,
+ *   4) aktualne paski umiejętności (jeśli są).
  *
- * Nic tu nie jest wstrzykiwane o konkretnym profilu — gdy profil w bazie jest
- * pusty, `drawingPromptFor` zwróci instrukcję „dopytaj zamiast zgadywać”.
+ * Instrukcja językowa ląduje blisko góry, zaraz po SYSTEM_PROMPT — tak,
+ * żeby model traktował ją jako równie twardy warunek co zasady główne,
+ * a nie jako przypis na końcu długiego promptu.
  */
 function buildSystemInstruction(
   skills: Skill[],
-  profile: ServerProfile
+  profile: ServerProfile,
+  language: Language
 ): string {
-  const parts: string[] = [SYSTEM_PROMPT, '---', drawingPromptFor(profile)];
+  const parts: string[] = [
+    SYSTEM_PROMPT,
+    '---',
+    buildLanguageBlock(language),
+    '---',
+    drawingPromptFor(profile),
+  ];
 
   const skillsBlock = buildSkillsBlock(skills);
   if (skillsBlock) {
@@ -124,7 +192,8 @@ function buildSystemInstruction(
 async function callGemini(
   profile: ServerProfile,
   messages: ChatMessage[],
-  skills: Skill[]
+  skills: Skill[],
+  language: Language
 ): Promise<CallResult> {
   const allowServerKey = process.env.ALLOW_SERVER_GEMINI_KEY === 'true';
   const apiKey =
@@ -166,7 +235,7 @@ async function callGemini(
       model,
       contents,
       config: {
-        systemInstruction: buildSystemInstruction(skills, profile),
+        systemInstruction: buildSystemInstruction(skills, profile, language),
         temperature: 0.8,
       },
     });
@@ -183,7 +252,8 @@ async function callGemini(
 async function callGroq(
   profile: ServerProfile,
   messages: ChatMessage[],
-  skills: Skill[]
+  skills: Skill[],
+  language: Language
 ): Promise<CallResult> {
   const apiKey = profile.groq_api_key;
   if (!apiKey) {
@@ -193,7 +263,10 @@ async function callGroq(
   const model = profile.groq_model || DEFAULT_GROQ_MODEL;
 
   const groqMessages: GroqMessage[] = [
-    { role: 'system', content: buildSystemInstruction(skills, profile) },
+    {
+      role: 'system',
+      content: buildSystemInstruction(skills, profile, language),
+    },
   ];
 
   for (const m of messages) {
@@ -285,14 +358,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
     }
 
+    // Język odczytujemy z ciasteczka zapisywanego przez
+    // `I18nProvider.setLanguage` — to jedno źródło prawdy spójne z SSR
+    // (patrz `RootLayout` i `generateMetadata`). Klient nie musi
+    // przekazywać języka w body; jeśli ciasteczko jest puste, wracamy
+    // do `DEFAULT_LANGUAGE` z src/lib/i18n/types.ts.
+    const language = await getServerLanguage();
+
     const profile = await loadServerProfile(user.id);
     const messages = parsed.data.messages as ChatMessage[];
     const skills = sanitizeSkills(parsed.data.skills);
 
     const result =
       profile.ai_provider === 'groq'
-        ? await callGroq(profile, messages, skills)
-        : await callGemini(profile, messages, skills);
+        ? await callGroq(profile, messages, skills, language)
+        : await callGemini(profile, messages, skills, language);
 
     if (!result.ok) {
       return NextResponse.json(
