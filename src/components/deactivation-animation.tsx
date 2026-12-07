@@ -30,17 +30,14 @@ export function DeactivationAnimation({
   if (!mounted) return null;
 
   // Portal do `document.body` — ten sam powód co w `activation-animation.tsx`:
-  // `.page-transition` (app/template.tsx + components/page-transition.tsx)
-  // ma `transform`, który staje się containing blockiem dla `fixed`, więc
-  // bez portalu overlay liczył się względem `<main>`, a nie viewportu.
+  // `.page-transition` ma `transform`, który staje się containing blockiem
+  // dla `fixed`. Bez portalu overlay liczył się względem `<main>`.
   return createPortal(
     <div
       aria-hidden
       className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-500"
       style={{
-        // Tło ujednolicone z `activation-animation.tsx`: dwuwarstwowe
-        // (`radial-gradient(...transparent 55%) + var(--c-canvas)`) zamiast
-        // pojedynczego gradientu z domieszką `--c-primary`.
+        // Tło ujednolicone z `activation-animation.tsx`.
         background:
           'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
@@ -54,16 +51,13 @@ export function DeactivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            // `100vmax` — patrz komentarz w `activation-animation.tsx`.
-            // Wcześniejsze `150vmax` w połączeniu ze startową klatką
-            // `atelierRingIn` `scale(2.6)` dawało pierścień o średnicy
-            // 390vmax, czyli dwa i pół ekranu poza kadrem. Peak opacity
-            // (20 %) wypadał, gdy jeszcze tam był — widoczne było tylko
-            // ostatnie ~30 % animacji. Po zmianie klatki (`scale(1.1)` na
-            // starcie) i bazy na `100vmax` cały proces zwężania jest
-            // widoczny od pierwszej klatki do końca.
-            width: '100vmax',
-            height: '100vmax',
+            // Ta sama baza co w `activation-animation.tsx` — powód:
+            // pierścień startuje w `scale 2.6` (baza 520 px → 1352 px
+            // średnicy, czyli „tuż poza ekranem" — widoczny jako łuk na
+            // brzegach), a kończy w `scale 0.2` (104 px — małe kółko
+            // w środku). Cały proces zwężania mieści się w kadrze.
+            width: 'min(70vmin, 520px)',
+            height: 'min(70vmin, 520px)',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:
@@ -80,8 +74,6 @@ export function DeactivationAnimation({
         className="relative h-4 w-4 rounded-full"
         style={{
           background: 'var(--c-accent)',
-          // Zmniejszony, półprzezroczysty glow — to samo uzasadnienie
-          // co w activation-animation.tsx.
           boxShadow:
             '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
           animation: 'atelierCoreDown 1.8s ease-in forwards',

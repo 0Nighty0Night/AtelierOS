@@ -130,41 +130,29 @@ body {
 /*
  * `atelierRing` — pierścienie rozchodzące się od środka przy aktywacji.
  *
- * Baza tych pierścieni w `activation-animation.tsx` to `100vmax` (skala 1
- * = szerokość viewportu). Wcześniejsza wersja klatki startowała z
- * `scale(0.3)` przy bazie `100vmax` = 30vmax średnicy (od razu wielki
- * okrąg), a opacity peak wypadał dopiero na 25 %, gdy pierścień był już
- * poza kadrem. Efekt „widać je ledwo i migają”.
+ * Powrót do PROFILU ORYGINALNEGO, ale z poprawną bazą w komponencie
+ * (`min(70vmin, 520px)` — patrz `activation-animation.tsx`).
  *
- * Nowa krzywa:
- *   0 %  — `scale(0.05)` (małe kółko w środku) + `opacity: 0`,
- *   12 % — `opacity: 0.85` (jest już wyraźnie widoczny),
- *   35 % — `scale(0.45)` + `opacity: 0.65` (pierścień na ~połowie drogi),
- *   70 % — `scale(1)` + `opacity: 0.35` (dochodzi do krawędzi viewportu —
- *          dokładnie wtedy, gdy wciąż jeszcze go widać),
- * 100 % — `scale(1.5)` + `opacity: 0` (wychodzi poza kadr i gaśnie).
- *
- * Dzięki temu przez większość animacji pierścień jest na ekranie i widać
- * jego rozchodzenie się od centrum do brzegów, a nie tylko mignięcie.
+ * Dlaczego nie krzywa z wieloma punktami pośrednimi: wersja z klatkami
+ * `0.05 → 0.45 → 1.0 → 1.5` miała NIERÓWNOMIERNE tempo skali, przez co
+ * pierścień przyśpieszał w środku animacji i wyglądał jakby „skakał” z
+ * jednego rozmiaru do drugiego. Tu skala rośnie JEDNOSTAJNIE (0.3 → 2.5),
+ * a opacity ma jeden peak w 25 % — czyli pierścień płynnie ekspanduje,
+ * jest najwyraźniejszy w pierwszej ćwiartce animacji, potem równomiernie
+ * gaśnie, znikając w chwili, gdy jego średnica osiąga ~2,5 × bazę
+ * (na desktopie 1300 px przy bazie 520 px — pełne kółko wciąż mieści się
+ * w kadrze 1920 px, więc widać je przez CAŁĄ animację, a nie tylko łuk).
  */
 @keyframes atelierRing {
   0% {
-    transform: scale(0.05);
+    transform: scale(0.3);
     opacity: 0;
   }
-  12% {
+  25% {
     opacity: 0.85;
   }
-  35% {
-    transform: scale(0.45);
-    opacity: 0.65;
-  }
-  70% {
-    transform: scale(1);
-    opacity: 0.35;
-  }
   100% {
-    transform: scale(1.5);
+    transform: scale(2.5);
     opacity: 0;
   }
 }
@@ -202,26 +190,22 @@ body {
 /*
  * `atelierRingIn` — pierścienie zwężające się do środka przy dezaktywacji.
  *
- * Poprzednia klatka startowała z `scale(2.6)` przy bazie `150vmax` =
- * 390vmax średnicy (dwa i pół ekranu poza kadrem). Opacity peak (20 %)
- * wypadał, gdy pierścień wciąż tam był — widoczne było tylko ostatnie
- * ~30 % animacji. Teraz startujemy z `scale(1.1)` (ledwo poza krawędzią)
- * i cały proces zwężania jest widoczny.
+ * Lustrzane odbicie `atelierRing`: start `scale 2.6` (na desktopie
+ * 1352 px średnicy — kółko większe niż ekran, ale tuż poza krawędzią —
+ * widoczne przez większość czasu jako łuk na brzegach), płynne zwężanie
+ * do `scale 0.2`, peak opacity 20 %. Dawna klatka z wieloma punktami
+ * miała to samo nierównomierne tempo co `atelierRing` — stąd „skakanie”.
  */
 @keyframes atelierRingIn {
   0% {
-    transform: scale(1.1);
+    transform: scale(2.6);
     opacity: 0;
   }
-  10% {
+  20% {
     opacity: 0.85;
   }
-  60% {
-    transform: scale(0.55);
-    opacity: 0.35;
-  }
   100% {
-    transform: scale(0.05);
+    transform: scale(0.2);
     opacity: 0;
   }
 }

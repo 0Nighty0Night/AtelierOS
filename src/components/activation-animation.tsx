@@ -13,9 +13,7 @@ export function ActivationAnimation({
   const [fading, setFading] = useState(false);
   // Bramka „mounted" — `createPortal(…, document.body)` wymaga `document`
   // i `document.body`, których nie ma w SSR. Przed pierwszym efektem
-  // zwracamy `null`, więc hydracja nie wybucha. W praktyce to jeden render
-  // opóźnienia, niewidoczny, bo komponent montuje się dopiero po kliknięciu
-  // „aktywuj mentora" — na długo po hydracji.
+  // zwracamy `null`, więc hydracja nie wybucha.
   const [mounted, setMounted] = useState(false);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
@@ -33,17 +31,14 @@ export function ActivationAnimation({
   if (!mounted) return null;
 
   /*
-   * PORTAL DO `document.body` — powód:
-   *
-   * Overlay siedzi w drzewie Reacta pod `AuthGate` → `<main>` →
-   * `.page-transition` (patrz `app/template.tsx` + `page-transition.tsx`
-   * + `globals.css`). `.page-transition` ma `transform: translate3d(...)`,
-   * co — zgodnie ze specyfikacją CSS — tworzy tzw. „containing block" dla
-   * potomków z `position: fixed`. Efekt: `fixed inset-0` NIE liczy się
-   * względem viewportu, tylko względem `.page-transition` (elementu
-   * o szerokości `max-w-5xl` z paddingami safe-area). `createPortal`
-   * renderuje overlay bezpośrednio pod `<body>` — a `body` nie ma
-   * `transform`, więc `fixed inset-0` znowu znaczy „względem viewportu".
+   * PORTAL DO `document.body` — powód: overlay siedzi w drzewie pod
+   * `.page-transition` (app/template.tsx), które ma `transform`. Zgodnie
+   * ze specyfikacją CSS ten `transform` tworzy „containing block" dla
+   * potomków z `position: fixed` — więc bez portalu `fixed inset-0`
+   * liczył się względem `<main>` (`max-w-5xl`), a nie viewportu.
+   * `createPortal(…, document.body)` renderuje overlay pod `<body>`,
+   * gdzie nie ma `transform`, więc `fixed inset-0` znowu znaczy
+   * „względem viewportu".
    */
   return createPortal(
     <div
@@ -51,8 +46,6 @@ export function ActivationAnimation({
       className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-700"
       style={{
         // Tło oparte na SAMYM `--c-canvas` + subtelna ciepła poświata.
-        // Wcześniejszy gradient `var(--c-surface) → var(--c-canvas)` na
-        // jasnych motywach robił z środka ekranu ciemną plamę.
         background:
           'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 10%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
@@ -66,22 +59,20 @@ export function ActivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            // Baza `100vmax` dobrana tak, żeby klatka `atelierRing` przy
-            // `scale(1)` (70 % animacji) pokrywała się z szerokością
-            // viewportu — wtedy pierścień dochodzi do krawędzi ekranu
-            // DOKŁADNIE wtedy, gdy jeszcze go widać (opacity 0.35).
+            // BAZA `min(70vmin, 520px)` — oryginalna wartość. To klucz do
+            // efektu „jak na początku”: na desktopie 1920 × 1080 baza to
+            // 520 px (cap aktywny), więc największa średnica pierścienia
+            // podczas animacji (scale 2.5) to 1300 px — pełne kółko MIEŚCI
+            // się w kadrze i widać je przez całą animację, a nie tylko
+            // fragment łuku. Na telefonie 390 × 844 vmin = 390, więc
+            // 70vmin = 273 px — proporcjonalnie mniejsze.
             //
-            // Wcześniejsze `150vmax` dawało na 1920 × 1080 bazę 2880 px.
-            // W połączeniu z poprzednią klatką `atelierRing` (start
-            // `scale(0.3)`, end `scale(2.5)`) pierścień przechodził przez
-            // krawędzie na `scale ≈ 0.667` — czyli ok. 16 % czasu animacji,
-            // długo przed peakiem opacity (25 %). Stąd „rozlaturją się
-            // szybko i prawie ich nie widać". Przy `100vmax` ten sam punkt
-            // wypada w okolicach 55-70 % animacji — pokrywa się z klatką
-            // `opacity: 0.35` i pierścień jest wyraźnie widoczny, zanim
-            // wyjdzie z kadru.
-            width: '100vmax',
-            height: '100vmax',
+            // Wcześniejsze próby z jedną dużą bazą (`100vmax`, `150vmax`)
+            // dawały na starcie pierścień większy niż ekran, przez co
+            // zamiast kółka było widać łuk przelatujący przez kadr —
+            // wrażenie „mało widoczne" + „za szybko".
+            width: 'min(70vmin, 520px)',
+            height: 'min(70vmin, 520px)',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:
@@ -94,17 +85,15 @@ export function ActivationAnimation({
         />
       ))}
       {/*
-        Core — `relative` sprawia, że element jest pozycjonowany, więc
-        maluje się PO pierścieniach (są wcześniejsze w DOM).
+        Core — `relative`, żeby malował się PO pierścieniach (ma pozycjonowanie).
       */}
       <span
         className="relative h-4 w-4 rounded-full"
         style={{
           background: 'var(--c-accent)',
-          // Poprzednio `0 0 140px 40px var(--c-accent)` przy `scale(1.4)`
-          // tworzyło solidną plamę o promieniu ~330 px — na jasnym motywie
-          // widoczną jako ciemny prostokąt wypełniający większość ekranu.
-          // Teraz glow jest mniejszy i półprzezroczysty.
+          // Zmniejszony, półprzezroczysty glow — poprzednia wersja miała
+          // pełny `--c-primary`/`--c-accent` w `box-shadow`, co na jasnych
+          // motywach dawało ciemną plamę wypełniającą większość ekranu.
           boxShadow:
             '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
           animation: 'atelierCore 2.4s ease-in-out forwards',
