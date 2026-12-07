@@ -4,7 +4,6 @@ import './globals.css';
 import { Nav } from '@/components/nav';
 import { ThemeProvider } from '@/components/theme-provider';
 import { StatusProvider } from '@/components/status-provider';
-import { StatusDim } from '@/components/status-dim';
 import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
@@ -166,7 +165,15 @@ export default async function RootLayout({
           <SessionProvider>
             <ThemeProvider>
               <StatusProvider>
-                <StatusDim />
+                {/*
+                  `StatusDim` (przygaszenie UI gdy mentor jest w standby /
+                  offline) zostało celowo USUNIĘTE z drzewa. Powód: na
+                  jasnych motywach renderowało się jako widoczny prostokąt
+                  odcinający się od tła. Komponent nadal istnieje w repo
+                  (src/components/status-dim.tsx) — jeśli kiedyś wróci
+                  potrzeba przygaszania, wystarczy przywrócić tu
+                  `<StatusDim />` i import.
+                */}
                 <Nav />
                 {/* WYŚRODKOWANIE UI
                     ─────────────────
