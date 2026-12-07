@@ -1,3 +1,5 @@
+import type { SkillKey } from './types';
+
 export type MarkdownBlock =
   | { type: 'md'; body: string }
   | { type: 'skill'; body: string }
@@ -88,4 +90,44 @@ export function parseReviewBody(body: string): ParsedReview {
   }
 
   return { header, scores };
+}
+
+/**
+ * Mapowanie polskich nazw kategorii (DOKŁADNIE tych, które wymusza
+ * `SYSTEM_PROMPT` w `src/lib/defaults.ts`) na wewnętrzne klucze
+ * `SkillKey` z i18n.
+ *
+ * AI zawsze zwraca surowe polskie nazwy w blokach `review`, `skill` i
+ * `skill-update` — bo prompt zamyka je w schemacie („Nazwy DOKŁADNIE: …”).
+ * To jest celowe: parser i mapowanie w bazie są stabilne, a tłumaczenie
+ * robimy dopiero na wyświetlaniu (`t(skillLabelKey(key))`). Dzięki temu
+ * użytkownik z ustawionym angielskim widzi „Anatomy & proportions”, ale
+ * bloki AI, klucze JSON i aktualizacje pasków się nie zmieniają.
+ *
+ * Klucze mapy są lowercase — porównujemy po `label.toLowerCase()` (z
+ * `trim()`), więc wystarczy jedno miejsce, w którym pilnujemy dokładnej
+ * polskiej pisowni: sama mapa.
+ *
+ * Gdyby `SYSTEM_PROMPT` kiedyś przeszedł na klucze zamiast nazw, tę mapę
+ * trzeba zaktualizować razem z parserem; wtedy `skillKeyFromLabel`
+ * zacznie zwracać `null` i komponenty spadną do surowego labela (nie
+ * wybuchną, ale i nie przetłumaczą).
+ */
+const SKILL_LABEL_TO_KEY: Record<string, SkillKey> = {
+  'anatomia i proporcje': 'anatomy',
+  'poza, ruch i gest': 'pose',
+  'linia i cleanup': 'line',
+  'kolor i klimat': 'color',
+  'światłocień i bryła': 'light',
+  'detal, ubiór i styl': 'detail',
+};
+
+/**
+ * Zamienia polską nazwę kategorii (tej z odpowiedzi AI) na stabilny
+ * `SkillKey`. Zwraca `null` dla nierozpoznanych — wywołujący powinni wtedy
+ * pokazać raw label (fallback bezpieczniejszy niż wyświetlenie samego
+ * klucza).
+ */
+export function skillKeyFromLabel(label: string): SkillKey | null {
+  return SKILL_LABEL_TO_KEY[label.trim().toLowerCase()] ?? null;
 }

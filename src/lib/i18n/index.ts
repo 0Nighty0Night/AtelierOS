@@ -38,3 +38,22 @@ export function translate(
       : match
   );
 }
+
+/**
+ * Klucz tłumaczenia dla nazwy umiejętności — na podstawie stabilnego
+ * identyfikatora `SkillKey` ('anatomy', 'pose', 'line', 'color', 'light',
+ * 'detail').
+ *
+ * Używany przez warstwy, które wyświetlają paski lub recenzje mentora
+ * (ReviewCard, SkillBars). Wcześniej wyświetlały surowe `label` z bazy lub
+ * z odpowiedzi AI — a te są ZAWSZE po polsku (`SYSTEM_PROMPT` w
+ * `defaults.ts` wymusza konkretne polskie nazwy kategorii, żeby parser i
+ * mapa pozostały stabilne). W efekcie na EN interfejsie widniał polski
+ * tekst.
+ *
+ * Dynamiczne klucze budujemy identycznie jak rangi (`rank.<id>.name`) i
+ * motywy (`theme.<id>.name`) — patrz CLAUDE.md.
+ */
+export function skillLabelKey(skillKey: string): TranslationKey {
+  return `skill.${skillKey}` as TranslationKey;
+}

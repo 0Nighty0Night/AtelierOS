@@ -1,6 +1,8 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/context';
+import { skillLabelKey } from '@/lib/i18n';
+import { skillKeyFromLabel } from '@/lib/markdown';
 
 export interface ReviewData {
   header: string;
@@ -33,12 +35,24 @@ export function ReviewCard({ review }: { review: ReviewData }) {
       {review.scores.length > 0 && (
         <div className="mt-3 space-y-1.5">
           {review.scores.map((s) => {
+            /*
+             * `s.label` pochodzi z `parseReviewBody(...)` — czyli surowa
+             * nazwa kategorii od AI, zawsze po polsku (SYSTEM_PROMPT wymusza
+             * konkretne polskie nazwy, żeby parser i zapis do bazy pozostały
+             * stabilne). Na EN interfejsie trzeba ją przetłumaczyć na
+             * wyświetlaniu — `skillKeyFromLabel` mapuje polską nazwę na
+             * stabilny `SkillKey`, a `t(skillLabelKey(key))` daje finalny
+             * string w bieżącym języku. Dla nieznanych kategorii spadamy do
+             * surowego `s.label` (lepszy nietłumaczony string niż brak).
+             */
+            const key = skillKeyFromLabel(s.label);
+            const displayLabel = key ? t(skillLabelKey(key)) : s.label;
             const pct = (s.value / 10) * 100;
             return (
               <div key={s.label} className="space-y-0.5">
                 <div className="flex items-baseline justify-between gap-2 text-xs">
                   <span className="min-w-0 break-words text-ink-muted">
-                    {s.label}
+                    {displayLabel}
                   </span>
                   <span className="shrink-0 font-mono text-ink">
                     {s.value}/10
