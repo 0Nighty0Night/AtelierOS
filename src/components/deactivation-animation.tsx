@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '@/lib/i18n/context';
 
 export function DeactivationAnimation({
@@ -10,10 +11,14 @@ export function DeactivationAnimation({
 }) {
   const { t } = useI18n();
   const [fading, setFading] = useState(false);
+  // Zob. komentarz w `activation-animation.tsx` — bramka `mounted` chroni
+  // przed wywołaniem `createPortal(…, document.body)` na serwerze.
+  const [mounted, setMounted] = useState(false);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
 
   useEffect(() => {
+    setMounted(true);
     const t1 = setTimeout(() => setFading(true), 1600);
     const t2 = setTimeout(() => completeRef.current(), 2100);
     return () => {
@@ -22,33 +27,29 @@ export function DeactivationAnimation({
     };
   }, []);
 
-  return (
+  if (!mounted) return null;
+
+  // Portal do `document.body` — ten sam powód co w `activation-animation.tsx`:
+  // `.page-transition` (app/template.tsx + components/page-transition.tsx)
+  // ma `transform`, który staje się containing blockiem dla `fixed`, więc
+  // bez portalu overlay liczył się względem `<main>`, a nie viewportu.
+  // Efekt: pierścienie wychodziły z małego prostokąta zamiast z całego ekranu.
+  return createPortal(
     <div
       aria-hidden
-      // `overflow-hidden` — na początku animacji (`atelierRingIn`
-      // `scale(2.6)`) pierścienie są WIĘKSZE niż viewport. Dzięki temu
-      // są symetrycznie przycinane na wszystkich krawędziach, a nie
-      // renderowane jako jeden wielki pas po jednej stronie ekranu.
       className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-500"
       style={{
         // Tło ujednolicone z `activation-animation.tsx`: dwuwarstwowe
         // (`radial-gradient(...transparent 55%) + var(--c-canvas)`) zamiast
-        // pojedynczego gradientu `color-mix(primary 8%, canvas) → canvas`.
-        // Różnica w renderowaniu tła między animacjami bywa źródłem
-        // artefaktów widocznych tylko na jednej z nich.
+        // pojedynczego gradientu z domieszką `--c-primary`. Różnica
+        // w renderowaniu tła między animacjami bywa źródłem artefaktów
+        // widocznych tylko na jednej z nich.
         background:
           'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
     >
-      {/*
-        Pierścienie jako BEZPOŚREDNIE dzieci pełnoekranowego kontenera —
-        to samo uzasadnienie co w `activation-animation.tsx`. Wcześniej
-        siedziały w 16-px wrapperze i z powodu ujemnego zapasu miejsca
-        `margin: auto` startowały z jego lewego górnego narożnika,
-        „wylewając się" w prawy dolny róg.
-      */}
       {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
@@ -69,10 +70,7 @@ export function DeactivationAnimation({
           }}
         />
       ))}
-      {/*
-        Core — `relative`, żeby malował się NA pierścieniach. Zob. komentarz
-        w `activation-animation.tsx`.
-      */}
+      {/* Core — `relative`, żeby malował się NA pierścieniach. */}
       <span
         className="relative h-4 w-4 rounded-full"
         style={{
@@ -106,6 +104,7 @@ export function DeactivationAnimation({
           {t('anim.deactivation')}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

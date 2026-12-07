@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useI18n } from '@/lib/i18n/context';
 
 export function ActivationAnimation({
@@ -10,10 +11,17 @@ export function ActivationAnimation({
 }) {
   const { t } = useI18n();
   const [fading, setFading] = useState(false);
+  // Bramka „mounted" — `createPortal(…, document.body)` wymaga `document`
+  // i `document.body`, których nie ma w SSR. Przed pierwszym efektem
+  // zwracamy `null`, więc hydracja nie wybucha. W praktyce to jeden render
+  // opóźnienia, niewidoczny, bo komponent montuje się dopiero po kliknięciu
+  // „aktywuj mentora" — na długo po hydracji.
+  const [mounted, setMounted] = useState(false);
   const completeRef = useRef(onComplete);
   completeRef.current = onComplete;
 
   useEffect(() => {
+    setMounted(true);
     const t1 = setTimeout(() => setFading(true), 2100);
     const t2 = setTimeout(() => completeRef.current(), 2800);
     return () => {
@@ -22,12 +30,32 @@ export function ActivationAnimation({
     };
   }, []);
 
-  return (
+  if (!mounted) return null;
+
+  /*
+   * PORTAL DO `document.body` — powód:
+   *
+   * Overlay siedzi w drzewie Reacta pod `AuthGate` → `<main>` →
+   * `.page-transition` (patrz `app/template.tsx` + `page-transition.tsx`
+   * + `globals.css`). `.page-transition` ma `transform: translate3d(...)`,
+   * co — zgodnie ze specyfikacją CSS — tworzy tzw. „containing block" dla
+   * potomków z `position: fixed`. Efekt: `fixed inset-0` NIE liczy się
+   * względem viewportu, tylko względem `.page-transition` (elementu
+   * o szerokości `max-w-5xl` z paddingami safe-area). Wtedy:
+   *   • overlay był WĘŻSZY i NIŻSZY niż viewport,
+   *   • `overflow-hidden` ucinał pierścienie na tych granicach
+   *     → widoczny „mały kwadrat",
+   *   • pierścienie „uciekały" pozornie w prawo (bo prawa krawędź
+   *     overlayu była w środku viewportu).
+   *
+   * `createPortal(…, document.body)` renderuje overlay bezpośrednio pod
+   * `<body>` — a `body` nie ma `transform`, więc `fixed inset-0` znowu
+   * znaczy „względem viewportu". Pierścienie rozchodzą się na cały ekran,
+   * a `overflow-hidden` przycina je symetrycznie na krawędziach.
+   */
+  return createPortal(
     <div
       aria-hidden
-      // `overflow-hidden` — pierścienie po `scale(2.5)` (i 60vmin → 520px)
-      // są większe niż viewport; dzięki temu są czysto przycinane na
-      // krawędziach, a nie renderowane poza kadrem.
       className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-700"
       style={{
         // Tło oparte na SAMYM `--c-canvas` + subtelna ciepła poświata.
@@ -39,18 +67,6 @@ export function ActivationAnimation({
         pointerEvents: 'none',
       }}
     >
-      {/*
-        Pierścienie są BEZPOŚREDNIMI dziećmi pełnoekranowego kontenera
-        (`fixed inset-0`). Dzięki temu `inset: 0` + `margin: auto` centruje
-        je względem VIEWPORTU, a nie względem 16-px rodzica.
-
-        Wcześniej siedziały w `div.relative` bez własnego rozmiaru —
-        wrapper dopasowywał się do 16-px core'a, więc `margin: auto`
-        przy ujemnym zapasie miejsca zerowało się po stronie `margin-left`
-        i pierścienie „wylewały się" z LEWEGO GÓRNEGO narożnika wrappera
-        w prawo/dół. Wrapper był wyśrodkowany, ale pierścienie wychodziły
-        z jego narożnika — wizualnie wszystko uciekało w prawo.
-      */}
       {[0, 1, 2, 3, 4].map((i) => (
         <span
           key={i}
@@ -75,8 +91,7 @@ export function ActivationAnimation({
       ))}
       {/*
         Core — `relative` sprawia, że element jest pozycjonowany, więc
-        maluje się PO pierścieniach (są wcześniejsze w DOM). Bez `relative`
-        statyczny core byłby pod absolutnymi pierścieniami.
+        maluje się PO pierścieniach (są wcześniejsze w DOM).
       */}
       <span
         className="relative h-4 w-4 rounded-full"
@@ -113,6 +128,7 @@ export function ActivationAnimation({
           {t('anim.activation')}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
