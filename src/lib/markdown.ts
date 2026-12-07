@@ -94,24 +94,33 @@ export function parseReviewBody(body: string): ParsedReview {
     /*
      * Reskalujemy wartości spoza skali 1-10.
      *
-     * Wcześniej: `Math.max(0, Math.min(10, num))` — czyli KAŻDA liczba >10
-     * stawała się 10. To tłumaczy zgłoszony bug: model (zgodnie z nawykiem
-     * z bloku `skill-update`) wpisywał w `review` wartości ze skali 0-100
-     * (85, 92, 100), a aplikacja pokazywała "10/10 w każdej kategorii".
-     * Do tego `[^\d-]` wycinał kropkę, więc nawet "8.5" trafiało jako "85"
-     * i było obcinane do 10 — stąd pozornie "poprawny" 10/10.
+     * Historia błędów (dwa różne, oba potwierdzone w produkcji):
      *
-     * Teraz: jeśli liczba >10, traktujemy ją jako procent i dzielimy przez
-     * 10 (85 → 8.5 → 9 po zaokrągleniu; 100 → 10 → 10). Wartości 1-10
-     * zostają bez zmian — jeśli model faktycznie dał 10/10, użytkownik to
-     * zobaczy, ale to nie jest już artefakt clampowania. Dolną granicę
-     * trzymamy na 1 (skala recenzji to 1-10, nie 0-10).
+     *  1. `Math.max(0, Math.min(10, num))` — każda wartość >10 stawała się
+     *     10. Model (kopiując skalę z bloku `skill-update` powyżej) pisał
+     *     85, 92, 100, a aplikacja pokazywała "10/10 w każdej kategorii".
+     *
+     *  2. `Math.round(num / 10)` — poprawka poprzedniego, ale nadal
+     *     zaokrąglała wartości 95-99 W GÓRĘ do 10. Model dalej pisał 95+,
+     *     więc użytkownik dalej widział 10/10 wszędzie.
+     *
+     * Teraz: `Math.floor(num / 10)` dla wartości >10:
+     *   • 100  → 10  (pełna setka = 10/10, OK),
+     *   • 95-99 → 9   (model "myślał 9.5", dostaje 9 — nie 10),
+     *   • 90    → 9,
+     *   • 85    → 8,
+     *   • 50    → 5,
+     *   • 30    → 3.
+     * Wartości 1-10 (poprawna skala) zostawiamy z `Math.round` — tam
+     * zaokrąglenie naturalne (5.5 → 6) nie kumuluje niczego na 10.
      */
-    let value = num;
+    let value: number;
     if (num > 10) {
-      value = num / 10;
+      value = Math.floor(num / 10);
+    } else {
+      value = Math.round(num);
     }
-    value = Math.max(1, Math.min(10, Math.round(value)));
+    value = Math.max(1, Math.min(10, value));
 
     scores.push({ label, value });
   }

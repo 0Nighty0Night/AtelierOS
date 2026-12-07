@@ -100,6 +100,46 @@ ZASADA ABSOLUTNA — przeczytaj dwa razy:
 }
 
 /**
+ * OSTATECZNE przypomnienie o skali recenzji — LĄDUJE NA SAMYM KOŃCU
+ * system promptu, PO bloku „AKTUALNE WARTOŚCI PASKÓW" (0-100).
+ *
+ * Dlaczego tu, a nie w `defaults.ts`:
+ *  - LLM ma tzw. **recency bias**: ostatnia instrukcja w prompcie ma
+ *    największą wagę. `buildSkillsBlock` (0-100) stoi na samym końcu,
+ *    więc model tuż przed generowaniem odpowiedzi „widzi" 47, 82, 60
+ *    i mimowolnie używa TEJ skali w bloku `review`.
+ *  - W `defaults.ts` sekcja `review` jest już bardzo stanowcza (🚨,
+ *    „ABSOLUTNY ZAKAZ”), ale stoi w środku długiego promptu — model
+ *    gubi ją po kilku tysiącach tokenów, a kopiuje zapamiętaną skalę
+ *    z bloku pasków, bo są ostatnie.
+ *  - Empirycznie: ten sam bug był już dwa razy zgłaszany (10/10
+ *    w każdej kategorii). Diagnoza modelu z bieżącej sesji brzmi
+ *    dosłownie: „LLM token probability naturally gravitated toward
+ *    reusing the values it had just generated for the skill-update
+ *    block right above it".
+ *
+ * Blok jest mały (kilka linii), więc nie rozcieńcza promptu — stoi
+ * dokładnie tam, gdzie model „patrzy” tuż przed odpowiedzią.
+ */
+function buildReviewScaleReminderBlock(): string {
+  return `## 🚨 PRZYPOMNIENIE NA KONIEC — SKALA RECENZJI (1-10) 🚨
+
+Właśnie widziałeś na końcu tego promptu wartości pasków w skali 0-100.
+To INNA skala. Blok \`review <index>\` używa skali 1-10 — nie 0-100.
+
+- Paski umiejętności (bloki \`skill\` / \`skill-update\`): 0-100 (np. 47, 82).
+- Recenzja pracy (blok \`review <index>\`): 1-10 (np. 5, 7, 9).
+
+Jeśli wpiszesz 85, 92 albo 100 w blok \`review\`, użytkownik zobaczy
+10/10 we wszystkich kategoriach i uzna to za błąd aplikacji. To jest
+najczęstszy błąd systemu i jest NIEDOPUSZCZALNY.
+
+Typowa, dobra praca → 4-7 w każdej kategorii.
+Doskonała praca → 8-9. Wybitna → 9-10 (rzadko).
+NIGDY nie dawaj 10 w każdej kategorii równocześnie.`;
+}
+
+/**
  * Instrukcja językowa — mentor odpowiada w języku interfejsu ustawionym
  * przez użytkownika w Ustawieniach.
  *
@@ -161,11 +201,13 @@ Pasek statusu na początku odpowiedzi (format "ATELIER OS v1.0 // ..."):
  *   1) stałe zasady (defaults.ts),
  *   2) instrukcja językowa (język interfejsu użytkownika),
  *   3) profil użytkownika z bazy (migracja 0021) — jedyne źródło prawdy,
- *   4) aktualne paski umiejętności (jeśli są).
+ *   4) aktualne paski umiejętności (jeśli są),
+ *   5) OSTATECZNE przypomnienie o skali review (1-10) — celowo po
+ *      bloku pasków (0-100), bo wtedy działa recency bias.
  *
- * Instrukcja językowa ląduje blisko góry, zaraz po SYSTEM_PROMPT — tak,
- * żeby model traktował ją jako równie twardy warunek co zasady główne,
- * a nie jako przypis na końcu długiego promptu.
+ * Instrukcja językowa ląduje blisko góry (zaraz po SYSTEM_PROMPT) —
+ * model traktuje ją jak twardy warunek. Przypomnienie o review ląduje
+ * na SAMYM KOŃCU — model traktuje JE NAJTWARDZIEJ z całego promptu.
  */
 function buildSystemInstruction(
   skills: Skill[],
@@ -185,6 +227,14 @@ function buildSystemInstruction(
     parts.push('---');
     parts.push(skillsBlock);
   }
+
+  // KLUCZOWE: przypomnienie o skali review MUSI stać PO `buildSkillsBlock`
+  // (0-100). Dzięki temu ostatnia instrukcja, jaką widzi model przed
+  // generowaniem odpowiedzi, wprost kontrastuje 0-100 (paski) vs 1-10
+  // (review). Bez tego model kopiuje skalę z bloku pasków do `review`
+  // — stąd wielokrotnie zgłaszany bug „10/10 we wszystkich kategoriach”.
+  parts.push('---');
+  parts.push(buildReviewScaleReminderBlock());
 
   return parts.join('\n\n');
 }
