@@ -25,53 +25,65 @@ export function DeactivationAnimation({
   return (
     <div
       aria-hidden
-      className="fixed inset-0 z-[300] flex items-center justify-center transition-opacity duration-500"
+      // `overflow-hidden` — na początku animacji (`atelierRingIn`
+      // `scale(2.6)`) pierścienie są WIĘKSZE niż viewport. Dzięki temu
+      // są symetrycznie przycinane na wszystkich krawędziach, a nie
+      // renderowane jako jeden wielki pas po jednej stronie ekranu.
+      className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-500"
       style={{
-        // Wcześniej: `color-mix(in srgb, var(--c-canvas) 85%, black 15%)`
-        // na zewnętrznej krawędzi radial-gradientu — na jasnym motywie
-        // ta domieszka 15 % czerni rysowała ciemniejszą „ramkę" wokół
-        // ekranu. Teraz baza to czysty `--c-canvas`.
+        // Tło ujednolicone z `activation-animation.tsx`: dwuwarstwowe
+        // (`radial-gradient(...transparent 55%) + var(--c-canvas)`) zamiast
+        // pojedynczego gradientu `color-mix(primary 8%, canvas) → canvas`.
+        // Różnica w renderowaniu tła między animacjami bywa źródłem
+        // artefaktów widocznych tylko na jednej z nich.
         background:
-          'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, var(--c-canvas)), var(--c-canvas))',
+          'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 8%, transparent), transparent 55%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
     >
-      <div className="relative flex items-center justify-center">
-        {[0, 1, 2, 3, 4].map((i) => (
-          <span
-            key={i}
-            className="absolute rounded-full border"
-            style={{
-              // To samo wyśrodkowanie i limit rozmiaru co w animacji
-              // aktywacji.
-              inset: 0,
-              margin: 'auto',
-              width: 'min(60vmin, 520px)',
-              height: 'min(60vmin, 520px)',
-              // Subtelniejsza obwódka — pełne kolory motywu na jasnym tle
-              // rysowały zbyt ciężkie kręgi.
-              borderColor:
-                i % 2 === 0
-                  ? 'color-mix(in srgb, var(--c-primary) 60%, transparent)'
-                  : 'color-mix(in srgb, var(--c-accent) 60%, transparent)',
-              opacity: 0,
-              animation: `atelierRingIn 1.8s ease-in ${i * 0.16}s forwards`,
-            }}
-          />
-        ))}
+      {/*
+        Pierścienie jako BEZPOŚREDNIE dzieci pełnoekranowego kontenera —
+        to samo uzasadnienie co w `activation-animation.tsx`. Wcześniej
+        siedziały w 16-px wrapperze i z powodu ujemnego zapasu miejsca
+        `margin: auto` startowały z jego lewego górnego narożnika,
+        „wylewając się" w prawy dolny róg.
+      */}
+      {[0, 1, 2, 3, 4].map((i) => (
         <span
-          className="h-4 w-4 rounded-full"
+          key={i}
+          className="absolute rounded-full border"
           style={{
-            background: 'var(--c-accent)',
-            // Zmniejszony, półprzezroczysty glow — to samo uzasadnienie
-            // co w activation-animation.tsx.
-            boxShadow:
-              '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
-            animation: 'atelierCoreDown 1.8s ease-in forwards',
+            inset: 0,
+            margin: 'auto',
+            width: 'min(60vmin, 520px)',
+            height: 'min(60vmin, 520px)',
+            // 60 % krycia — pełne kolory motywu na jasnym tle rysują
+            // zbyt ciężkie, ciemne kręgi.
+            borderColor:
+              i % 2 === 0
+                ? 'color-mix(in srgb, var(--c-primary) 60%, transparent)'
+                : 'color-mix(in srgb, var(--c-accent) 60%, transparent)',
+            opacity: 0,
+            animation: `atelierRingIn 1.8s ease-in ${i * 0.16}s forwards`,
           }}
         />
-      </div>
+      ))}
+      {/*
+        Core — `relative`, żeby malował się NA pierścieniach. Zob. komentarz
+        w `activation-animation.tsx`.
+      */}
+      <span
+        className="relative h-4 w-4 rounded-full"
+        style={{
+          background: 'var(--c-accent)',
+          // Zmniejszony, półprzezroczysty glow — to samo uzasadnienie
+          // co w activation-animation.tsx.
+          boxShadow:
+            '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
+          animation: 'atelierCoreDown 1.8s ease-in forwards',
+        }}
+      />
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
         <div
           className="font-serif text-4xl tracking-tight"
