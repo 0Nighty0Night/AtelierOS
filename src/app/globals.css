@@ -127,16 +127,44 @@ body {
   }
 }
 
+/*
+ * `atelierRing` — pierścienie rozchodzące się od środka przy aktywacji.
+ *
+ * Baza tych pierścieni w `activation-animation.tsx` to `100vmax` (skala 1
+ * = szerokość viewportu). Wcześniejsza wersja klatki startowała z
+ * `scale(0.3)` przy bazie `100vmax` = 30vmax średnicy (od razu wielki
+ * okrąg), a opacity peak wypadał dopiero na 25 %, gdy pierścień był już
+ * poza kadrem. Efekt „widać je ledwo i migają”.
+ *
+ * Nowa krzywa:
+ *   0 %  — `scale(0.05)` (małe kółko w środku) + `opacity: 0`,
+ *   12 % — `opacity: 0.85` (jest już wyraźnie widoczny),
+ *   35 % — `scale(0.45)` + `opacity: 0.65` (pierścień na ~połowie drogi),
+ *   70 % — `scale(1)` + `opacity: 0.35` (dochodzi do krawędzi viewportu —
+ *          dokładnie wtedy, gdy wciąż jeszcze go widać),
+ * 100 % — `scale(1.5)` + `opacity: 0` (wychodzi poza kadr i gaśnie).
+ *
+ * Dzięki temu przez większość animacji pierścień jest na ekranie i widać
+ * jego rozchodzenie się od centrum do brzegów, a nie tylko mignięcie.
+ */
 @keyframes atelierRing {
   0% {
-    transform: scale(0.3);
+    transform: scale(0.05);
     opacity: 0;
   }
-  25% {
+  12% {
     opacity: 0.85;
   }
+  35% {
+    transform: scale(0.45);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
   100% {
-    transform: scale(2.5);
+    transform: scale(1.5);
     opacity: 0;
   }
 }
@@ -171,16 +199,29 @@ body {
   }
 }
 
+/*
+ * `atelierRingIn` — pierścienie zwężające się do środka przy dezaktywacji.
+ *
+ * Poprzednia klatka startowała z `scale(2.6)` przy bazie `150vmax` =
+ * 390vmax średnicy (dwa i pół ekranu poza kadrem). Opacity peak (20 %)
+ * wypadał, gdy pierścień wciąż tam był — widoczne było tylko ostatnie
+ * ~30 % animacji. Teraz startujemy z `scale(1.1)` (ledwo poza krawędzią)
+ * i cały proces zwężania jest widoczny.
+ */
 @keyframes atelierRingIn {
   0% {
-    transform: scale(2.6);
+    transform: scale(1.1);
     opacity: 0;
   }
-  20% {
+  10% {
     opacity: 0.85;
   }
+  60% {
+    transform: scale(0.55);
+    opacity: 0.35;
+  }
   100% {
-    transform: scale(0.2);
+    transform: scale(0.05);
     opacity: 0;
   }
 }

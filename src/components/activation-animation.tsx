@@ -66,25 +66,22 @@ export function ActivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            // `150vmax` = 150 % WIĘKSZEGO boku viewportu (a nie mniejszego
-            // jak `vmin`). Poprzednio `min(60vmin, 520px)` dawało na
-            // desktopie bazę 520 px, więc przy `scale(0.85)` (peak opacity
-            // w klatce `atelierRing`) promień pierścienia wynosił ~221 px
-            // od środka — krawędzie ekranu 1920 px były oddalone o 960 px,
-            // więc pierścień NIGDY do nich nie docierał. Widoczny efekt:
-            // „rozchodzi się tylko na połowę ekranu".
+            // Baza `100vmax` dobrana tak, żeby klatka `atelierRing` przy
+            // `scale(1)` (70 % animacji) pokrywała się z szerokością
+            // viewportu — wtedy pierścień dochodzi do krawędzi ekranu
+            // DOKŁADNIE wtedy, gdy jeszcze go widać (opacity 0.35).
             //
-            // `150vmax` daje na 1920 × 1080:
-            //   • start (`scale 0.3`):   864 px średnicy — widoczny nucleus,
-            //   • peak (`scale 0.85`):  2448 px średnicy, promień 1224 px
-            //     — z zapasem ponad przekątną viewportu (~1101 px),
-            //   • koniec (`scale 2.5`): 7200 px — czysto ucinane przez
-            //     `overflow-hidden`.
-            // Analogicznie na mobile: 390 × 844 → peak promień ~612 px >
-            // przekątna 464 px. Pierścienie przelatują przez CAŁY ekran
-            // niezależnie od formatu.
-            width: '150vmax',
-            height: '150vmax',
+            // Wcześniejsze `150vmax` dawało na 1920 × 1080 bazę 2880 px.
+            // W połączeniu z poprzednią klatką `atelierRing` (start
+            // `scale(0.3)`, end `scale(2.5)`) pierścień przechodził przez
+            // krawędzie na `scale ≈ 0.667` — czyli ok. 16 % czasu animacji,
+            // długo przed peakiem opacity (25 %). Stąd „rozlaturją się
+            // szybko i prawie ich nie widać". Przy `100vmax` ten sam punkt
+            // wypada w okolicach 55-70 % animacji — pokrywa się z klatką
+            // `opacity: 0.35` i pierścień jest wyraźnie widoczny, zanim
+            // wyjdzie z kadru.
+            width: '100vmax',
+            height: '100vmax',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:

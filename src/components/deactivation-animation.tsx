@@ -54,18 +54,16 @@ export function DeactivationAnimation({
           style={{
             inset: 0,
             margin: 'auto',
-            // `150vmax` — patrz komentarz w `activation-animation.tsx`.
-            // Wcześniejsze `min(60vmin, 520px)` na desktopie (cap 520 px)
-            // dawało pierścienie, które „rozchodziły się tylko na połowę
-            // ekranu": przy `atelierRingIn` start `scale(2.6)` dawał
-            // 520 × 2.6 = 1352 px, ale po pół sekundy animacji (scale
-            // spada w stronę 0.2) pierścień malał zamiast rozchodzić się
-            // od centrum do krawędzi. Przy 150vmax start to `2880 × 2.6
-            // = 7488 px` (cały ekran pokryty od razu — zgodne z naturą
-            // „odlatujących" pierścieni dezaktywacji), a koniec i tak
-            // chowa się pod `opacity` i `overflow-hidden`.
-            width: '150vmax',
-            height: '150vmax',
+            // `100vmax` — patrz komentarz w `activation-animation.tsx`.
+            // Wcześniejsze `150vmax` w połączeniu ze startową klatką
+            // `atelierRingIn` `scale(2.6)` dawało pierścień o średnicy
+            // 390vmax, czyli dwa i pół ekranu poza kadrem. Peak opacity
+            // (20 %) wypadał, gdy jeszcze tam był — widoczne było tylko
+            // ostatnie ~30 % animacji. Po zmianie klatki (`scale(1.1)` na
+            // starcie) i bazy na `100vmax` cały proces zwężania jest
+            // widoczny od pierwszej klatki do końca.
+            width: '100vmax',
+            height: '100vmax',
             // 60 % krycia — pełne kolory motywu na jasnym tle rysują
             // zbyt ciężkie, ciemne kręgi.
             borderColor:
