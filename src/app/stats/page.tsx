@@ -50,6 +50,8 @@ import {
   loadFriendsThoughts,
   thoughtExpired,
 } from '@/lib/thoughts-client';
+import { Ornament } from '@/components/atoms/ornament';
+import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 /* ---------- Static config ------------------------------------------------- */
 
@@ -365,11 +367,9 @@ export default function StatsPage() {
           style={{ background: 'var(--c-accent)' }}
         />
         <div className="relative space-y-3">
-          <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-            {t('stats.module')}
-          </p>
+          <p className="eyebrow">{t('stats.module')}</p>
           <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            {heroTitle}
+            <SketchUnderline>{heroTitle}</SketchUnderline>
           </h1>
           <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
             {t('stats.subtitle')}
@@ -412,6 +412,15 @@ export default function StatsPage() {
           </div>
         </div>
       </header>
+
+      {/*
+        Ornament jako oddech między hero a treścią. Wewnątrz wrappera z
+        `flex justify-center`, więc nie koliduje z `space-y-10` na głównym
+        kontenerze — normalnie dostaje margines górny od rodzica.
+      */}
+      <div className="flex justify-center">
+        <Ornament className="w-40" />
+      </div>
 
       {/* --- Myśli znajomych (24h) --- */}
       {friendsThoughts.length > 0 && (

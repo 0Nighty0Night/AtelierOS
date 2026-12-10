@@ -25,6 +25,8 @@ import {
 } from '@/lib/community-client';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { Ornament } from '@/components/atoms/ornament';
+import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 const FEED_SORTS: {
   id: FeedSort;
@@ -206,12 +208,10 @@ export default function CommunityPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          {t('community.module')}
-        </p>
+        <p className="eyebrow">{t('community.module')}</p>
         <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
           <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            {t('community.title')}
+            <SketchUnderline>{t('community.title')}</SketchUnderline>
           </h1>
           <div className="flex flex-wrap items-center gap-2">
             {myHandle && (
@@ -375,6 +375,7 @@ export default function CommunityPage() {
         <FeedSkeleton />
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
+          <Ornament className="mx-auto my-3 max-w-[10rem]" />
           <p className="font-serif text-xl text-ink">
             {t('community.emptyTitle')}
           </p>

@@ -42,6 +42,8 @@ import {
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { ta } from '@/lib/artistic-options';
+import { Ornament } from '@/components/atoms/ornament';
+import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
   active: 'stats.streakActive',
@@ -246,11 +248,9 @@ export default function ProfilePage() {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          {t('profile.module')}
-        </p>
+        <p className="eyebrow">{t('profile.module')}</p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          {t('profile.title')}
+          <SketchUnderline>{t('profile.title')}</SketchUnderline>
         </h1>
       </header>
 
@@ -441,6 +441,7 @@ export default function ProfilePage() {
           <p className="text-sm text-ink-muted">{t('profile.loadingPosts')}</p>
         ) : myPosts.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-line bg-surface/40 px-6 py-10 text-center">
+            <Ornament className="mx-auto my-3 max-w-[10rem]" />
             <p className="font-serif text-lg text-ink">
               {t('profile.noPostsTitle')}
             </p>

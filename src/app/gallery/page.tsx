@@ -12,6 +12,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { MentorScore, timeAgo } from '@/lib/community-client';
+import { Ornament } from '@/components/atoms/ornament';
+import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 interface GalleryItem {
   id: string;
@@ -113,11 +115,9 @@ export default function GalleryPage() {
   return (
     <div className="space-y-8">
       <header className="space-y-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          {t('gallery.module')}
-        </p>
+        <p className="eyebrow">{t('gallery.module')}</p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          {t('gallery.title')}
+          <SketchUnderline>{t('gallery.title')}</SketchUnderline>
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
           {t('gallery.subtitle')}
@@ -129,6 +129,7 @@ export default function GalleryPage() {
           <span className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-2">
             <ImageIcon size={20} className="text-ink-muted" strokeWidth={1.5} />
           </span>
+          <Ornament className="mx-auto my-3 max-w-[10rem]" />
           <p className="font-serif text-xl text-ink">
             {t('gallery.emptyTitle')}
           </p>
