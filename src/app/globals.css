@@ -799,6 +799,12 @@ body::after {
  * muzealną, numerał dnia, pieczątkę modułu i kropkowany „leader" w spisach,
  * a także animację wejścia szufladki. Wszystko poza `@layer` — unikalne
  * nazwy, zero kolizji z utility Tailwinda.
+ *
+ * Skala tych etykiet została podniesiona w passie czytelności paneli
+ * bocznych: `.plate-label` 0.60 → 0.68rem, `.stamp-frame` 0.55 → 0.62rem
+ * (z mniejszym trackingiem, bo przy większym stopniu pisma szeroki letter-
+ * spacing rozwala krótkie słowa). To wspólne toki — jeżeli podrosną też
+ * poza panelami, to zamierzone.
  * ======================================================================== */
 
 /* Etykieta muzealna — mono, wersaliki, z krótką kreską pod spodem.
@@ -806,9 +812,9 @@ body::after {
 .plate-label {
   display: block;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 0.6rem;
-  line-height: 1.2;
-  letter-spacing: 0.26em;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--c-ink-muted);
 }
@@ -841,17 +847,17 @@ body::after {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  padding: 0.14rem 0.42rem;
+  padding: 0.18rem 0.46rem;
   border: 1px solid currentColor;
   outline: 1px solid currentColor;
   outline-offset: 2px;
   border-radius: 1px;
   font-family: var(--font-geist-mono), ui-monospace, monospace;
-  font-size: 0.55rem;
+  font-size: 0.62rem;
   line-height: 1.5;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 
 /* „Leader" — kropkowana linia wiodąca między etykietą a numerem, jak

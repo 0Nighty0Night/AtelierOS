@@ -31,9 +31,25 @@ import {
   thoughtRemainingLabel,
 } from '@/lib/thoughts-client';
 
+/**
+ * Prawy panel „Znajomi" — lista znajomych, ich myśli (24 h) i skrót do
+ * czatu. Na desktopie stały pasek po prawej (>= xl), poniżej xl szufladka
+ * z FAB-a w prawym dolnym rogu.
+ *
+ * ─── Skala typograficzna (pass czytelności) ──────────────────────────────
+ * Panel jest lustrzanym odbiciem `StudioRail` i ma tę samą wąską szerokość
+ * (16rem), więc treść była wcześniej bardzo drobna: imię znajomego 12 px,
+ * „myśl" 10 px, liczniki 8–10 px. Podnieśliśmy CAŁĄ skalę o ~1 px
+ * (imiona 13 px, myśli 11 px, composer 12 px) i zwiększyliśmy wiersze
+ * (`py-1.5` → `py-2`, avatar 30 → 32 px, przyciski `h-7` → `h-8`).
+ * Szerokości paneli NIE ruszamy — zmiana `w-*` bez analogicznej zmiany
+ * `xl:px-72` w layout.tsx / nav.tsx rozjechałaby wspólną oś strony
+ * (patrz CLAUDE.md, „Wspólna oś strony”).
+ */
+
 function RailAvatar({
   actor,
-  size = 30,
+  size = 32,
 }: {
   actor: SocialActor;
   size?: number;
@@ -45,7 +61,7 @@ function RailAvatar({
       style={{
         width: size,
         height: size,
-        fontSize: size <= 30 ? 10 : 12,
+        fontSize: size <= 32 ? 11 : 12,
         background: actor.avatar_url
           ? undefined
           : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
@@ -113,14 +129,14 @@ function RailPanel({
 
   return (
     <>
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line/60 px-3 py-2.5">
+      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-line/60 px-3.5 py-3">
         <div className="flex items-center gap-2">
-          <Users size={13} className="text-primary" strokeWidth={1.75} />
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+          <Users size={14} className="text-primary" strokeWidth={1.75} />
+          <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">
             {t('friendsRail.title')}
           </p>
           {friends.length > 0 && (
-            <span className="font-mono text-[10px] text-ink-muted/70">
+            <span className="font-mono text-[11px] text-ink-muted/80">
               {friends.length}
             </span>
           )}
@@ -129,22 +145,22 @@ function RailPanel({
           type="button"
           onClick={onRefresh}
           aria-label={t('friendsRail.refresh')}
-          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-ink"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-ink"
         >
           <RefreshCw
-            size={11}
+            size={12}
             strokeWidth={2}
             className={loading ? 'animate-spin' : undefined}
           />
         </button>
       </header>
 
-      <div className="shrink-0 border-b border-line/60 px-3 py-2.5">
+      <div className="shrink-0 border-b border-line/60 px-3.5 py-3">
         {activeMine ? (
-          <div className="rounded-2xl bg-surface-2/60 px-2.5 py-2">
-            <div className="flex items-start gap-1.5">
-              <span className="text-[12px] leading-none">💭</span>
-              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-xs leading-snug text-ink">
+          <div className="rounded-2xl bg-surface-2/60 px-3 py-2.5">
+            <div className="flex items-start gap-2">
+              <span className="text-[13px] leading-none">💭</span>
+              <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-[13px] leading-snug text-ink">
                 {activeMine.content}
               </p>
               <button
@@ -155,10 +171,10 @@ function RailPanel({
                 title={t('thoughts.delete')}
                 className="shrink-0 text-ink-muted transition hover:text-accent disabled:opacity-40"
               >
-                <Trash2 size={11} strokeWidth={1.75} />
+                <Trash2 size={12} strokeWidth={1.75} />
               </button>
             </div>
-            <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-ink-muted/70">
+            <p className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted/80">
               {thoughtRemainingLabel(activeMine, language, now)}
             </p>
           </div>
@@ -176,59 +192,59 @@ function RailPanel({
               maxLength={THOUGHT_MAX_LENGTH}
               placeholder={t('thoughts.composerPlaceholder')}
               aria-label={t('thoughts.sectionTitle')}
-              className="min-w-0 flex-1 rounded-full border border-line bg-surface-2/50 px-2.5 py-1.5 text-[11px] text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+              className="min-w-0 flex-1 rounded-full border border-line bg-surface-2/50 px-3 py-2 text-[12px] text-ink outline-none placeholder:text-ink-muted/70 focus:border-primary/60"
             />
             <button
               type="submit"
               disabled={busy || !draft.trim()}
               aria-label={t('thoughts.publish')}
               title={t('thoughts.publish')}
-              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90 disabled:opacity-40"
             >
               {busy ? (
-                <Loader2 size={11} className="animate-spin" />
+                <Loader2 size={12} className="animate-spin" />
               ) : (
-                <Send size={11} strokeWidth={2} />
+                <Send size={12} strokeWidth={2} />
               )}
             </button>
           </form>
         )}
-        {error && <p className="mt-1 text-[10px] text-accent">{error}</p>}
+        {error && <p className="mt-1.5 text-[11px] text-accent">{error}</p>}
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 py-2">
         {loading && friends.length === 0 ? (
-          <p className="px-2 py-2 text-[11px] text-ink-muted">
+          <p className="px-2 py-2 text-[12px] text-ink-muted">
             {t('friendsRail.loading')}
           </p>
         ) : friends.length === 0 ? (
-          <p className="px-2 py-2 text-[11px] leading-relaxed text-ink-muted">
+          <p className="px-2 py-2 text-[12px] leading-relaxed text-ink-muted">
             {t('friendsRail.empty')}
           </p>
         ) : (
-          <ul className="space-y-0.5">
+          <ul className="space-y-1">
             {friends.map((friend) => {
               const name = friend.display_name ?? t('common.artist');
               const thought = thoughts[friend.id] ?? null;
               return (
                 <li
                   key={friend.id}
-                  className="group flex items-center gap-1.5 rounded-2xl px-1.5 py-1.5 transition hover:bg-surface-2/70"
+                  className="group flex items-center gap-2 rounded-2xl px-2 py-2 transition hover:bg-surface-2/70"
                 >
                   <Link
                     href={`/u/${friend.id}`}
                     aria-label={t('friendsRail.profileAria', { name })}
-                    className="flex min-w-0 flex-1 items-center gap-2"
+                    className="flex min-w-0 flex-1 items-center gap-2.5"
                   >
                     <RailAvatar actor={friend} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[12px] text-ink">
+                      <span className="block truncate text-[13px] text-ink">
                         {name}
                       </span>
                       <span
                         className={[
-                          'block truncate text-[10px]',
-                          thought ? 'text-ink-muted' : 'text-ink-muted/60',
+                          'block truncate text-[11px]',
+                          thought ? 'text-ink-muted' : 'text-ink-muted/70',
                         ].join(' ')}
                         title={thought?.content ?? undefined}
                       >
@@ -243,9 +259,9 @@ function RailPanel({
                     onClick={() => onMessage(friend)}
                     aria-label={t('friendsRail.messageAria', { name })}
                     title={t('friendsRail.messageAria', { name })}
-                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-primary"
+                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-muted transition hover:bg-surface-2 hover:text-primary"
                   >
-                    <MessageSquare size={12} strokeWidth={1.75} />
+                    <MessageSquare size={13} strokeWidth={1.75} />
                   </button>
                 </li>
               );

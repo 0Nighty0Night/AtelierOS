@@ -28,6 +28,15 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
  *                   respektują safe-area (notch, pasek gestów) — patrz
  *                   `.safe-area-fab` i `.safe-area-drawer` w globals.css.
  *
+ * ─── Skala typograficzna (pass czytelności) ──────────────────────────────
+ * Panel jest wąski (16rem), więc treść była wcześniej bardzo drobna:
+ * etykiety modułów 12 px, numerały 10 px, podpisy redakcyjne 9 px.
+ * Podnieśliśmy CAŁĄ skalę o ~1 px (moduły 13 px, numerały 11 px, timer
+ * 26 px, prompt 16 px) i zwiększyliśmy wiersze (`py-1` → `py-1.5`), żeby
+ * większy tekst nie zlewał się w blok. Szerokości paneli NIE ruszamy —
+ * zmiana `w-*` bez analogicznej zmiany `xl:px-72` w layout.tsx / nav.tsx
+ * rozjechałaby wspólną oś strony (patrz CLAUDE.md, „Wspólna oś strony”).
+ *
  * Kolejność treści: NAWIGACJA najpierw (spis modułów + panel admina),
  * potem skróty i narzędzia (szybkie akcje, sesja rysowania), a redakcyjne
  * dodatki (data / prompt / wyzwanie / nota mentora) na końcu. Pasek jest
@@ -165,10 +174,10 @@ function StudioPanel({
 
   return (
     <>
-      <header className="relative flex shrink-0 items-start justify-between gap-2 px-3 pb-2.5 pt-3">
+      <header className="relative flex shrink-0 items-start justify-between gap-2 px-3.5 pb-3 pt-3.5">
         <div className="min-w-0">
           <span className="plate-label">{t('home.eyebrow')}</span>
-          <p className="mt-1.5 font-serif text-lg leading-none text-ink">
+          <p className="mt-1.5 font-serif text-xl leading-none text-ink">
             {t('studioRail.title')}
           </p>
         </div>
@@ -177,9 +186,9 @@ function StudioPanel({
             type="button"
             onClick={onClose}
             aria-label={t('a11y.close')}
-            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
           >
-            <X size={13} strokeWidth={2} />
+            <X size={14} strokeWidth={2} />
           </button>
         )}
         <span
@@ -192,13 +201,13 @@ function StudioPanel({
         />
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-3.5">
         {/* --- Spis modułów (główna nawigacja) --------------------------- */}
-        <span className="stamp-frame mb-2 text-ink-muted">
+        <span className="stamp-frame mb-2.5 text-ink-muted">
           {t('studioRail.modulesTitle')}
         </span>
         <nav aria-label={t('studioRail.modulesTitle')}>
-          <ul className="mt-1 space-y-0.5">
+          <ul className="mt-1.5 space-y-1">
             {MODULES.map((m) => {
               const active = path?.startsWith(m.href);
               return (
@@ -207,21 +216,21 @@ function StudioPanel({
                     href={m.href}
                     aria-current={active ? 'page' : undefined}
                     className={[
-                      'group flex items-baseline gap-2 rounded-lg px-1 py-1 transition',
+                      'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
                       active ? 'text-ink' : 'text-ink-muted hover:text-ink',
                     ].join(' ')}
                   >
                     <span
                       className={[
-                        'font-mono text-[10px] leading-none',
+                        'font-mono text-[11px] leading-none',
                         active
                           ? 'text-primary'
-                          : 'text-ink-muted/50 group-hover:text-primary/80',
+                          : 'text-ink-muted/60 group-hover:text-primary/80',
                       ].join(' ')}
                     >
                       {m.num}
                     </span>
-                    <span className="truncate text-[12px]">
+                    <span className="truncate text-[13px]">
                       {t(m.labelKey)}
                     </span>
                     <span aria-hidden className="leader" />
@@ -239,7 +248,7 @@ function StudioPanel({
                   href="/admin"
                   aria-current={adminActive ? 'page' : undefined}
                   className={[
-                    'group flex items-baseline gap-2 rounded-lg px-1 py-1 transition',
+                    'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
                     adminActive
                       ? 'text-ink'
                       : 'text-ink-muted hover:text-ink',
@@ -247,15 +256,15 @@ function StudioPanel({
                 >
                   <span
                     className={[
-                      'font-mono text-[10px] leading-none',
+                      'font-mono text-[11px] leading-none',
                       adminActive
                         ? 'text-primary'
-                        : 'text-ink-muted/50 group-hover:text-primary/80',
+                        : 'text-ink-muted/60 group-hover:text-primary/80',
                     ].join(' ')}
                   >
                     ★
                   </span>
-                  <span className="truncate text-[12px]">
+                  <span className="truncate text-[13px]">
                     {t('admin.openAdminPanel')}
                   </span>
                   <span aria-hidden className="leader" />
@@ -265,55 +274,55 @@ function StudioPanel({
           </ul>
         </nav>
 
-        <span className="hairline my-3" />
+        <span className="hairline my-3.5" />
 
         {/* --- Szybkie akcje -------------------------------------------- */}
-        <span className="stamp-frame mb-2 text-ink-muted">
+        <span className="stamp-frame mb-2.5 text-ink-muted">
           {t('stats.quickActions')}
         </span>
-        <ul className="mt-1 space-y-0.5">
+        <ul className="mt-1.5 space-y-1">
           {QUICK_ACTIONS.map((a) => (
             <li key={a.href}>
               <Link
                 href={a.href}
-                className="group flex items-baseline gap-2 rounded-lg px-1 py-1 text-ink-muted transition hover:text-ink"
+                className="group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 text-ink-muted transition hover:text-ink"
               >
                 <span
                   aria-hidden
-                  className="font-mono text-[10px] leading-none text-ink-muted/50 group-hover:text-primary/80"
+                  className="font-mono text-[11px] leading-none text-ink-muted/60 group-hover:text-primary/80"
                 >
                   →
                 </span>
-                <span className="truncate text-[12px]">{t(a.labelKey)}</span>
+                <span className="truncate text-[13px]">{t(a.labelKey)}</span>
                 <span aria-hidden className="leader" />
               </Link>
             </li>
           ))}
         </ul>
 
-        <span className="hairline my-3" />
+        <span className="hairline my-3.5" />
 
         {/* --- Sesja rysowania (timer 25 min) --------------------------- */}
         <span className="plate-label">{t('studioRail.timerTitle')}</span>
-        <div className="mt-1.5 flex items-center justify-between gap-2">
+        <div className="mt-2 flex items-center justify-between gap-2">
           <span
-            className="font-mono text-[24px] leading-none text-ink"
+            className="font-mono text-[26px] leading-none text-ink"
             // Zegar musi mieć stałą szerokość cyfr — inaczej przy zmianie
             // z 09:59 na 10:00 przeskakuje o kilka pikseli.
             style={{ fontFeatureSettings: "'tnum' 1, 'lnum' 1" }}
           >
             {formatClock(timer.remaining)}
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1.5">
             {timerActive ? (
               <button
                 type="button"
                 onClick={timer.onPause}
                 aria-label={t('studioRail.timerPause')}
                 title={t('studioRail.timerPause')}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
               >
-                <Pause size={11} strokeWidth={2} />
+                <Pause size={12} strokeWidth={2} />
               </button>
             ) : (
               <button
@@ -321,9 +330,9 @@ function StudioPanel({
                 onClick={timer.onStart}
                 aria-label={timerStartLabel}
                 title={timerStartLabel}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90"
               >
-                <Play size={11} strokeWidth={2} />
+                <Play size={12} strokeWidth={2} />
               </button>
             )}
             <button
@@ -331,16 +340,16 @@ function StudioPanel({
               onClick={timer.onReset}
               aria-label={t('studioRail.timerReset')}
               title={t('studioRail.timerReset')}
-              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
             >
-              <RotateCcw size={11} strokeWidth={2} />
+              <RotateCcw size={12} strokeWidth={2} />
             </button>
           </div>
         </div>
         <p
           className={[
-            'mt-1.5 text-[10px] leading-snug',
-            timerFinished ? 'text-primary' : 'text-ink-muted/80',
+            'mt-2 text-[11px] leading-snug',
+            timerFinished ? 'text-primary' : 'text-ink-muted/85',
           ].join(' ')}
         >
           {timerFinished
@@ -348,27 +357,27 @@ function StudioPanel({
             : t('studioRail.timerHint')}
         </p>
 
-        <span className="hairline my-3" />
+        <span className="hairline my-3.5" />
 
         {/* --- Plakietka z datą („masthead" zeszytu) -------------------- */}
         <div className="flex items-end gap-2.5">
           <span className="display-numeral">{day}</span>
           <span className="min-w-0 pb-0.5">
-            <span className="block truncate font-serif text-[15px] leading-tight text-ink">
+            <span className="block truncate font-serif text-[16px] leading-tight text-ink">
               {month}
             </span>
-            <span className="block truncate font-mono text-[9px] uppercase tracking-[0.2em] text-ink-muted">
+            <span className="block truncate font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
               {weekday}
             </span>
           </span>
         </div>
 
-        <span className="hairline my-3" />
+        <span className="hairline my-3.5" />
 
         {/* --- Prompt dnia ---------------------------------------------- */}
-        <div className="card-atelier px-2.5 py-2">
+        <div className="card-atelier px-3 py-2.5">
           <span className="plate-label">{t('home.promptEyebrow')}</span>
-          <p className="mt-1.5 font-serif text-[15px] leading-snug text-ink">
+          <p className="mt-2 font-serif text-[16px] leading-snug text-ink">
             {t(promptKey)}
           </p>
         </div>
@@ -376,19 +385,19 @@ function StudioPanel({
         {/* --- Wyzwanie tygodnia ---------------------------------------- */}
         <div className="mt-4">
           <span className="plate-label">{t('home.challengeEyebrow')}</span>
-          <p className="mt-1.5 font-serif text-[15px] leading-snug text-ink">
+          <p className="mt-2 font-serif text-[16px] leading-snug text-ink">
             {t('home.challengeTitle')}
           </p>
-          <p className="mt-1 text-[11px] leading-snug text-ink-muted">
+          <p className="mt-1.5 text-[12px] leading-snug text-ink-muted">
             {t('home.challengeBody')}
           </p>
           <div className="mt-2 flex items-center justify-between gap-2">
-            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-muted/70">
+            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted/80">
               {t('home.challengeTag')}
             </span>
             <Link
               href="/community"
-              className="font-mono text-[9px] uppercase tracking-[0.16em] text-primary transition hover:text-accent"
+              className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary transition hover:text-accent"
             >
               {t('home.challengeCta')} →
             </Link>
@@ -398,11 +407,11 @@ function StudioPanel({
         {/* --- Nota mentora ---------------------------------------------- */}
         <div className="mt-4">
           <span className="plate-label">{t('home.mentorEyebrow')}</span>
-          <blockquote className="mt-1.5 border-l-2 border-primary/40 pl-2.5">
-            <p className="font-serif text-[14px] italic leading-snug text-ink/90">
+          <blockquote className="mt-2 border-l-2 border-primary/40 pl-2.5">
+            <p className="font-serif text-[15px] italic leading-snug text-ink/90">
               {t('home.mentorQuote')}
             </p>
-            <footer className="mt-1 font-mono text-[9px] uppercase tracking-[0.16em] text-ink-muted/70">
+            <footer className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/80">
               {t('home.mentorAttribution')}
             </footer>
           </blockquote>
