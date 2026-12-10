@@ -108,7 +108,7 @@ export function Nav() {
             */}
             <div className="mx-auto flex h-14 w-full max-w-5xl items-center justify-between gap-2 px-3 sm:gap-3 sm:px-6">
               <Link
-                href="/stats"
+                href="/"
                 className="group flex min-w-0 shrink-0 items-baseline gap-1.5 sm:gap-2"
               >
                 <span className="font-serif text-xl font-medium tracking-tight text-ink transition-colors group-hover:text-primary sm:text-2xl">

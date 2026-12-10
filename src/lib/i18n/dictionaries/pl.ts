@@ -34,6 +34,89 @@ export const plDictionary: Dictionary = {
   'time.hour': '{n} h',
   'time.day': '{n} d',
 
+  // ---- Home page (strona główna) ----
+  'home.eyebrow': 'Atelier OS',
+  'home.issuePrefix': 'Wydanie',
+  'home.greetingMorning': 'Dzień dobry',
+  'home.greetingAfternoon': 'Cześć',
+  'home.greetingEvening': 'Dobry wieczór',
+  'home.greetingNight': 'Nocna pracownia',
+  'home.heroTitlePrefix': 'Mała pracownia',
+  'home.heroTitleUnderline': 'na papierze',
+  'home.heroSubtitle':
+    'Mentor, dziennik praktyki i galeria — dla tych, którzy rysują po trochu każdego dnia. Bez hałasu, bez leaderboardów, tylko papier.',
+  'home.heroCta': 'Otwórz studio',
+  'home.heroCtaSecondary': 'Przeczytaj manifest',
+
+  'home.todayEyebrow': 'Dziś w atelier',
+  'home.promptEyebrow': 'Prompt dnia',
+  'home.promptHint': 'Skopiuj i zacznij szkic.',
+  'home.promptCopy': 'Kopiuj prompt',
+  'home.promptCopied': 'Skopiowano ✓',
+
+  'home.prompt.1': 'Narysuj ręce w ruchu — uchwyć gest, nie kształt.',
+  'home.prompt.2':
+    'Naszkicuj jedną postać w trzech pozach: odpoczynek, wysiłek, taniec.',
+  'home.prompt.3':
+    'Zamknij oczy, przypomnij sobie skrawek podłogi. Narysuj to z pamięci.',
+  'home.prompt.4': 'Uchwyć poranek w jednej barwie.',
+  'home.prompt.5':
+    'Znajdź krzywą, która opowiada całą historię. Narysuj tylko ją.',
+  'home.prompt.6': 'Brzydki szkic, ale z sercem — nie oceniaj, nie cenzuruj.',
+
+  'home.wallEyebrow': 'Ściana szkiców',
+  'home.wallTitle': 'Trzy wejścia',
+  'home.wallSubtitle':
+    'Jedno z galerii, jedno ze społeczności, jedno od mentora — wybierz, gdzie wchodzisz.',
+
+  'home.wall.galleryEyebrow': 'Galeria · Moduł 04',
+  'home.wall.galleryTitle': 'Prace ze ściany',
+  'home.wall.galleryBody':
+    'Zobacz, co robią inni — gotowe prace z komentarzem mentora.',
+  'home.wall.galleryCta': 'Otwórz galerię',
+
+  'home.wall.communityEyebrow': 'Społeczność · Moduł 02',
+  'home.wall.communityTitle': 'Tablica artystów',
+  'home.wall.communityBody':
+    'Serduszka, komentarze i prace w jednym rytmie. Znajdź swoją grupę.',
+  'home.wall.communityCta': 'Dołącz do tablicy',
+
+  'home.wall.chatEyebrow': 'Mentor · Moduł 03',
+  'home.wall.chatTitle': 'Sesja z mentorem',
+  'home.wall.chatBody':
+    'Wyślij zdjęcie pracy, dostań ocenę 1/10 w sześciu kategoriach.',
+  'home.wall.chatCta': 'Otwórz mentora',
+
+  'home.mentorEyebrow': 'Od mentora',
+  'home.mentorQuote':
+    'Linia nie musi być idealna. Musi być twoja. Reszta przyjdzie później.',
+  'home.mentorAttribution': '— twój mentor, tego wieczora',
+
+  'home.boardEyebrow': 'Tablica ogłoszeń',
+  'home.boardSubtitle': 'Ogłoszenia i krótkie notatki',
+  'home.board.item1Title': 'Piątkowe szkice postaci',
+  'home.board.item1Body': 'Zostały trzy miejsca w studiu — weź węgiel.',
+  'home.board.item1When': 'Wczoraj',
+  'home.board.item2Title': 'Nowa paleta w motywie „Palette"',
+  'home.board.item2Body': 'Terakota i wino — sprawdź w Ustawieniach.',
+  'home.board.item2When': '3 dni temu',
+  'home.board.item3Title': 'Wiosenne porządki w galerii',
+  'home.board.item3Body': 'Nic nie ginie. Tylko zamiatamy papier.',
+  'home.board.item3When': '5 dni temu',
+
+  'home.manifestoEyebrow': 'Manifest',
+  'home.manifestoTitle': 'W co wierzymy',
+  'home.manifestoBody':
+    'Atelier OS powstało z przekonania, że rysunek to nie zawód, lecz praktyka. Nie ma tu leaderboardów ani wyścigu o polubienia. Są tylko paski, które widzą postęp, mentor, który wie, co podpowiedzieć, i papier, który nie ocenia. Każdy dzień zaczyna się od jednego gestu. Wystarczy zacząć.',
+  'home.manifestoFooter': '— atelier',
+
+  'home.ctaEyebrow': 'Jeszcze jedno',
+  'home.ctaTitle': 'Gotów do pracy?',
+  'home.ctaBody':
+    'Wyślij zdjęcie pracy i pozwól mentorowi ją zobaczyć. Każda skończona praca czegoś uczy.',
+  'home.ctaPrimary': 'Otwórz mentora',
+  'home.ctaSecondary': 'Dodaj pracę',
+
   // ---- Navigation ----
   'nav.stats': 'Statystyki',
   'nav.community': 'Społeczność',

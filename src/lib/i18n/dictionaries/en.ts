@@ -38,6 +38,91 @@ const en = {
   'time.hour': '{n} h',
   'time.day': '{n} d',
 
+  // ---- Home page (strona główna) ----
+  'home.eyebrow': 'Atelier OS',
+  'home.issuePrefix': 'Issue',
+  'home.greetingMorning': 'Good morning',
+  'home.greetingAfternoon': 'Good afternoon',
+  'home.greetingEvening': 'Good evening',
+  'home.greetingNight': 'Late studio',
+  'home.heroTitlePrefix': 'A small studio',
+  'home.heroTitleUnderline': 'on paper',
+  'home.heroSubtitle':
+    'A mentor, a practice journal and a gallery — made for people who draw a little every day. No noise, no leaderboards, just paper.',
+  'home.heroCta': 'Enter the studio',
+  'home.heroCtaSecondary': 'Read the manifesto',
+
+  'home.todayEyebrow': 'Today at the atelier',
+  'home.promptEyebrow': 'Prompt of the day',
+  'home.promptHint': 'Copy it, start a sketch.',
+  'home.promptCopy': 'Copy prompt',
+  'home.promptCopied': 'Copied ✓',
+
+  'home.prompt.1': 'Draw hands in motion — capture the gesture, not the shape.',
+  'home.prompt.2': 'Sketch one figure in three poses: rest, effort, dance.',
+  'home.prompt.3':
+    'Close your eyes, remember a patch of floor. Draw it from memory.',
+  'home.prompt.4': 'Capture morning in a single color.',
+  'home.prompt.5':
+    'Find the curve that tells the whole story. Draw only that.',
+  'home.prompt.6':
+    'An ugly sketch with heart — do not judge, do not censor.',
+
+  'home.wallEyebrow': 'The sketch wall',
+  'home.wallTitle': 'Three openings',
+  'home.wallSubtitle':
+    'One from the gallery, one from the community, one from the mentor — pick where you enter.',
+
+  'home.wall.galleryEyebrow': 'Gallery · Module 04',
+  'home.wall.galleryTitle': 'Works on the wall',
+  'home.wall.galleryBody':
+    'See what others are making — finished pieces with a mentor review attached.',
+  'home.wall.galleryCta': 'Open the gallery',
+
+  'home.wall.communityEyebrow': 'Community · Module 02',
+  'home.wall.communityTitle': 'The artists board',
+  'home.wall.communityBody':
+    'Hearts, comments and works in one rhythm. Find your crowd.',
+  'home.wall.communityCta': 'Join the board',
+
+  'home.wall.chatEyebrow': 'Mentor · Module 03',
+  'home.wall.chatTitle': 'A session with the mentor',
+  'home.wall.chatBody':
+    'Send a photo of your work and get a 1/10 review across six skills.',
+  'home.wall.chatCta': 'Open the mentor',
+
+  'home.mentorEyebrow': 'From the mentor',
+  'home.mentorQuote':
+    'The line does not need to be perfect. It needs to be yours. The rest will come.',
+  'home.mentorAttribution': '— your mentor, this evening',
+
+  'home.boardEyebrow': 'Notice board',
+  'home.boardSubtitle': 'Announcements and small fragments',
+  'home.board.item1Title': 'Figure drawing this Friday',
+  'home.board.item1Body':
+    'Three seats left in the studio — bring charcoal.',
+  'home.board.item1When': 'Yesterday',
+  'home.board.item2Title': 'New palette in "Palette" theme',
+  'home.board.item2Body': 'Terracotta and wine — check it in Settings.',
+  'home.board.item2When': '3 days ago',
+  'home.board.item3Title': 'Spring gallery cleanup',
+  'home.board.item3Body':
+    'Nothing is lost. We are just sweeping up the paper.',
+  'home.board.item3When': '5 days ago',
+
+  'home.manifestoEyebrow': 'Manifesto',
+  'home.manifestoTitle': 'What we believe',
+  'home.manifestoBody':
+    'Atelier OS was born from the conviction that drawing is not a profession but a practice. There are no leaderboards or races for likes here. There are only bars that see progress, a mentor who knows what to suggest, and paper that does not judge. Every day begins with a single gesture. That is enough.',
+  'home.manifestoFooter': '— the atelier',
+
+  'home.ctaEyebrow': 'One last thing',
+  'home.ctaTitle': 'Ready to work?',
+  'home.ctaBody':
+    'Send a photo of your work and let the mentor see it. Every finished piece teaches something.',
+  'home.ctaPrimary': 'Open the mentor',
+  'home.ctaSecondary': 'Add a work',
+
   // ---- Navigation ----
   'nav.stats': 'Stats',
   'nav.community': 'Community',
