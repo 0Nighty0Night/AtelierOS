@@ -8,13 +8,24 @@
 -- `minutes` ma CHECK do 1440 (24 h), `mood` jest opcjonalny 1–5,
 -- `note` ma limit 500 znaków — spójnie z walidacją klienta w
 -- `validatePracticeDraft`.
+--
+-- `skill_ids` celowo NIE ma `DEFAULT`:
+--   1) `PracticeInsert` w `src/lib/practice.ts` wymaga tej wartości
+--      (bez `?`), więc ewentualny brak to błąd klienta, a nie przypadek
+--      do „łatania" pustą tablicą — NOT NULL bez DEFAULT fail-fastuje
+--      to od razu czytelnym „null value … violates not-null constraint".
+--   2) Migracja `0010_profile_artistic.sql` ostrzega, że tablicowy
+--      literał w DEFAULT (`'{}'::text[]` / `array[]::text[]`) potrafi
+--      wywalić się na części konfiguracji Postgresa/Supabase. Świeża
+--      `CREATE TABLE` tego problemu zwykle nie ma, ale na wszelki
+--      wypadek trzymamy schemat bez tego haczyka.
 
 create table if not exists public.practice_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   date date not null,
   minutes int not null check (minutes > 0 and minutes <= 1440),
-  skill_ids text[] not null default array[]::text[],
+  skill_ids text[] not null,
   note text,
   mood smallint,
   created_at timestamptz not null default now(),
@@ -23,6 +34,14 @@ create table if not exists public.practice_sessions (
   constraint practice_sessions_note_len_chk
     check (note is null or char_length(note) <= 500)
 );
+
+-- Bezpiecznik dla baz, w których migracja przeszła WCZEŚNIEJ z
+-- `default array[]::text[]` (np. wersja z commita ba4fdaa). Ponowny
+-- `create table if not exists` jest wtedy no-opem, więc default trzeba
+-- zdjąć osobno. Na świeżej bazie to zwykły no-op. `drop default` nie
+-- rzuca wyjątku, jeśli defaultu już nie ma.
+alter table public.practice_sessions
+  alter column skill_ids drop default;
 
 -- Granty table-level (RLS pilnuje dostępu wierszowego).
 revoke all on public.practice_sessions from anon;
