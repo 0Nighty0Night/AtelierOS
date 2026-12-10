@@ -5,23 +5,36 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Feather, X } from 'lucide-react';
+import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 /**
- * Lewy panel „Pracownia" — lustrzane odbicie `FriendsRail`.
+ * Lewy panel „Pracownia" — GŁÓWNE centrum nawigacji aplikacji.
+ *
+ * Po likwidacji dolnego doku `<nav>` z `nav.tsx` (moduły 01–06) to jedyne
+ * miejsce, z którego użytkownik przeskakuje między sekcjami. Pasek jest
+ * widoczny na desktopie (>= xl) jako stały panel po lewej; poniżej xl
+ * otwiera się jako szufladka wysuwana z lewej (FAB w lewym dolnym rogu).
  *
  * Desktop (>= xl):  stały pasek `fixed left-3 w-60`, w lewym pasie
  *                   rezerwowanym przez `xl:px-64` w layout.tsx. Szerokość
  *                   (0.75rem + 15rem = 15.75rem) mieści się w 16rem pasa,
- *                   więc NIE zmieniamy `xl:px-64` w trzech miejscach —
- *                   symetria header / main / nav zostaje nietknięta.
+ *                   więc NIE zmieniamy `xl:px-64` — symetria header / main
+ *                   (i `FriendsRail` po prawej) zostaje nietknięta.
  * Mobile (< xl):    FAB w lewym dolnym rogu (lustro FAB-a znajomych)
- *                   + szufladka wysuwana z lewej.
+ *                   + szufladka wysuwana z lewej. FAB i szufladka
+ *                   respektują safe-area (notch, pasek gestów) — patrz
+ *                   `.safe-area-fab` i `.safe-area-drawer` w globals.css.
  *
- * Zawartość jest w 100% oparta o istniejące klucze słownika (nazwy modułów
- * to `nav.*`, prompt dnia to `home.prompt.1…6`, nota to `home.mentor*`) —
- * nowe stringi ograniczają się do czterech kluczy `studioRail.*`.
+ * Kolejność treści: najpierw NAWIGACJA (spis modułów + panel admina),
+ * potem redakcyjne dodatki (data / prompt / nota mentora). Panel jest
+ * „głównym centrum nawigacji", więc nawigacja ma być na górze, nawet
+ * kosztem przesunięcia daty „masthead-u" w dół.
+ *
+ * Zawartość jest w 100% oparta o istniejące klucze słownika (`nav.*`,
+ * `admin.openAdminPanel`, `home.prompt.1…6`, `home.mentor*`,
+ * `studioRail.*`) — żadnych nowych stringów w JSX.
  */
 
 /** Liczba promptów dnia w słownikach (`home.prompt.1` … `home.prompt.6`). */
@@ -41,7 +54,13 @@ const MODULES: ReadonlyArray<{
   { href: '/settings', labelKey: 'nav.settings', num: '06' },
 ];
 
-function StudioPanel({ onClose }: { onClose?: () => void }) {
+function StudioPanel({
+  onClose,
+  isAdmin,
+}: {
+  onClose?: () => void;
+  isAdmin: boolean;
+}) {
   const { t, language } = useI18n();
   const path = usePathname();
   const [today, setToday] = useState<Date | null>(null);
@@ -66,6 +85,8 @@ function StudioPanel({ onClose }: { onClose?: () => void }) {
   // psułoby hydratację i „skakało" przy każdej nawigacji.
   const promptIndex = today ? ((today.getDate() - 1) % PROMPT_COUNT) + 1 : 1;
   const promptKey = `home.prompt.${promptIndex}` as TranslationKey;
+
+  const adminActive = path?.startsWith('/admin');
 
   return (
     <>
@@ -97,22 +118,7 @@ function StudioPanel({ onClose }: { onClose?: () => void }) {
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3">
-        {/* --- Plakietka z datą („masthead" zeszytu) --------------------- */}
-        <div className="flex items-end gap-2.5">
-          <span className="display-numeral">{day}</span>
-          <span className="min-w-0 pb-0.5">
-            <span className="block truncate font-serif text-[15px] leading-tight text-ink">
-              {month}
-            </span>
-            <span className="block truncate font-mono text-[9px] uppercase tracking-[0.2em] text-ink-muted">
-              {weekday}
-            </span>
-          </span>
-        </div>
-
-        <span className="hairline my-3" />
-
-        {/* --- Spis modułów (spis treści zeszytu) ------------------------ */}
+        {/* --- Spis modułów (główna nawigacja) --------------------------- */}
         <span className="stamp-frame mb-2 text-ink-muted">
           {t('studioRail.modulesTitle')}
         </span>
@@ -148,8 +154,56 @@ function StudioPanel({ onClose }: { onClose?: () => void }) {
                 </li>
               );
             })}
+
+            {/* Panel admina dokładamy TYLKO adminowi. Wcześniej ikona
+                admina była w headerze od `sm` — na telefonie nie było
+                żadnej drogi do /admin. Tu jest zawsze dostępne. */}
+            {isAdmin && (
+              <li>
+                <Link
+                  href="/admin"
+                  aria-current={adminActive ? 'page' : undefined}
+                  className={[
+                    'group flex items-baseline gap-2 rounded-lg px-1 py-1 transition',
+                    adminActive
+                      ? 'text-ink'
+                      : 'text-ink-muted hover:text-ink',
+                  ].join(' ')}
+                >
+                  <span
+                    className={[
+                      'font-mono text-[10px] leading-none',
+                      adminActive
+                        ? 'text-primary'
+                        : 'text-ink-muted/50 group-hover:text-primary/80',
+                    ].join(' ')}
+                  >
+                    ★
+                  </span>
+                  <span className="truncate text-[12px]">
+                    {t('admin.openAdminPanel')}
+                  </span>
+                  <span aria-hidden className="leader" />
+                </Link>
+              </li>
+            )}
           </ul>
         </nav>
+
+        <span className="hairline my-3" />
+
+        {/* --- Plakietka z datą („masthead" zeszytu) -------------------- */}
+        <div className="flex items-end gap-2.5">
+          <span className="display-numeral">{day}</span>
+          <span className="min-w-0 pb-0.5">
+            <span className="block truncate font-serif text-[15px] leading-tight text-ink">
+              {month}
+            </span>
+            <span className="block truncate font-mono text-[9px] uppercase tracking-[0.2em] text-ink-muted">
+              {weekday}
+            </span>
+          </span>
+        </div>
 
         <span className="hairline my-3" />
 
@@ -180,6 +234,7 @@ function StudioPanel({ onClose }: { onClose?: () => void }) {
 
 export function StudioRail() {
   const { t } = useI18n();
+  const { isAdmin } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -208,19 +263,24 @@ export function StudioRail() {
     <>
       {/* Desktop: stały panel po lewej od breakpointu xl (>=1280 px).
           Szerokość 15rem + `left-3` = 15.75rem, czyli mieści się w 16rem
-          pasa rezerwowanego przez `xl:px-64` — symetria z `FriendsRail`. */}
-      <aside className="fixed bottom-[5.5rem] left-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
-        <StudioPanel />
+          pasa rezerwowanego przez `xl:px-64` — symetria z `FriendsRail`.
+          `bottom-3` — dolna krawędź zrównana z prawym panelem
+          (`FriendsRail` ma identyczne `bottom-3`); po likwidacji dolnego
+          doku panel może zejść niżej niż dawne `bottom-[5.5rem]`. */}
+      <aside className="fixed bottom-3 left-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
+        <StudioPanel isAdmin={isAdmin} />
       </aside>
 
-      {/* Poniżej xl: karta-ikona otwierająca szufladkę z lewej. */}
+      {/* Poniżej xl: karta-ikona otwierająca szufladkę z lewej.
+          `safe-area-fab` liczy `bottom` od bezpiecznej krawędzi ekranu,
+          więc FAB nie wjeżdża pod pasek gestów iOS. */}
       {!hideFab && (
         <button
           type="button"
           onClick={() => setOpen(true)}
           aria-label={t('studioRail.open')}
           title={t('studioRail.open')}
-          className="fixed bottom-20 left-3 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
+          className="safe-area-fab fixed left-3 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
         >
           <Feather size={16} strokeWidth={1.75} />
         </button>
@@ -236,8 +296,14 @@ export function StudioRail() {
               onClick={() => setOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
-            <aside className="rail-in relative flex h-full w-full max-w-xs flex-col border-r border-line bg-canvas shadow-2xl">
-              <StudioPanel onClose={() => setOpen(false)} />
+            {/* `safe-area-drawer` dokłada padding-top / padding-bottom od
+                krawędzi bezpiecznej — bez tego nagłówek panelu wjeżdżałby
+                pod notch, a dolna krawędź listy pod pasek gestów. */}
+            <aside className="safe-area-drawer rail-in relative flex h-full w-full max-w-xs flex-col border-r border-line bg-canvas shadow-2xl">
+              <StudioPanel
+                isAdmin={isAdmin}
+                onClose={() => setOpen(false)}
+              />
             </aside>
           </div>,
           document.body

@@ -1,10 +1,15 @@
 'use client';
 
-const VERSION = '1.1';
+/**
+ * Wersja UI — MUSI być spójna z `VERSION` w `src/components/nav.tsx`
+ * (tam pokazywana jako `(1.3v)` od `lg`, tutaj jako `01 · 1.3 · ROK`).
+ * Patrz CLAUDE.md, sekcja „Wersja aplikacji w UI”.
+ */
+const VERSION = '1.3';
 
 /**
  * Stopka redakcyjna na dole `<main>` — wypełnia puste pole między treścią
- * strony a dolnym paskiem nawigacji. Numer zeszytu · wersja · rok.
+ * strony a krawędzią bezpieczną. Numer zeszytu · wersja · rok.
  *
  * Cała treść jest celowo CZYSTO NUMERYCZNA (i `aria-hidden`), więc nie
  * wymaga kluczy i18n — nie ma tu nic do przetłumaczenia. Zgodnie z CLAUDE.md

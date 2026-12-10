@@ -102,20 +102,28 @@ body::after {
 
 /* === Safe area (notch / pasek gestów) ==================================
  *
- * Te trzy klasy są JEDYNYM właścicielem paddingu w osi pionowej na swoich
- * elementach. Reguły są CELOWO poza `@layer`, bo w Tailwindzie v4 warstwa
- * utilities wygrywa z warstwą components — a tu chcemy odwrotnie: klasa
- * safe-area ma bić każdy przypadkowy `pt-*`/`pb-*`, który mógłby ktoś
- * dopisać w JSX-ie. Jeżeli w komponencie zobaczysz `pt-20` obok
- * `safe-area-main`, to `pt-20` NIE zadziała — i to jest zamierzone.
+ * Te klasy są JEDYNYM właścicielem paddingu / pozycji w osi pionowej na
+ * swoich elementach. Reguły są CELOWO poza `@layer`, bo w Tailwindzie v4
+ * warstwa utilities wygrywa z warstwą components — a tu chcemy odwrotnie:
+ * klasa safe-area ma bić każdy przypadkowy `pt-*`/`pb-*`/`bottom-*`, który
+ * mógłby ktoś dopisać w JSX-ie. Jeżeli w komponencie zobaczysz `pt-20`
+ * obok `safe-area-main`, to `pt-20` NIE zadziała — i to jest zamierzone.
  *
- * Wartości odtwarzają wcześniejsze ręczne paddingi:
- *   <main>    — `pt-20 pb-32 px-4 sm:px-6`  (5rem / 8rem / 1rem / 1.5rem)
- *   <header>  — brak, safe-area-inset-top wystarcza (h-14 i tak odstaje)
- *   <nav>     — tylko safe-area-inset-bottom (padding wewnętrzny robi już
- *                warstwa z tłem w nav.tsx)
- * Dodatkowo `env(safe-area-inset-*)` przesuwa punkt odniesienia do
- * BEZPIECZNEJ krawędzi, więc nic nie wjeżdża pod notch ani pod pasek gestów.
+ * Zestaw klas (po likwidacji dolnego doku `<nav>`):
+ *   • `.safe-area-header` — górny pasek aplikacji (nav.tsx),
+ *   • `.safe-area-main`   — główna treść (layout.tsx) — teraz BEZ doku
+ *     do obudowania, stąd mniejszy padding dolny (4rem zamiast 8rem),
+ *   • `.safe-area-fab`    — FAB-y (Pracownia, Znajomi) — kotwiczone do
+ *     bezpiecznej krawędzi dolnej,
+ *   • `.safe-area-drawer` — szufladki mobilne (Pracownia, Znajomi) — żeby
+ *     nagłówek nie wjeżdżał pod notch, a lista pod pasek gestów.
+ *
+ * Wartości orientacyjne:
+ *   <main>    — `pt-20 pb-16 px-4 sm:px-6` (5rem / 4rem / 1rem / 1.5rem)
+ *   <header>  — brak paddingu własnego, safe-area-inset-top wystarcza
+ *                (h-14 i tak odstaje)
+ *   FAB-y     — `bottom: env(safe-area-inset-bottom) + 1rem`
+ *   szufladki — `padding-top`/`padding-bottom`: env(safe-area-inset-*)
  *
  * `env(..., 0px)` — drugi argument to fallback dla przeglądarek, które
  * nie znają `env()`; bez niego reguła byłaby w całości odrzucona.
@@ -127,7 +135,7 @@ body::after {
 
 .safe-area-main {
   padding-top: calc(env(safe-area-inset-top, 0px) + 5rem);
-  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8rem);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4rem);
   padding-left: 1rem;
   padding-right: 1rem;
 }
@@ -139,7 +147,12 @@ body::after {
   }
 }
 
-.safe-area-nav {
+.safe-area-fab {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+
+.safe-area-drawer {
+  padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 

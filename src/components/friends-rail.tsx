@@ -370,19 +370,24 @@ export function FriendsRail() {
   return (
     <>
       {/* Desktop: stały panel po prawej od breakpointu xl (>=1280 px).
-          Layout (layout.tsx) rezerwuje `xl:pr-64`, więc treść się nie nachodzi. */}
-      <aside className="fixed bottom-[5.5rem] right-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
+          Layout (layout.tsx) rezerwuje `xl:px-64`, więc treść się nie
+          nachodzi. `bottom-3` — dolna krawędź zrównana z lewym panelem
+          (`StudioRail` ma identyczne `bottom-3`); po likwidacji dolnego
+          doku panel może zejść niżej niż dawne `bottom-[5.5rem]`. */}
+      <aside className="fixed bottom-3 right-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
         {panel}
       </aside>
 
-      {/* Poniżej xl: jedna karta-ikona otwierająca drawer. */}
+      {/* Poniżej xl: jedna karta-ikona otwierająca drawer.
+          `safe-area-fab` liczy `bottom` od bezpiecznej krawędzi ekranu,
+          więc FAB nie wjeżdża pod pasek gestów iOS. */}
       {!hideFab && (
         <button
           type="button"
           onClick={() => setDrawerOpen(true)}
           aria-label={t('friendsRail.open')}
           title={t('friendsRail.open')}
-          className="fixed bottom-20 right-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 text-xs text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
+          className="safe-area-fab fixed right-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 text-xs text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
         >
           <Users size={15} strokeWidth={1.75} />
           {friends.length > 0 && (
@@ -403,7 +408,8 @@ export function FriendsRail() {
               onClick={() => setDrawerOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
-            <aside className="relative flex h-full w-full max-w-xs flex-col border-l border-line bg-canvas shadow-2xl">
+            {/* `safe-area-drawer` — notch u góry, home indicator u dołu. */}
+            <aside className="safe-area-drawer relative flex h-full w-full max-w-xs flex-col border-l border-line bg-canvas shadow-2xl">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div>
                   <p className="font-serif text-lg text-ink">

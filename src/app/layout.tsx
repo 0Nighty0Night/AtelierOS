@@ -203,32 +203,36 @@ export default async function RootLayout({
                 */}
                 <Nav />
                 {/*
-                  Lewy panel „Pracownia" — desktop: stały pasek w lewym pasie
-                  rezerwacji, mobile: FAB + szufladka z lewej. Lustrzane
-                  odbicie `FriendsRail` (który montuje się w środku `<Nav />`).
-                  Panel jest `fixed`, więc kolejność w drzewie nie wpływa na
-                  layout treści.
+                  Lewy panel „Pracownia" — GŁÓWNE centrum nawigacji w aplikacji
+                  (dolny dok `<nav>` został usunięty). Desktop: stały pasek
+                  w lewym pasie rezerwacji, mobile: FAB + szufladka z lewej.
+                  Lustrzane odbicie `FriendsRail` (który montuje się w środku
+                  `<Nav />`). Panel jest `fixed`, więc kolejność w drzewie nie
+                  wpływa na layout treści.
                 */}
                 <StudioRail />
                 {/* WYŚRODKOWANIE UI
                     ─────────────────
                     `FriendsRail` (prawy panel znajomych) i `StudioRail`
-                    (lewy panel pracowni) są `fixed` i od breakpointu `xl`
-                    zajmują po ok. 16rem przy krawędziach. Rezerwujemy ten
-                    pas SYMETRYCZNIE (`xl:px-64`), żeby `mx-auto` centrował
-                    treść względem OSI VIEWPORTU, a nie względem obszaru
-                    „viewport − dock".
+                    (lewy panel pracowni — główna nawigacja) są `fixed`
+                    i od breakpointu `xl` zajmują po ok. 16rem przy
+                    krawędziach. Rezerwujemy ten pas SYMETRYCZNIE
+                    (`xl:px-64`), żeby `mx-auto` centrował treść względem
+                    OSI VIEWPORTU, a nie względem obszaru
+                    „viewport − panele boczne".
 
                     Oba panele mają `left-3`/`right-3` + `w-60`, czyli
                     0.75rem + 15rem = 15.75rem — mieszczą się w 16rem pasa,
-                    więc `xl:px-64` NIE wymaga zmiany przy dodaniu lewego
-                    panelu. Symetria zostaje zachowana.
+                    więc `xl:px-64` NIE wymaga zmiany przy dodawaniu /
+                    odejmowaniu paneli. Symetria zostaje zachowana.
 
                     Identyczna rezerwacja (`xl:px-64`) musi siedzieć na:
                       • <main>             — tutaj,
-                      • górnym <header>    — patrz components/nav.tsx,
-                      • dolnym <nav>       — patrz components/nav.tsx.
-                    Dzięki temu wszystkie trzy warstwy mają jedną wspólną oś. */}
+                      • górnym <header>    — patrz components/nav.tsx.
+                    To DWIE warstwy — dolne `<nav>` zostało zlikwidowane,
+                    więc trzeci punkt rezerwacji (dawniej w components/
+                    nav.tsx na dolnym pasku) już nie istnieje. Dzięki temu
+                    obie warstwy mają jedną wspólną oś z treścią. */}
                 <div className="w-full xl:px-64">
                   {/*
                     `safe-area-main` (globals.css) zastępuje dawne
@@ -238,10 +242,10 @@ export default async function RootLayout({
                     właścicielem paddingu (patrz komentarz w globals.css).
 
                     `<SeasonStamp />` siedzi WEWNĄTRZ `<main>`, po treści —
-                    dzięki temu ląduje między końcem strony a 8rem paddingu
-                    dolnym z `safe-area-main`, więc nie chowa się pod fixed
-                    `<nav>`. Numer-only i `aria-hidden`, więc nie wymaga
-                    kluczy i18n.
+                    dzięki temu ląduje między końcem strony a paddingiem
+                    dolnym z `safe-area-main` (obecnie `4rem`), więc nie
+                    chowa się pod FAB-y w lewym / prawym dolnym rogu.
+                    Numer-only i `aria-hidden`, więc nie wymaga kluczy i18n.
                   */}
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AuthGate>{children}</AuthGate>
