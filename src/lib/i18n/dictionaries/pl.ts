@@ -152,6 +152,7 @@ export const plDictionary: Dictionary = {
   'nav.profile': 'Profil',
   'nav.settings': 'Ustawienia',
   'nav.artistCard': 'Karta',
+  'nav.practice': 'Dziennik',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profil',
@@ -633,6 +634,48 @@ export const plDictionary: Dictionary = {
   'drawingProfile.goals.personalStyle': 'Własny styl',
   'drawingProfile.goals.comics': 'Komiks i narracja',
   'drawingProfile.goals.portfolio': 'Portfolio',
+
+  // ---- Dziennik praktyki (backlog #5) ----
+  'practice.module': 'Moduł · 08',
+  'practice.title': 'Dziennik praktyki',
+  'practice.subtitle':
+    'Sesje, które faktycznie narysowałeś. Paski umiejętności widzą prace — ten notes zapisuje czas, który w nie włożyłeś.',
+  'practice.new': 'Nowy wpis',
+  'practice.empty': 'Pusty notes',
+  'practice.emptyDesc':
+    'Dodaj pierwszą sesję — data, kilka minut, jedna umiejętność. Kartki zapełnią się same.',
+  'practice.loading': 'Ładuję notes…',
+  'practice.loadError': 'Nie udało się wczytać notesu.',
+  'practice.minutesThisMonth': 'minut w tym miesiącu',
+  'practice.sessionsCountOne': '1 wpis',
+  'practice.sessionsCountFew': '{n} wpisy',
+  'practice.sessionsCountMany': '{n} wpisów',
+  'practice.fields.date': 'Data',
+  'practice.fields.minutes': 'Minuty',
+  'practice.fields.skills': 'Ćwiczone umiejętności',
+  'practice.fields.mood': 'Nastrój',
+  'practice.fields.note': 'Notatka',
+  'practice.fields.notePlaceholder': 'Co ćwiczyłeś? Co Cię zaskoczyło?',
+  'practice.mood.1': 'Ciężko',
+  'practice.mood.2': 'Tak sobie',
+  'practice.mood.3': 'W porządku',
+  'practice.mood.4': 'Dobrze',
+  'practice.mood.5': 'Świetnie',
+  'practice.moodClear': 'Wyczyść nastrój',
+  'practice.save': 'Zapisz wpis',
+  'practice.saving': 'Zapisuję…',
+  'practice.saveError': 'Nie udało się zapisać wpisu.',
+  'practice.delete': 'Usuń wpis',
+  'practice.confirmDelete': 'Usunąć ten wpis? Tej operacji nie da się cofnąć.',
+  'practice.deleteError': 'Nie udało się usunąć wpisu.',
+  'practice.noNote': 'bez notatki',
+  'practice.skillsHint':
+    'Paski aktualizuje tylko mentor — notes jest Twoim własnym zapisem.',
+  'practice.errorDate': 'Wybierz prawidłową datę — nie z przyszłości.',
+  'practice.errorMinutes': 'Minuty muszą być liczbą całkowitą od 1 do 1440.',
+  'practice.errorSkills': 'Wybierz co najmniej jedną umiejętność.',
+  'practice.errorNote': 'Notatka może mieć najwyżej {max} znaków.',
+  'practice.errorMood': 'Nastrój musi być w zakresie 1–5.',
 
   // ---- Karta artysty ----
   'artistCard.title': 'Karta artysty',

@@ -158,6 +158,7 @@ const en = {
   'nav.profile': 'Profile',
   'nav.settings': 'Settings',
   'nav.artistCard': 'Card',
+  'nav.practice': 'Practice',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profile',
@@ -637,6 +638,50 @@ const en = {
   'drawingProfile.goals.personalStyle': 'Personal style',
   'drawingProfile.goals.comics': 'Comics & narrative',
   'drawingProfile.goals.portfolio': 'Portfolio',
+
+  // ---- Practice journal (backlog #5) ----
+  'practice.module': 'Module · 08',
+  'practice.title': 'Practice journal',
+  'practice.subtitle':
+    'The sessions you actually drew. Skill bars see the works — this notebook keeps the time you put into them.',
+  'practice.new': 'New entry',
+  'practice.empty': 'A blank notebook',
+  'practice.emptyDesc':
+    'Add your first session — a date, a few minutes, one skill. The pages fill themselves in.',
+  'practice.loading': 'Loading the notebook…',
+  'practice.loadError': 'Could not load the notebook.',
+  'practice.minutesThisMonth': 'minutes this month',
+  'practice.sessionsCountOne': '1 entry',
+  'practice.sessionsCountFew': '{n} entries',
+  'practice.sessionsCountMany': '{n} entries',
+  'practice.fields.date': 'Date',
+  'practice.fields.minutes': 'Minutes',
+  'practice.fields.skills': 'Skills practised',
+  'practice.fields.mood': 'Mood',
+  'practice.fields.note': 'Note',
+  'practice.fields.notePlaceholder':
+    'What did you practise? What surprised you?',
+  'practice.mood.1': 'Rough',
+  'practice.mood.2': 'Meh',
+  'practice.mood.3': 'Okay',
+  'practice.mood.4': 'Good',
+  'practice.mood.5': 'Great',
+  'practice.moodClear': 'Clear the mood',
+  'practice.save': 'Save entry',
+  'practice.saving': 'Saving…',
+  'practice.saveError': 'Could not save the entry.',
+  'practice.delete': 'Delete entry',
+  'practice.confirmDelete': 'Delete this entry? This cannot be undone.',
+  'practice.deleteError': 'Could not delete the entry.',
+  'practice.noNote': 'no note',
+  'practice.skillsHint':
+    'Bars are updated only by the mentor — the notebook is your own record.',
+  'practice.errorDate': 'Pick a valid date — not in the future.',
+  'practice.errorMinutes':
+    'Minutes must be a whole number between 1 and 1440.',
+  'practice.errorSkills': 'Pick at least one skill.',
+  'practice.errorNote': 'The note can have at most {max} characters.',
+  'practice.errorMood': 'Mood must be between 1 and 5.',
 
   // ---- Artist card ----
   'artistCard.title': 'Artist card',
