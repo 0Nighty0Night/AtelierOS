@@ -8,6 +8,7 @@ import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { PwaInstallButton } from '@/components/pwa-install-button';
+import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
 import {
@@ -153,6 +154,31 @@ export default async function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} min-h-screen`}
       >
+        {/*
+          Grid ryso­wania — bardzo subtelna kratka 48×48 px w tle, maskowana
+          radialnie (widoczna w centrum, gaśnie ku krawędziom). Warstwa
+          `-z-20`, czyli ZA radial-gradientem z palety (`-z-10`) i za całą
+          treścią. Celowo `opacity: 0.05` — to nie dekoracja, którą widać,
+          tylko „papier w kratkę" pod spodem, który wypełnia puste pola.
+
+          Uwaga o `mask-image`: Safari wciąż wymaga prefiksu `-webkit-`, a
+          React nie robi z tego automatu — dlatego obie właściwości muszą
+          być inline, w `style`.
+        */}
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-0 -z-20 opacity-[0.05]"
+          style={{
+            backgroundImage:
+              'linear-gradient(var(--c-line) 1px, transparent 1px), linear-gradient(90deg, var(--c-line) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+            backgroundPosition: '-1px -1px',
+            maskImage:
+              'radial-gradient(ellipse 80% 60% at center, black 30%, transparent 80%)',
+            WebkitMaskImage:
+              'radial-gradient(ellipse 80% 60% at center, black 30%, transparent 80%)',
+          }}
+        />
         <div
           aria-hidden
           className="pointer-events-none fixed inset-0 -z-10 opacity-[0.22]"
@@ -195,9 +221,16 @@ export default async function RootLayout({
                     ale od krawędzi BEZPIECZNEJ, a nie od krawędzi viewportu.
                     Nie dokładaj tu `pt-*`/`pb-*`/`px-*` — klasa jest jedynym
                     właścicielem paddingu (patrz komentarz w globals.css).
+
+                    `<SeasonStamp />` siedzi WEWNĄTRZ `<main>`, po treści —
+                    dzięki temu ląduje między końcem strony a 8rem paddingu
+                    dolnym z `safe-area-main`, więc nie chowa się pod fixed
+                    `<nav>`. Numer-only i `aria-hidden`, więc nie wymaga
+                    kluczy i18n.
                   */}
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AuthGate>{children}</AuthGate>
+                    <SeasonStamp />
                   </main>
                 </div>
               </StatusProvider>

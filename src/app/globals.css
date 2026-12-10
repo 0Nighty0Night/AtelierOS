@@ -14,6 +14,12 @@
   --font-serif: var(--font-cormorant);
 }
 
+/*
+ * Wartości `--c-*` w `:root` to WYŁĄCZNIE fallback dla SSR i pierwszej
+ * klatki przed uruchomieniem `themeScript` z layout.tsx. Rzeczywista paleta
+ * jest wstrzykiwana z `src/lib/themes.ts` — jeżeli chcesz realnie zmienić
+ * kolory motywów, edytuj tamtą mapę, nie ten plik.
+ */
 :root {
   --c-canvas: #0d0c0b;
   --c-surface: #141210;
@@ -51,6 +57,47 @@ html {
 body {
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Ligatury + kerning — drobiazg, który sprawia, że typografia przestaje
+     wyglądać jak systemowy default. */
+  font-feature-settings: 'liga' 1, 'kern' 1, 'calt' 1;
+  text-rendering: optimizeLegibility;
+}
+
+/* W Cormorancie celowo włączamy oldstyle numerals (cyfry „książkowe”,
+   z descendami — nierównymi wysokościami) — to ta cecha sprawia, że serif
+   wygląda jak skład redakcyjny, a nie jak podgląd fontu w Google Fonts. */
+.font-serif {
+  font-feature-settings: 'liga' 1, 'kern' 1, 'dlig' 1, 'onum' 1;
+}
+
+/* Mono — zawsze tabular. Etykiety, ID, timestamps muszą się wyrównywać
+   w pionie, inaczej lista „skacze”. */
+.font-mono {
+  font-feature-settings: 'tnum' 1, 'lnum' 1;
+}
+
+/* === Papier / grain =====================================================
+ *
+ * Bardzo subtelny szum proceduralny (SVG feTurbulence) na CAŁEJ powierzchni
+ * viewportu. `pointer-events: none` — nie łapie klików. `mix-blend-mode:
+ * overlay` — nie przyciemnia niczego, tylko „pudruje" płaskie kolory, żeby
+ * nie wyglądały jak render 1:1 z Figmy.
+ *
+ * Siła efektu = `opacity` (0.055). Celowo nad modalami (z-index 9999) —
+ * ziarno ma być spójne także wewnątrz portali, które React tworzy przez
+ * `createPortal(... document.body)`.
+ */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0.055;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0 0.5  0 0 0 0.85 0'/></filter><rect width='180' height='180' filter='url(%23g)'/></svg>");
+  background-size: 180px 180px;
 }
 
 /* === Safe area (notch / pasek gestów) ==================================
@@ -112,6 +159,15 @@ body {
   background: var(--c-line);
   border-radius: 999px;
   border: 2px solid var(--c-canvas);
+}
+
+/* Globalny focus-visible — jeden akcent kolorystyczny zamiast domyślnego
+   niebieskiego. Elementy z Tailwindowym `outline-none` (pola formularzy)
+   mają własną obsługę focusa i pozostają nietknięte. */
+:focus-visible {
+  outline: 2px solid var(--c-accent);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* Animacje statusu / aktywacji / dezaktywacji */
@@ -564,4 +620,161 @@ body {
   color: var(--c-ink);
   padding: 0 0.15rem;
   border-radius: 0.2rem;
+}
+
+/* === Utilities-atelier ==================================================
+ *
+ * Nowe, „ręcznie robione” klasy pomocnicze. Trzymamy je poza `@layer`, bo
+ * mają unikalne nazwy i nie kolidują z utility Tailwinda. Stosowane
+ * w Segmentach 2–4 (header, nav, karty, puste stany) oraz przez atomy
+ * z `src/components/atoms/`.
+ * ======================================================================== */
+
+/* Papierowa tekstura dla sekcji. Nadaje się na hero, na puste stany,
+   na panele kart — tam, gdzie chcesz odciąć się od jednolitego tła.
+   `mix-blend-mode: overlay` (jak globalny grain) — działa symetrycznie
+   w obu motywach, nie tylko rozjaśnia ani tylko przyciemnia. */
+.paper-section {
+  position: relative;
+}
+.paper-section::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0.1;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.4  0 0 0 0 0.4  0 0 0 0.9 0'/></filter><rect width='180' height='180' filter='url(%23g)'/></svg>");
+  background-size: 180px 180px;
+}
+
+/* Cienki rule z wygaszeniem na końcach — zamiast `border-b` do rozdzielania
+   sekcji. Działa w obu motywach, bez „obcinania” na krawędziach.
+   `display: block` — żeby działał zarówno na <hr>, jak i na <span>/<div>. */
+.hairline {
+  display: block;
+  width: 100%;
+  border: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--c-line) 30%,
+    var(--c-line) 70%,
+    transparent
+  );
+}
+
+/* Cień „atramentowy” — miękki, dwuwarstwowy, z tintem primary zamiast
+   generycznego czarnego blura. Mała wersja: karty, dropdown. Duża: modale,
+   popover paneli. */
+.ink-shadow {
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--c-ink) 3%, transparent) inset,
+    0 8px 24px -12px color-mix(in srgb, var(--c-ink) 24%, transparent),
+    0 24px 48px -32px color-mix(in srgb, var(--c-primary) 22%, transparent);
+}
+.ink-shadow-lg {
+  box-shadow:
+    0 1px 0 color-mix(in srgb, var(--c-ink) 4%, transparent) inset,
+    0 16px 40px -20px color-mix(in srgb, var(--c-ink) 28%, transparent),
+    0 40px 80px -60px color-mix(in srgb, var(--c-primary) 32%, transparent);
+}
+
+/* „Eyebrow” — mała mono-kapsuła z kreską wiodącą zamiast kropki.
+   Zastępuje ad-hoc `font-mono text-[10px] uppercase tracking-[0.2em]`,
+   który pojawia się w kilkunastu komponentach. */
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--c-ink-muted);
+}
+.eyebrow::before {
+  content: '';
+  width: 1.5rem;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+}
+
+/* Duże serifowe słowo / liczba — zacieśniony tracking, oldstyle cyfry.
+   Do nagłówków hero i „wielkich liczb” (średnia, dni serii). */
+.display-serif {
+  font-family: var(--font-cormorant), ui-serif, Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 0.92;
+  font-feature-settings: 'liga' 1, 'dlig' 1, 'onum' 1;
+}
+
+/* Odręczne podkreślenie — SVG-kreska rysowana pod tekstem. Kolor łapie
+   `currentColor` z parentu, więc można je podświetlić np. klasą
+   `text-primary` albo `text-accent`. */
+.sketch-underline {
+  position: relative;
+  display: inline-block;
+}
+.sketch-underline::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.4em;
+  height: 0.55em;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 12' preserveAspectRatio='none'><path d='M2 8 Q 40 2 80 6 T 160 4 T 198 7' stroke='currentColor' stroke-width='1.2' fill='none' stroke-linecap='round'/></svg>");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  opacity: 0.7;
+  pointer-events: none;
+  /* Celowo BEZ `color:` — dziedziczy z parentu. */
+}
+
+/* Inicjał — pierwsza litera akapitu powiększona, w serifie. Do pustych
+   stanów i dłuższych tekstów wprowadzających. */
+.drop-cap::first-letter {
+  float: left;
+  font-family: var(--font-cormorant), ui-serif, Georgia, serif;
+  font-size: 3.4em;
+  line-height: 0.85;
+  margin: 0.06em 0.15em 0 0;
+  font-weight: 500;
+  color: var(--c-primary);
+}
+
+/* Karta z ASYMETRYCZNYMI promieniami — rozbija jednolitą siatkę, którą
+   łatwo rozpoznać jako „wygenerowaną”. Hover zmienia tylko kolor ramki,
+   więc nie ma ryzyka „skakania” layoutu. */
+.card-atelier {
+  position: relative;
+  border: 1px solid var(--c-line);
+  border-radius: 0.4rem 1.1rem 0.4rem 1.1rem;
+  background: var(--c-surface);
+  transition: border-color 200ms ease;
+}
+.card-atelier:hover {
+  border-color: color-mix(in srgb, var(--c-primary) 45%, var(--c-line));
+}
+
+/* Ornament — krótkie kreski po bokach z serifową glifą w środku.
+   Do dzielenia dłuższych formularzy, do nagłówków pustych stanów. */
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-family: var(--font-cormorant), ui-serif, Georgia, serif;
+  font-size: 1.15rem;
+  color: var(--c-ink-muted);
+}
+.ornament::before,
+.ornament::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-line), transparent);
 }
