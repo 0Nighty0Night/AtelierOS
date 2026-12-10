@@ -975,6 +975,13 @@ const en = {
   'studioRail.open': 'Open the studio panel',
   'studioRail.close': 'Close the studio panel',
   'studioRail.modulesTitle': 'Modules',
+  'studioRail.timerTitle': 'Drawing session',
+  'studioRail.timerHint': '25 minutes, no phone.',
+  'studioRail.timerStart': 'Start',
+  'studioRail.timerPause': 'Pause',
+  'studioRail.timerResume': 'Resume',
+  'studioRail.timerReset': 'Reset',
+  'studioRail.timerDone': 'Session done — take a break.',
 
   // ---- Admin / moderation ----
   'admin.title': 'Administration',

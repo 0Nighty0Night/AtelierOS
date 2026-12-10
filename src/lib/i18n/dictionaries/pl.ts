@@ -971,6 +971,13 @@ export const plDictionary: Dictionary = {
   'studioRail.open': 'Otwórz panel pracowni',
   'studioRail.close': 'Zamknij panel pracowni',
   'studioRail.modulesTitle': 'Moduły',
+  'studioRail.timerTitle': 'Sesja rysowania',
+  'studioRail.timerHint': '25 minut, bez telefonu.',
+  'studioRail.timerStart': 'Start',
+  'studioRail.timerPause': 'Pauza',
+  'studioRail.timerResume': 'Wznów',
+  'studioRail.timerReset': 'Resetuj',
+  'studioRail.timerDone': 'Sesja skończona — zrób przerwę.',
 
   // ---- Admin / moderation ----
   'admin.title': 'Administracja',

@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Feather, X } from 'lucide-react';
+import { Feather, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
+import { logDrawingSession } from '@/lib/sessions-client';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 /**
@@ -27,18 +28,33 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
  *                   respektują safe-area (notch, pasek gestów) — patrz
  *                   `.safe-area-fab` i `.safe-area-drawer` w globals.css.
  *
- * Kolejność treści: najpierw NAWIGACJA (spis modułów + panel admina),
- * potem redakcyjne dodatki (data / prompt / nota mentora). Panel jest
- * „głównym centrum nawigacji", więc nawigacja ma być na górze, nawet
- * kosztem przesunięcia daty „masthead-u" w dół.
+ * Kolejność treści: NAWIGACJA najpierw (spis modułów + panel admina),
+ * potem skróty i narzędzia (szybkie akcje, sesja rysowania), a redakcyjne
+ * dodatki (data / prompt / wyzwanie / nota mentora) na końcu. Pasek jest
+ * „głównym centrum nawigacji", więc akcje służące do pracy muszą być
+ * w zasięgu oka, nawet kosztem przesunięcia daty „masthead-u" w dół.
  *
- * Zawartość jest w 100% oparta o istniejące klucze słownika (`nav.*`,
- * `admin.openAdminPanel`, `home.prompt.1…6`, `home.mentor*`,
- * `studioRail.*`) — żadnych nowych stringów w JSX.
+ * Zawartość jest w 100% oparta o klucze słownika. Sekcje „Szybkie akcje"
+ * i „Wyzwanie tygodnia" korzystają z ISTNIEJĄCYCH kluczy (`stats.*`,
+ * `home.challenge*`); nowe klucze w `dictionaries/en.ts` dodano wyłącznie
+ * dla timera sesji (`studioRail.timer*`).
+ *
+ * Sesja rysowania (timer 25 min) jest stanem podniesionym do `StudioRail`
+ * (nie `StudioPanel`) — panel renderuje się DWA RAZY (stały pasek na xl
+ * i szufladka mobilna), więc stan lokalny dałby dwa niezależne zegary.
+ * Po zakończeniu (00:00) albo przy resecie z aktywną sesją logujemy wpis
+ * do `drawing_sessions` (patrz `src/lib/sessions-client.ts`) — tylko gdy
+ * minęło co najmniej 60 s.
  */
 
 /** Liczba promptów dnia w słownikach (`home.prompt.1` … `home.prompt.6`). */
 const PROMPT_COUNT = 6;
+
+/** Długość sesji rysowania w sekundach — 25 minut, bez telefonu. */
+const SESSION_SECONDS = 25 * 60;
+
+/** Poniżej tego progu nie logujemy sesji do bazy (testowe kliknięcia). */
+const MIN_LOG_SECONDS = 60;
 
 /** Moduły w kolejności „zeszytu" — numerały zgodne z `*.module` w słowniku. */
 const MODULES: ReadonlyArray<{
@@ -54,12 +70,47 @@ const MODULES: ReadonlyArray<{
   { href: '/settings', labelKey: 'nav.settings', num: '06' },
 ];
 
+/**
+ * Skróty „szybkich akcji" — rzeczy, po które sięga się kilka razy dziennie,
+ * a które są o jedno kliknięcie dalej niż moduły. Etykiety pochodzą z
+ * istniejących kluczy `stats.action*` (te same co na pulpicie Statystyk).
+ */
+const QUICK_ACTIONS: ReadonlyArray<{
+  href: string;
+  labelKey: TranslationKey;
+}> = [
+  { href: '/chat', labelKey: 'stats.actionTask' },
+  { href: '/community/new', labelKey: 'stats.actionAddWork' },
+  { href: '/gallery', labelKey: 'stats.actionGallery' },
+];
+
+/** Stan sesji rysowania trzymany wyżej — patrz komentarz przy `StudioRail`. */
+interface SessionTimer {
+  remaining: number;
+  running: boolean;
+  onStart: () => void;
+  onPause: () => void;
+  onReset: () => void;
+}
+
+/** `MM:SS` — zawsze dwie cyfry, żeby zegar nie „skakał" szerokością. */
+function formatClock(total: number): string {
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(
+    2,
+    '0'
+  )}`;
+}
+
 function StudioPanel({
   onClose,
   isAdmin,
+  timer,
 }: {
   onClose?: () => void;
   isAdmin: boolean;
+  timer: SessionTimer;
 }) {
   const { t, language } = useI18n();
   const path = usePathname();
@@ -87,6 +138,14 @@ function StudioPanel({
   const promptKey = `home.prompt.${promptIndex}` as TranslationKey;
 
   const adminActive = path?.startsWith('/admin');
+
+  const timerActive = timer.running;
+  const timerFinished = timer.remaining === 0;
+  const timerStarted = timer.remaining < SESSION_SECONDS;
+
+  const timerStartLabel = timerStarted
+    ? t('studioRail.timerResume')
+    : t('studioRail.timerStart');
 
   return (
     <>
@@ -192,6 +251,89 @@ function StudioPanel({
 
         <span className="hairline my-3" />
 
+        {/* --- Szybkie akcje -------------------------------------------- */}
+        <span className="stamp-frame mb-2 text-ink-muted">
+          {t('stats.quickActions')}
+        </span>
+        <ul className="mt-1 space-y-0.5">
+          {QUICK_ACTIONS.map((a) => (
+            <li key={a.href}>
+              <Link
+                href={a.href}
+                className="group flex items-baseline gap-2 rounded-lg px-1 py-1 text-ink-muted transition hover:text-ink"
+              >
+                <span
+                  aria-hidden
+                  className="font-mono text-[10px] leading-none text-ink-muted/50 group-hover:text-primary/80"
+                >
+                  →
+                </span>
+                <span className="truncate text-[12px]">{t(a.labelKey)}</span>
+                <span aria-hidden className="leader" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+
+        <span className="hairline my-3" />
+
+        {/* --- Sesja rysowania (timer 25 min) --------------------------- */}
+        <span className="plate-label">{t('studioRail.timerTitle')}</span>
+        <div className="mt-1.5 flex items-center justify-between gap-2">
+          <span
+            className="font-mono text-[24px] leading-none text-ink"
+            // Zegar musi mieć stałą szerokość cyfr — inaczej przy zmianie
+            // z 09:59 na 10:00 przeskakuje o kilka pikseli.
+            style={{ fontFeatureSettings: "'tnum' 1, 'lnum' 1" }}
+          >
+            {formatClock(timer.remaining)}
+          </span>
+          <div className="flex items-center gap-1">
+            {timerActive ? (
+              <button
+                type="button"
+                onClick={timer.onPause}
+                aria-label={t('studioRail.timerPause')}
+                title={t('studioRail.timerPause')}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+              >
+                <Pause size={11} strokeWidth={2} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={timer.onStart}
+                aria-label={timerStartLabel}
+                title={timerStartLabel}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary text-white transition hover:opacity-90"
+              >
+                <Play size={11} strokeWidth={2} />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={timer.onReset}
+              aria-label={t('studioRail.timerReset')}
+              title={t('studioRail.timerReset')}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-line bg-surface-2/60 text-ink-muted transition hover:text-ink"
+            >
+              <RotateCcw size={11} strokeWidth={2} />
+            </button>
+          </div>
+        </div>
+        <p
+          className={[
+            'mt-1.5 text-[10px] leading-snug',
+            timerFinished ? 'text-primary' : 'text-ink-muted/80',
+          ].join(' ')}
+        >
+          {timerFinished
+            ? t('studioRail.timerDone')
+            : t('studioRail.timerHint')}
+        </p>
+
+        <span className="hairline my-3" />
+
         {/* --- Plakietka z datą („masthead" zeszytu) -------------------- */}
         <div className="flex items-end gap-2.5">
           <span className="display-numeral">{day}</span>
@@ -215,6 +357,28 @@ function StudioPanel({
           </p>
         </div>
 
+        {/* --- Wyzwanie tygodnia ---------------------------------------- */}
+        <div className="mt-4">
+          <span className="plate-label">{t('home.challengeEyebrow')}</span>
+          <p className="mt-1.5 font-serif text-[15px] leading-snug text-ink">
+            {t('home.challengeTitle')}
+          </p>
+          <p className="mt-1 text-[11px] leading-snug text-ink-muted">
+            {t('home.challengeBody')}
+          </p>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-ink-muted/70">
+              {t('home.challengeTag')}
+            </span>
+            <Link
+              href="/community"
+              className="font-mono text-[9px] uppercase tracking-[0.16em] text-primary transition hover:text-accent"
+            >
+              {t('home.challengeCta')} →
+            </Link>
+          </div>
+        </div>
+
         {/* --- Nota mentora ---------------------------------------------- */}
         <div className="mt-4">
           <span className="plate-label">{t('home.mentorEyebrow')}</span>
@@ -234,10 +398,70 @@ function StudioPanel({
 
 export function StudioRail() {
   const { t } = useI18n();
-  const { isAdmin } = useSession();
+  const { user, isAdmin } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  // Timer sesji rysowania trzymamy TUTAJ, nie w `StudioPanel` — panel
+  // renderuje się dwa razy (stały pasek na xl + szufladka na mobile),
+  // więc stan lokalny dałby dwa niezależne zegary rozjeżdżające się
+  // po otwarciu szufladki.
+  const [remaining, setRemaining] = useState(SESSION_SECONDS);
+  const [running, setRunning] = useState(false);
+  // `startedAt` pozwala policzyć realny czas sesji (minus pauzy) przy
+  // logowaniu wpisu do bazy. `null` = brak aktywnej sesji do zalogowania.
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!running) return;
+    const id = setInterval(() => {
+      setRemaining((r) => (r <= 1 ? 0 : r - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [running]);
+
+  // Dobicie do zera: zatrzymaj zegar, zaloguj ukończoną sesję (jeśli user
+  // jest zalogowany), wyczyść `startedAt`. `setRunning(false)` na już-fałszu
+  // to w Reakcie no-op, więc nie ma pętli.
+  useEffect(() => {
+    if (remaining !== 0) return;
+    setRunning(false);
+    if (user && startedAt) {
+      const elapsed = Math.round((Date.now() - startedAt) / 1000);
+      if (elapsed >= MIN_LOG_SECONDS) {
+        // Celowo bez `await` — nie blokujemy UI. Błąd bazy jest ignorowany
+        // (timer nie powinien się wywalać przez problem sieciowy).
+        logDrawingSession(Math.min(elapsed, SESSION_SECONDS)).catch(() => {});
+      }
+    }
+    setStartedAt(null);
+  }, [remaining, startedAt, user]);
+
+  const timer: SessionTimer = {
+    remaining,
+    running,
+    onStart: () => {
+      setRemaining((r) => (r === 0 ? SESSION_SECONDS : r));
+      if (!startedAt) setStartedAt(Date.now());
+      setRunning(true);
+    },
+    onPause: () => setRunning(false),
+    onReset: () => {
+      // Reset z aktywną sesją: zaloguj, jeśli minęło >= 60 s.
+      if (user && startedAt) {
+        const elapsed = Math.round((Date.now() - startedAt) / 1000);
+        if (elapsed >= MIN_LOG_SECONDS) {
+          logDrawingSession(Math.min(elapsed, SESSION_SECONDS)).catch(
+            () => {}
+          );
+        }
+      }
+      setRunning(false);
+      setRemaining(SESSION_SECONDS);
+      setStartedAt(null);
+    },
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -265,10 +489,9 @@ export function StudioRail() {
           Szerokość 15rem + `left-3` = 15.75rem, czyli mieści się w 16rem
           pasa rezerwowanego przez `xl:px-64` — symetria z `FriendsRail`.
           `bottom-3` — dolna krawędź zrównana z prawym panelem
-          (`FriendsRail` ma identyczne `bottom-3`); po likwidacji dolnego
-          doku panel może zejść niżej niż dawne `bottom-[5.5rem]`. */}
+          (`FriendsRail` ma identyczne `bottom-3`). */}
       <aside className="fixed bottom-3 left-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
-        <StudioPanel isAdmin={isAdmin} />
+        <StudioPanel isAdmin={isAdmin} timer={timer} />
       </aside>
 
       {/* Poniżej xl: karta-ikona otwierająca szufladkę z lewej.
@@ -302,6 +525,7 @@ export function StudioRail() {
             <aside className="safe-area-drawer rail-in relative flex h-full w-full max-w-xs flex-col border-r border-line bg-canvas shadow-2xl">
               <StudioPanel
                 isAdmin={isAdmin}
+                timer={timer}
                 onClose={() => setOpen(false)}
               />
             </aside>
