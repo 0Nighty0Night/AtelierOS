@@ -25,7 +25,7 @@ import {
   subscribeProfileUpdated,
 } from '@/lib/profile-avatar';
 
-const VERSION = '1.1v';
+const VERSION = '1.2v';
 
 const items: ReadonlyArray<{
   href: string;
@@ -94,7 +94,7 @@ export function Nav() {
           <div className="w-full xl:px-64">
             {/*
               Układ headera na telefonie (jeden rząd, bez zawijania):
-                • logo — `text-xl`, bez wersji `(1.1v)` (ta od `lg`),
+                • logo — `text-xl`, bez wersji `(1.2v)` (ta od `lg`),
                 • `StatusBadge` — wariant compact: bez prefiksu „STATUS:"
                   (szczegóły w status-badge.tsx),
                 • `SocialHub` — dwa mniejsze przyciski (h-7/w-7),

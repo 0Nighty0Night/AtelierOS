@@ -778,3 +778,101 @@ body::after {
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--c-line), transparent);
 }
+
+/* === Utilities-atelier · redakcyjne ====================================
+ *
+ * Druga warstwa po `.eyebrow` / `.card-atelier` / `.ornament`. Obsługuje
+ * lewy panel „Pracownia" (desktop) i jego szufladkę (mobile): etykietę
+ * muzealną, numerał dnia, pieczątkę modułu i kropkowany „leader" w spisach,
+ * a także animację wejścia szufladki. Wszystko poza `@layer` — unikalne
+ * nazwy, zero kolizji z utility Tailwinda.
+ * ======================================================================== */
+
+/* Etykieta muzealna — mono, wersaliki, z krótką kreską pod spodem.
+   Do podpisów pod „eksponatami": datą dnia, listą modułów, notą mentora. */
+.plate-label {
+  display: block;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.6rem;
+  line-height: 1.2;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--c-ink-muted);
+}
+.plate-label::after {
+  content: '';
+  display: block;
+  width: 1.6rem;
+  height: 1px;
+  margin-top: 0.45rem;
+  background: currentColor;
+  opacity: 0.45;
+}
+
+/* Numerał — duża cyfra w serifie, cyfry „książkowe". Do daty dnia i numeru
+   modułu. `line-height` < 1 i ujemny tracking, żeby optycznie siedział na
+   linii bazowej sąsiedniego mono-tekstu. */
+.display-numeral {
+  font-family: var(--font-cormorant), ui-serif, Georgia, serif;
+  font-weight: 500;
+  font-size: 2.6rem;
+  line-height: 0.78;
+  letter-spacing: -0.045em;
+  font-feature-settings: 'onum' 1, 'dlig' 1, 'kern' 1, 'liga' 1;
+  color: var(--c-ink);
+}
+
+/* Pieczątka — podwójna ramka (border + outline) w `currentColor`,
+   jak odbicie stempla na odwrocie rysunku. Do nagłówków spisów. */
+.stamp-frame {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.42rem;
+  border: 1px solid currentColor;
+  outline: 1px solid currentColor;
+  outline-offset: 2px;
+  border-radius: 1px;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 0.55rem;
+  line-height: 1.5;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* „Leader" — kropkowana linia wiodąca między etykietą a numerem, jak
+   w spisie treści ze składu redakcyjnego. Element musi być dzieckiem
+   flexa; `align-self: center` trzyma go w osi tekstu. */
+.leader {
+  flex: 1 1 auto;
+  align-self: center;
+  min-width: 0.75rem;
+  height: 1px;
+  background-image: linear-gradient(90deg, var(--c-line) 1px, transparent 1px);
+  background-size: 5px 1px;
+  opacity: 0.75;
+}
+
+/* Wejście szufladki „Pracowni" (mobile). Animujemy tylko `opacity`
+   i `transform` — czysta kompozycja na GPU, bez przeliczania layoutu. */
+@keyframes railIn {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rail-in {
+  animation: railIn 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-in {
+    animation: none;
+  }
+}

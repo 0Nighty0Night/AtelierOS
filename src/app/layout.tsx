@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
+import { StudioRail } from '@/components/studio-rail';
 import { ThemeProvider } from '@/components/theme-provider';
 import { StatusProvider } from '@/components/status-provider';
 import { SessionProvider } from '@/components/session-provider';
@@ -201,13 +202,27 @@ export default async function RootLayout({
                   `<StatusDim />` i import.
                 */}
                 <Nav />
+                {/*
+                  Lewy panel „Pracownia" — desktop: stały pasek w lewym pasie
+                  rezerwacji, mobile: FAB + szufladka z lewej. Lustrzane
+                  odbicie `FriendsRail` (który montuje się w środku `<Nav />`).
+                  Panel jest `fixed`, więc kolejność w drzewie nie wpływa na
+                  layout treści.
+                */}
+                <StudioRail />
                 {/* WYŚRODKOWANIE UI
                     ─────────────────
-                    `FriendsRail` (prawy panel znajomych) jest `fixed` i od
-                    breakpointu `xl` zajmuje ok. 16rem szerokości przy prawej
-                    krawędzi. Rezerwujemy ten pas SYMETRYCZNIE (`xl:px-64`),
-                    żeby `mx-auto` centrował treść względem OSI VIEWPORTU,
-                    a nie względem obszaru „viewport − dock".
+                    `FriendsRail` (prawy panel znajomych) i `StudioRail`
+                    (lewy panel pracowni) są `fixed` i od breakpointu `xl`
+                    zajmują po ok. 16rem przy krawędziach. Rezerwujemy ten
+                    pas SYMETRYCZNIE (`xl:px-64`), żeby `mx-auto` centrował
+                    treść względem OSI VIEWPORTU, a nie względem obszaru
+                    „viewport − dock".
+
+                    Oba panele mają `left-3`/`right-3` + `w-60`, czyli
+                    0.75rem + 15rem = 15.75rem — mieszczą się w 16rem pasa,
+                    więc `xl:px-64` NIE wymaga zmiany przy dodaniu lewego
+                    panelu. Symetria zostaje zachowana.
 
                     Identyczna rezerwacja (`xl:px-64`) musi siedzieć na:
                       • <main>             — tutaj,

@@ -93,6 +93,38 @@ export const THEMES: ThemePreset[] = [
     primary: '#c47a31',
     accent: '#a0416b',
   },
+  {
+    id: 'verdigris',
+    name: 'Verdigris',
+    description: 'patyna miedzi i rdza',
+    mode: 'dark',
+    // Patyna na dachówce (zimna zieleń, wyraźnie zgaszona) + rdza po drugiej
+    // stronie koła barw. Para jest komplementarna, więc nie zlewa się w jedno
+    // „zielone ciemno" — to najczęstszy błąd palet monochromatycznych.
+    primary: '#3f6f63',
+    accent: '#c07a45',
+  },
+  {
+    id: 'inkwash',
+    name: 'Ink Wash',
+    description: 'tusz sumi na ryżowym papierze',
+    mode: 'light',
+    // Stalowy grafit tuszu (lekko błękitny, nigdy czarny) + persymona jako
+    // jedyny ciepły akcent. Paper pozostaje kością słoniową z `resolveTokens`.
+    primary: '#4a5560',
+    accent: '#b5562f',
+  },
+  {
+    id: 'oxblood',
+    name: 'Oxblood',
+    description: 'wino i stary łupek',
+    mode: 'dark',
+    // Okładka z tłoczonego wina + przygaszony łupek. Akcent jest CHŁODNY —
+    // ciepły złoty zrobiłby z tego klasyczną „restauracyjną" parę czerwień
+    // + złoto i całość wyglądałaby jak menu, nie jak pracownia.
+    primary: '#6e2f38',
+    accent: '#7d93ab',
+  },
 ];
 
 export interface CustomThemeStored {
