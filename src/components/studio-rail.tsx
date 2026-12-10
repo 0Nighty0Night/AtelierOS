@@ -81,7 +81,15 @@ const SESSION_SECONDS = 25 * 60;
 /** Poniżej tego progu nie logujemy sesji do bazy (testowe kliknięcia). */
 const MIN_LOG_SECONDS = 60;
 
-/** Moduły w kolejności „zeszytu" — numerały zgodne z `*.module` w słowniku. */
+/**
+ * Moduły w kolejności „zeszytu" — numerały zgodne z `*.module` w słowniku.
+ *
+ * Moduł `07` (Admin) renderuje się OSOBNO, jako `★`, i tylko adminom —
+ * patrz niżej (`isAdmin && …`). Dlatego w tablicy jest luka: 01…06, potem
+ * od razu `08` (Dziennik praktyki, dodany w ramach #5). To celowe —
+ * numerały mają odpowiadać `practice.module` / `admin.module` w i18n,
+ * a nie kolejności renderowania.
+ */
 const MODULES: ReadonlyArray<{
   href: string;
   labelKey: TranslationKey;
@@ -93,6 +101,9 @@ const MODULES: ReadonlyArray<{
   { href: '/gallery', labelKey: 'nav.gallery', num: '04' },
   { href: '/profile', labelKey: 'nav.profile', num: '05' },
   { href: '/settings', labelKey: 'nav.settings', num: '06' },
+  // #5 z BACKLOG.md — dziennik praktyki. Wchodzi po `06`, bo admin (`07`)
+  // renderuje się osobno jako `★` (patrz komentarz przy `MODULES`).
+  { href: '/practice', labelKey: 'nav.practice', num: '08' },
 ];
 
 /**
