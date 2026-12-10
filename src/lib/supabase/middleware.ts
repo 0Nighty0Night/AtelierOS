@@ -39,15 +39,20 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // UWAGA: lista public MUSI być zsynchronizowana z PUBLIC_PREFIXES
-  // w src/components/auth-gate.tsx. Jeśli rozjedziesz je — jeden z dwóch
-  // strażników przekieruje użytkownika mimo drugiego, a objawem będzie
-  // „klikam link i nic się nie dzieje”.
+  // i PUBLIC_EXACT w src/components/auth-gate.tsx. Jeśli rozjedziesz je —
+  // jeden z dwóch strażników przekieruje użytkownika mimo drugiego,
+  // a objawem będzie „klikam link i nic się nie dzieje”.
   //
+  //   /               — publiczny, redakcyjny landing (papier i atrament).
+  //                     MUSI być dopasowany dokładnie (===), a nie
+  //                     prefiksem: `startsWith('/')` pasuje do każdej
+  //                     ścieżki aplikacji i odblokowałoby cały panel.
   //   /forgot-password — publiczny formularz resetu (link z ekranu logowania)
   //   /reset-password  — ląduje tu link z maila (token_hash=…&type=recovery)
   //   /privacy         — polityka prywatności (RODO, musi być przed rejestracją)
   //   /terms           — regulamin (RODO, musi być przed rejestracją)
   const isPublic =
+    pathname === '/' ||
     pathname.startsWith('/login') ||
     pathname.startsWith('/register') ||
     pathname.startsWith('/forgot-password') ||

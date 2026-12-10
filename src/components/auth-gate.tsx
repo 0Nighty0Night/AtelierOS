@@ -22,6 +22,14 @@ const PUBLIC_PREFIXES = [
   '/auth',
 ];
 
+// Ścieżki publiczne, które MUSZĄ być dopasowane dokładnie (`===`), a nie
+// prefiksem. `/` jako prefiks `startsWith('/')` pasuje do KAŻDEJ ścieżki
+// aplikacji, więc dopisanie go do `PUBLIC_PREFIXES` odblokowałoby cały
+// panel. Tu chodzi wyłącznie o redakcyjny landing pod `/`.
+//
+// Reguła musi być identyczna w `src/lib/supabase/middleware.ts`.
+const PUBLIC_EXACT = ['/'];
+
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading } = useSession();
   const { t } = useI18n();
@@ -29,7 +37,9 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
   const router = useRouter();
 
   const isPublic =
-    !!pathname && PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+    !!pathname &&
+    (PUBLIC_EXACT.includes(pathname) ||
+      PUBLIC_PREFIXES.some((p) => pathname.startsWith(p)));
 
   useEffect(() => {
     if (loading) return;
