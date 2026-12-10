@@ -1128,22 +1128,33 @@ export function SocialHub() {
   return (
     <>
       {/*
-        Dwa przyciski w headerze są responsywne:
-          • < sm  — h-7/w-7, licznik h-3.5 i `text-[8px]`,
-          • ≥ sm  — dotychczasowe h-8/w-8 i licznik h-4.
+        Dwa przyciski w headerze — styl „stempel" zamiast pigułki:
+          • `rounded-[5px]` — kwadrat z lekkim zaokrągleniem zamiast pełnego
+            okręgu. Wizualnie lżejsze i mniej „app store"-owe,
+          • `border-line/50 bg-surface/40` — ramka cieńsza i mniej kryjąca;
+            ikona nie ucieka w tło, ale też nie krzyczy jak kafelek,
+          • < sm  — h-7/w-7, liczniki h-3 i `text-[8px]`,
+          • ≥ sm  — h-8/w-8 i liczniki h-3.5.
         Dzięki temu na telefonie oba mieszczą się obok `StatusBadge`,
         awatara i wylogowania w jednej linii (patrz nav.tsx).
+
+        Licznik ma teraz `ring-2 ring-canvas` — efekt wybitej pieczątki:
+        mała pigmentowa kropka odcina się od tła przycisku tak, jakby
+        była wycięta w papierze, zamiast rozlewać się z podłożem.
       */}
       <button
         type="button"
         onClick={openNotifications}
         aria-label={t('a11y.notifications')}
         title={t('a11y.notifications')}
-        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
+        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-line/50 bg-surface/40 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
       >
         <Bell size={14} strokeWidth={1.75} />
         {unreadTotal > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-accent px-1 font-mono text-[8px] leading-none text-white sm:h-4 sm:min-w-4 sm:text-[9px]">
+          <span
+            className="absolute -right-0.5 -top-0.5 flex h-3 min-w-3 items-center justify-center rounded-full px-0.5 font-mono text-[8px] leading-none text-white ring-2 ring-canvas sm:h-3.5 sm:min-w-3.5 sm:text-[9px]"
+            style={{ background: 'var(--c-accent)' }}
+          >
             {unreadTotal > 9 ? '9+' : unreadTotal}
           </span>
         )}
@@ -1154,11 +1165,14 @@ export function SocialHub() {
         onClick={toggleChat}
         aria-label={t('a11y.messages')}
         title={t('a11y.messages')}
-        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
+        className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[5px] border border-line/50 bg-surface/40 text-ink-muted transition hover:border-primary/40 hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
       >
         <MessageSquare size={14} strokeWidth={1.75} />
         {unreadMessages > 0 && (
-          <span className="absolute -right-0.5 -top-0.5 flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-primary px-1 font-mono text-[8px] leading-none text-white sm:h-4 sm:min-w-4 sm:text-[9px]">
+          <span
+            className="absolute -right-0.5 -top-0.5 flex h-3 min-w-3 items-center justify-center rounded-full px-0.5 font-mono text-[8px] leading-none text-white ring-2 ring-canvas sm:h-3.5 sm:min-w-3.5 sm:text-[9px]"
+            style={{ background: 'var(--c-primary)' }}
+          >
             {unreadMessages > 9 ? '9+' : unreadMessages}
           </span>
         )}
@@ -1199,7 +1213,14 @@ export function SocialHub() {
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
             <aside className="relative flex h-full w-full max-w-sm flex-col border-l border-line bg-canvas shadow-2xl">
-              <header className="flex items-center justify-between border-b border-line px-4 py-3">
+              {/*
+                Nagłówek: hairline zamiast `border-b border-line` — kreska
+                wygasza się ku krawędziom (analogicznie do headera i dolnego
+                paska w nav.tsx po Segmentcie 2). `relative` na headerze
+                jest po to, żeby absolutnie pozycjonowana kreska siedziała
+                na dolnej krawędzi CAŁEGO pasa, a nie wewnętrznej zawartości.
+              */}
+              <header className="relative flex items-center justify-between px-4 py-3">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.25em] text-ink-muted">
                     {t('social.notifications')}
@@ -1216,6 +1237,14 @@ export function SocialHub() {
                 >
                   <X size={14} strokeWidth={2} />
                 </button>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-px"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, transparent, var(--c-line) 15%, var(--c-line) 85%, transparent)',
+                  }}
+                />
               </header>
 
               <div className="flex-1 overflow-y-auto p-3">
@@ -1407,7 +1436,13 @@ export function SocialHub() {
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
             <aside className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-canvas shadow-2xl">
-              <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+              {/*
+                Nagłówek czatu — hairline zamiast `border-b border-line`,
+                ten sam wzorzec co w panelu powiadomień i nagłówkach
+                w nav.tsx. `relative` na headerze pozwala przykleić kreskę
+                do jego dolnej krawędzi.
+              */}
+              <header className="relative flex items-center justify-between gap-2 px-4 py-3">
                 {inThread ? (
                   <div className="flex min-w-0 items-center gap-2">
                     <button
@@ -1483,6 +1518,14 @@ export function SocialHub() {
                     <X size={14} strokeWidth={2} />
                   </button>
                 </div>
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-px"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, transparent, var(--c-line) 15%, var(--c-line) 85%, transparent)',
+                  }}
+                />
               </header>
 
               {/* ----- LISTA ROZMÓW / GRUP ----- */}
@@ -1603,8 +1646,14 @@ export function SocialHub() {
                                   <span className="font-mono text-[10px] text-ink-muted">
                                     {timeAgo(c.lastAt, language)}
                                   </span>
+                                  {/*
+                                    Licznik nieprzeczytanych — kontur zamiast
+                                    pełnego wypełnienia `bg-primary`. Czyta
+                                    się jak adnotacja piórem („+3") zamiast
+                                    jak badge z frameworka UI.
+                                  */}
                                   {c.unread > 0 && (
-                                    <span className="rounded-full bg-primary px-1.5 font-mono text-[10px] leading-4 text-white">
+                                    <span className="rounded-full border border-primary/50 px-1.5 font-mono text-[10px] leading-4 text-primary">
                                       {c.unread}
                                     </span>
                                   )}
@@ -1799,13 +1848,27 @@ export function SocialHub() {
                     })}
                   </div>
 
+                  {/*
+                    Composer 1:1. `border-t border-line` zastąpione hairline
+                    (gradient + wygaszenie na krawędziach). Kreska siedzi na
+                    `top-0` wewnątrz formularza — dolna krawędź wątku ją
+                    „podcina" od góry, więc nie koliduje ze scrollbarem.
+                  */}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       submitMessage();
                     }}
-                    className="border-t border-line p-2"
+                    className="relative p-2"
                   >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px"
+                      style={{
+                        background:
+                          'linear-gradient(90deg, transparent, var(--c-line) 15%, var(--c-line) 85%, transparent)',
+                      }}
+                    />
                     {attachment && (
                       <div className="mb-2 flex items-start gap-2">
                         <div className="relative">
@@ -2043,13 +2106,22 @@ export function SocialHub() {
                     })}
                   </div>
 
+                  {/* Composer grupowy — ten sam hairline co w 1:1. */}
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
                       submitMessage();
                     }}
-                    className="border-t border-line p-2"
+                    className="relative p-2"
                   >
+                    <span
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-0 h-px"
+                      style={{
+                        background:
+                          'linear-gradient(90deg, transparent, var(--c-line) 15%, var(--c-line) 85%, transparent)',
+                      }}
+                    />
                     {attachment && (
                       <div className="mb-2 flex items-start gap-2">
                         <div className="relative">
