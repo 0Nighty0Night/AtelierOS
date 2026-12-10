@@ -370,11 +370,12 @@ export function FriendsRail() {
   return (
     <>
       {/* Desktop: stały panel po prawej od breakpointu xl (>=1280 px).
-          Layout (layout.tsx) rezerwuje `xl:px-64`, więc treść się nie
-          nachodzi. `bottom-3` — dolna krawędź zrównana z lewym panelem
-          (`StudioRail` ma identyczne `bottom-3`); po likwidacji dolnego
-          doku panel może zejść niżej niż dawne `bottom-[5.5rem]`. */}
-      <aside className="fixed bottom-3 right-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
+          Layout (layout.tsx) rezerwuje `xl:px-72` (18rem pasa), a panel ma
+          16rem + `right-3` (16.75rem), więc treść się nie nachodzi i zostaje
+          1.25rem oddechu między panelem a kolumną. `bottom-3` — dolna
+          krawędź zrównana z lewym panelem (`StudioRail` ma identyczne
+          `bottom-3`). */}
+      <aside className="fixed bottom-3 right-3 top-[4.75rem] z-40 hidden w-64 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
         {panel}
       </aside>
 

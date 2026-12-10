@@ -217,23 +217,24 @@ export default async function RootLayout({
                     (lewy panel pracowni — główna nawigacja) są `fixed`
                     i od breakpointu `xl` zajmują po ok. 16rem przy
                     krawędziach. Rezerwujemy ten pas SYMETRYCZNIE
-                    (`xl:px-64`), żeby `mx-auto` centrował treść względem
-                    OSI VIEWPORTU, a nie względem obszaru
+                    (`xl:px-72` = 18rem), żeby `mx-auto` centrował treść
+                    względem OSI VIEWPORTU, a nie względem obszaru
                     „viewport − panele boczne".
 
-                    Oba panele mają `left-3`/`right-3` + `w-60`, czyli
-                    0.75rem + 15rem = 15.75rem — mieszczą się w 16rem pasa,
-                    więc `xl:px-64` NIE wymaga zmiany przy dodawaniu /
-                    odejmowaniu paneli. Symetria zostaje zachowana.
+                    Oba panele mają `left-3`/`right-3` + `w-64`, czyli
+                    0.75rem + 16rem = 16.75rem — mieszczą się w 18rem pasa
+                    z zapasem 1.25rem, więc `xl:px-72` NIE wymaga zmiany
+                    przy dodawaniu / odejmowaniu paneli. Symetria zostaje
+                    zachowana.
 
-                    Identyczna rezerwacja (`xl:px-64`) musi siedzieć na:
+                    Identyczna rezerwacja (`xl:px-72`) musi siedzieć na:
                       • <main>             — tutaj,
                       • górnym <header>    — patrz components/nav.tsx.
                     To DWIE warstwy — dolne `<nav>` zostało zlikwidowane,
                     więc trzeci punkt rezerwacji (dawniej w components/
                     nav.tsx na dolnym pasku) już nie istnieje. Dzięki temu
                     obie warstwy mają jedną wspólną oś z treścią. */}
-                <div className="w-full xl:px-64">
+                <div className="w-full xl:px-72">
                   {/*
                     `safe-area-main` (globals.css) zastępuje dawne
                     `pt-20 pb-32 px-4 sm:px-6` — liczy te same odległości,

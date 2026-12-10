@@ -18,10 +18,10 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
  * widoczny na desktopie (>= xl) jako stały panel po lewej; poniżej xl
  * otwiera się jako szufladka wysuwana z lewej (FAB w lewym dolnym rogu).
  *
- * Desktop (>= xl):  stały pasek `fixed left-3 w-60`, w lewym pasie
- *                   rezerwowanym przez `xl:px-64` w layout.tsx. Szerokość
- *                   (0.75rem + 15rem = 15.75rem) mieści się w 16rem pasa,
- *                   więc NIE zmieniamy `xl:px-64` — symetria header / main
+ * Desktop (>= xl):  stały pasek `fixed left-3 w-64`, w lewym pasie
+ *                   rezerwowanym przez `xl:px-72` w layout.tsx. Szerokość
+ *                   (0.75rem + 16rem = 16.75rem) mieści się w 18rem pasa,
+ *                   więc NIE zmieniamy `xl:px-72` — symetria header / main
  *                   (i `FriendsRail` po prawej) zostaje nietknięta.
  * Mobile (< xl):    FAB w lewym dolnym rogu (lustro FAB-a znajomych)
  *                   + szufladka wysuwana z lewej. FAB i szufladka
@@ -515,11 +515,11 @@ export function StudioRail() {
   return (
     <>
       {/* Desktop: stały panel po lewej od breakpointu xl (>=1280 px).
-          Szerokość 15rem + `left-3` = 15.75rem, czyli mieści się w 16rem
-          pasa rezerwowanego przez `xl:px-64` — symetria z `FriendsRail`.
+          Szerokość 16rem + `left-3` = 16.75rem, czyli mieści się w 18rem
+          pasa rezerwowanego przez `xl:px-72` — symetria z `FriendsRail`.
           `bottom-3` — dolna krawędź zrównana z prawym panelem
           (`FriendsRail` ma identyczne `bottom-3`). */}
-      <aside className="fixed bottom-3 left-3 top-[4.75rem] z-40 hidden w-60 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
+      <aside className="fixed bottom-3 left-3 top-[4.75rem] z-40 hidden w-64 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
         <StudioPanel isAdmin={isAdmin} timer={timer} />
       </aside>
 

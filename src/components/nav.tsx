@@ -30,8 +30,8 @@ const VERSION = '1.3v';
  *
  * Header pozostaje bez zmian funkcjonalnych: logo, `StatusBadge`,
  * `SocialHub`, ikona admina (od `sm`), avatar i wylogowanie. Rezerwacja
- * `xl:px-64` MUSI zostać, bo po prawej nadal stoi `FriendsRail`,
- * a po lewej `StudioRail` — oba `fixed`, po ~16rem.
+ * `xl:px-72` MUSI zostać, bo po prawej nadal stoi `FriendsRail`,
+ * a po lewej `StudioRail` — oba `fixed`, po ~16rem (+ 0.75rem od krawędzi).
  */
 export function Nav() {
   const path = usePathname();
@@ -80,12 +80,12 @@ export function Nav() {
             poniżej niego. Nie dodawaj tu `pt-*` z Tailwinda — patrz komentarz
             przy `.safe-area-header` w globals.css. */}
         <div className="safe-area-header border-b border-line/60 bg-canvas/80 backdrop-blur-xl">
-          {/* Symetryczna rezerwacja pasa pod `StudioRail` (16rem z lewej)
-              i `FriendsRail` (16rem z prawej) — dzięki temu header centruje
+          {/* Symetryczna rezerwacja pasa pod `StudioRail` (18rem z lewej)
+              i `FriendsRail` (18rem z prawej) — dzięki temu header centruje
               się względem OSI STRONY, a nie względem obszaru
               „viewport − panele boczne”. Musi być identyczna jak w <main>
               (layout.tsx), inaczej logo rozjedzie się z treścią. */}
-          <div className="w-full xl:px-64">
+          <div className="w-full xl:px-72">
             {/*
               Układ headera na telefonie (jeden rząd, bez zawijania):
                 • logo — `text-xl`, bez wersji `(1.3v)` (ta od `lg`),
