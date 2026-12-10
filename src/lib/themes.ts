@@ -27,46 +27,71 @@ export const CUSTOM_TOKENS_KEY = 'atelier-os:custom-tokens';
 export const DEFAULT_THEME_ID = 'atelier';
 export const CUSTOM_THEME_ID = 'custom';
 
+/*
+ * Palety motywów — świadomie „malarskie", nie „systemowe".
+ *
+ * Założenia art-direction (do trzymania przy każdej przyszłej zmianie):
+ *   • Akcent NIE jest analogiczny do koloru wiodącego. Jeśli jest — motyw
+ *     zaczyna wyglądać jak domyślny preset Material/Chakra/Tailwind.
+ *   • Żaden kolor nie jest „czysty" (100% saturacji). Wszystkie pigmenty
+ *     są lekko zgaszone, jak farba rozrobiona na palecie — nie jakne
+ *     `indigo-500` wprost z dokumentacji.
+ *   • W dark modach unikamy par „granat + fiolet" (Linktree/Tailwind violet)
+ *     — to najczęstsza sygnatura palet generowanych automatycznie.
+ *   • W light modach unikamy `#ffffff` jako tła powierzchni — papier nie
+ *     jest biały; używamy kości słoniowej (`#fbf8f1` niżej).
+ */
 export const THEMES: ThemePreset[] = [
   {
     id: 'atelier',
     name: 'Atelier',
-    description: 'ochra i terakota na ciepłym papierze',
+    description: 'sepia i rdza na ciepłym papierze',
     mode: 'light',
-    primary: '#8a6a3a',
-    accent: '#c97a52',
+    // Skóra oprawy + utleniona terakota. Wcześniejsza para (#8a6a3a / #c97a52)
+    // była zbyt „google-ochrowa" — za czysta, za różowa w akcencie.
+    primary: '#7d5a34',
+    accent: '#b2603e',
   },
   {
     id: 'midnight',
     name: 'Midnight Ink',
-    description: 'stalowy błękit i fiolet nocy',
+    description: 'atrament żelazowy i sucha ochra',
     mode: 'dark',
-    primary: '#5474b8',
-    accent: '#a78bfa',
+    // Iron-gall ink (zimny, przygaszony granat) + kontrapunkt w ciepłej
+    // ochrze. Wcześniejsza para (#5474b8 + #a78bfa) to najczęstsza paleta
+    // „dark mode AI app" i trudno ją uratować — zmieniam OBIE osie.
+    primary: '#405b7f',
+    accent: '#cd8f58',
   },
   {
     id: 'sakura',
     name: 'Sakura',
-    description: 'pudrowy róż i jaśmin',
+    description: 'washi, karmin i morela',
     mode: 'light',
-    primary: '#b2596b',
-    accent: '#e39ab3',
+    // Głębszy karmin różany + morelowy akcent (japońska ceramika) zamiast
+    // dawnych landrynek (#b2596b / #e39ab3 — za dużo różu w różu).
+    primary: '#a24c60',
+    accent: '#d08a6e',
   },
   {
     id: 'forest',
     name: 'Forest',
-    description: 'mech i jasna limonka',
+    description: 'mech, porost i kora',
     mode: 'dark',
-    primary: '#597f57',
-    accent: '#b8d987',
+    // Ciemny mech + wysuszony porost (#a5b56f). Wcześniejsza limonka
+    // (#b8d987) świeciła jak highlighter i odcinała się od tła.
+    primary: '#4d6a4a',
+    accent: '#a5b56f',
   },
   {
     id: 'palette',
     name: 'Palette',
-    description: 'bursztyn i elektryczny fiolet',
+    description: 'przepalona sjena i karmin',
     mode: 'dark',
-    primary: '#c88a3e',
-    accent: '#8b6bff',
+    // „Malarska paleta": złoto-brąz + wino. Wcześniejszy elektryczny fiolet
+    // (#8b6bff) był najbardziej „wygenerowanym" kolorem w całym pliku.
+    primary: '#c47a31',
+    accent: '#a0416b',
   },
 ];
 
@@ -76,9 +101,11 @@ export interface CustomThemeStored {
   mode: ThemeMode;
 }
 
+// Domyślny własny motyw = nowa paleta Atelier — żeby wejście w „Custom"
+// nie cofało użytkownika wizualnie o krok.
 export const DEFAULT_CUSTOM_THEME: CustomThemeStored = {
-  primary: '#8a6a3a',
-  accent: '#c97a52',
+  primary: '#7d5a34',
+  accent: '#b2603e',
   mode: 'dark',
 };
 
@@ -169,6 +196,9 @@ export function resolveTokens(theme: ThemePreset): ThemeTokens {
   const { primary, accent, mode } = theme;
 
   if (mode === 'dark') {
+    // Bazowy `#0d0c0b` = ciepła czerń (nie `#0f172a`/`#09090b`). MUSI zostać
+    // spójny z `themeColor` w layout.tsx i `theme_color` w manifeście —
+    // zmiana tutaj bez tam = pasek statusu iOS/Chrome odetnie się od tła.
     const canvas = mix('#0d0c0b', primary, 0.07);
     const surface = mix(canvas, primary, 0.05);
     const surface2 = mix(canvas, primary, 0.12);
@@ -178,8 +208,11 @@ export function resolveTokens(theme: ThemePreset): ThemeTokens {
     return { canvas, surface, surface2, line, ink, inkMuted, primary, accent };
   }
 
+  // Light: baza `#f4efe5` = ciepły papier. Powierzchnia kart NIE jest czysto
+  // biała (`#ffffff`) — to najsilniejszy sygnał „wyrenderowane w Figmie".
+  // Kość słoniowa `#fbf8f1` czyta się jak karton, nie jak ekran.
   const canvas = mix('#f4efe5', primary, 0.05);
-  const surface = mix('#ffffff', primary, 0.02);
+  const surface = mix('#fbf8f1', primary, 0.025);
   const surface2 = mix(canvas, primary, 0.1);
   const line = mix(canvas, '#15110d', 0.12);
   const ink = mix('#1a1512', primary, 0.1);
