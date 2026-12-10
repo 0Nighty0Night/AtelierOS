@@ -104,6 +104,33 @@ export const plDictionary: Dictionary = {
   'home.board.item3Body': 'Nic nie ginie. Tylko zamiatamy papier.',
   'home.board.item3When': '5 dni temu',
 
+  // ---- Home: wyzwanie tygodnia (rytuał społeczności, ukłon w stronę Inktobera) ----
+  'home.challengeEyebrow': 'Wyzwanie tygodnia',
+  'home.challengeTitle': 'Tygodniowa odwaga',
+  'home.challengeBody':
+    'Jedna praktyka, podjęta razem. Narysuj, wrzuć z tagiem i zobacz, co zrobi grupa.',
+  'home.challengeWeek': 'Tydzień {n}',
+  'home.challengeTag': '#ręceWruchu',
+  'home.challengeCta': 'Dołącz do wyzwania',
+
+  // ---- Home: notatki ze studia (trzy krótkie redakcyjne fragmenty) ----
+  'home.notesEyebrow': 'Notatnik pracowni',
+  'home.notesTitle': 'Fragmenty z blatu',
+  'home.notesSubtitle':
+    'Trzy krótkie notatki ze studia — przeczytaj jedną między szkicami.',
+  'home.notes.item1Title': 'O brzydkich szkicach',
+  'home.notes.item1Body':
+    'Szkic, który Cię zawstydza, najczęściej uczy najwięcej. Nie oceniaj, zanim nie skończysz.',
+  'home.notes.item1Tag': 'praktyka',
+  'home.notes.item2Title': 'Jeden gest dziennie',
+  'home.notes.item2Body':
+    'Dłonie, stopy, linia ramienia. Jeden gest dziennie przez trzydzieści dni i linia zaczyna żyć własnym życiem.',
+  'home.notes.item2Tag': 'nawyk',
+  'home.notes.item3Title': 'Kopiuj starych mistrzów',
+  'home.notes.item3Body':
+    'Nie żeby ich dorównać — żeby poczuć, gdzie ich ręka się zawahała. Błędy w kopii są Twoje.',
+  'home.notes.item3Tag': 'studium',
+
   'home.manifestoEyebrow': 'Manifest',
   'home.manifestoTitle': 'W co wierzymy',
   'home.manifestoBody':
@@ -189,7 +216,7 @@ export const plDictionary: Dictionary = {
   'settings.modelHintGemini':
     'gemini-2.5-flash nie działa dla nowych kont Google. Jeśli widzisz błąd 404 — wybierz gemini-3.8-flash.',
   'settings.modelHintGroq':
-    'Wszystkie modele Groq obsługują obrazy. Qwen 3.8 to domyślny, Qwen 3.6 i Muse Spark Open to alternatywy.',
+    'Wszystkie modele Groq obsługują obrazy. Qwen 3.8 to domyślny, Qwen 3.6 i Muse Spark Open są alternatywami.',
   'settings.saveKey': 'Zapisz klucz',
   'settings.saveModel': 'Zapisz model',
   'settings.keySavedOk': 'Klucz zapisany ✓',
@@ -406,6 +433,13 @@ export const plDictionary: Dictionary = {
   'stats.maxRank': 'Maksymalna ranga',
   'stats.navigate': 'Przejdź do',
 
+  // ---- Stats: panel fokusu (najsłabsza / najmocniejsza umiejętność, „na sztaludze") ----
+  'stats.focusWeakest': 'Najsłabsza umiejętność',
+  'stats.focusStrongest': 'Najmocniejsza umiejętność',
+  'stats.focusBody':
+    'Radar pokazuje, gdzie praktyka zostaje z tyłu. Jeden mały krok, wybrany przez mentora.',
+  'stats.focusCta': 'Zapytaj mentora',
+
   // ---- Gallery ----
   'gallery.module': 'Moduł · 04',
   'gallery.title': 'Galeria prac',
@@ -418,6 +452,11 @@ export const plDictionary: Dictionary = {
   'gallery.noReview': 'bez opinii mentora',
   'gallery.removeAria': 'Usuń {name}',
   'gallery.showMore': 'Pokaż więcej',
+
+  // ---- Gallery: redakcyjny pasek statystyk pod headerem ----
+  'gallery.itemsCountOne': '1 praca na ścianie',
+  'gallery.itemsCountMany': '{n} prac na ścianie',
+  'gallery.reviewCount': '{n} z opinią mentora',
 
   // ---- Gallery picker ----
   'galleryPicker.title': 'Wybierz z galerii',
@@ -851,6 +890,12 @@ export const plDictionary: Dictionary = {
   'theme.forest.description': 'mech i jasna limonka',
   'theme.palette.name': 'Palette',
   'theme.palette.description': 'bursztyn i elektryczny fiolet',
+  'theme.verdigris.name': 'Verdigris',
+  'theme.verdigris.description': 'patyna miedzi i rdza',
+  'theme.inkwash.name': 'Ink Wash',
+  'theme.inkwash.description': 'tusz sumi na ryżowym papierze',
+  'theme.oxblood.name': 'Oxblood',
+  'theme.oxblood.description': 'wino i stary łupek',
   'theme.custom.name': 'Własny',
   'theme.custom.description': 'twoja własna paleta',
 
@@ -920,6 +965,12 @@ export const plDictionary: Dictionary = {
   'friendsRail.profileAria': 'Otwórz profil {name}',
   'friendsRail.thoughtNone': 'brak myśli',
   'friendsRail.refresh': 'Odśwież listę znajomych',
+
+  // ---- Studio rail (lewy panel na desktopie, szufladka na telefonie) ----
+  'studioRail.title': 'Pracownia',
+  'studioRail.open': 'Otwórz panel pracowni',
+  'studioRail.close': 'Zamknij panel pracowni',
+  'studioRail.modulesTitle': 'Moduły',
 
   // ---- Admin / moderation ----
   'admin.title': 'Administracja',

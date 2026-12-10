@@ -86,6 +86,35 @@ const BOARD_ITEMS: readonly BoardItem[] = [
   },
 ];
 
+/**
+ * Trzy krótkie notatki ze studia — redakcyjna warstwa inspiracji, w duchu
+ * obyczajów pracowni rysunkowej („brzydkie szkice", „jeden gest dziennie",
+ * „kopiuj starych mistrzów"). Treść siedzi w słowniku, tu tylko wskaźniki.
+ */
+interface StudioNote {
+  titleKey: TranslationKey;
+  bodyKey: TranslationKey;
+  tagKey: TranslationKey;
+}
+
+const STUDIO_NOTES: readonly StudioNote[] = [
+  {
+    titleKey: 'home.notes.item1Title',
+    bodyKey: 'home.notes.item1Body',
+    tagKey: 'home.notes.item1Tag',
+  },
+  {
+    titleKey: 'home.notes.item2Title',
+    bodyKey: 'home.notes.item2Body',
+    tagKey: 'home.notes.item2Tag',
+  },
+  {
+    titleKey: 'home.notes.item3Title',
+    bodyKey: 'home.notes.item3Body',
+    tagKey: 'home.notes.item3Tag',
+  },
+];
+
 /* ============================================================================
  * Helpery czasu — czysto lokalne, żeby strona „oddychała” każdego dnia bez
  * backendu. `useEffect` w komponencie pilnuje, żeby wartość pochodziła
@@ -149,6 +178,9 @@ export default function Home() {
   const promptText = t(promptKey);
   const formattedDate = formatLongDate(now, language);
   const formattedWeekday = formatWeekday(now, language);
+  // Numer tygodnia liczony z dnia roku — wyzwanie „rotuje" co dobę bez
+  // backendu i bez hydration-mismatch (bazuje na `useState(new Date())`).
+  const weekNumber = Math.max(1, Math.ceil(dayOfYear / 7));
 
   const handleCopy = useCallback(async () => {
     if (typeof navigator === 'undefined' || !navigator.clipboard) return;
@@ -300,6 +332,43 @@ export default function Home() {
       <hr className="hairline" />
 
       {/* =====================================================================
+       * WYZWANIE TYGODNIA — rytuał społeczności rysunkowej (jak Inktober,
+       * character challenge). Numer tygodnia liczony z dnia roku, więc sekcja
+       * „żyje" sama bez backendu; tag jest stałą redakcyjną.
+       * =================================================================== */}
+      <section className="paper-section relative overflow-hidden rounded-[1.6rem] border border-line bg-surface p-6 sm:p-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          <p className="eyebrow">{t('home.challengeEyebrow')}</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/80">
+            {t('home.challengeWeek', { n: weekNumber })}
+          </p>
+        </div>
+
+        <h2 className="mt-3 font-serif text-3xl tracking-tight text-ink sm:text-4xl">
+          {t('home.challengeTitle')}
+        </h2>
+
+        <p className="mt-3 max-w-xl text-base leading-relaxed text-ink-muted">
+          {t('home.challengeBody')}
+        </p>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+          <Link
+            href="/community"
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+          >
+            {t('home.challengeCta')}
+            <ArrowRight size={14} strokeWidth={2} />
+          </Link>
+          <span className="font-mono text-xs uppercase tracking-[0.2em] text-accent">
+            {t('home.challengeTag')}
+          </span>
+        </div>
+      </section>
+
+      <hr className="hairline" />
+
+      {/* =====================================================================
        * CYTAT OD MENTORA — redakcyjna pauza. Duży serif, cichy akcent.
        * =================================================================== */}
       <section className="px-2 py-2 text-center">
@@ -352,6 +421,48 @@ export default function Home() {
             </li>
           ))}
         </ul>
+      </section>
+
+      <hr className="hairline" />
+
+      {/* =====================================================================
+       * NOTATKIN PRACOWNI — trzy krótkie redakcyjne fragmenty, ukłon w stronę
+       * obyczajów art community. Numerały i tagi czytają się jak strony
+       * zeszytu („01 · practice"). Siatka 3 kolumn, każda karta to
+       * `card-atelier` — asymetryczne promienie zamiast jednolitej siatki.
+       * =================================================================== */}
+      <section>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <p className="eyebrow">{t('home.notesEyebrow')}</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">
+            {t('home.notesSubtitle')}
+          </p>
+        </div>
+        <h2 className="mt-3 font-serif text-3xl tracking-tight text-ink sm:text-4xl">
+          {t('home.notesTitle')}
+        </h2>
+
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {STUDIO_NOTES.map((note, index) => (
+            <article
+              key={note.titleKey}
+              className="card-atelier flex flex-col gap-3 p-5"
+            >
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="plate-label">{t(note.tagKey)}</span>
+                <span className="display-serif text-2xl leading-none text-ink-muted/40">
+                  {String(index + 1).padStart(2, '0')}
+                </span>
+              </div>
+              <h3 className="font-serif text-xl leading-tight text-ink">
+                {t(note.titleKey)}
+              </h3>
+              <p className="text-sm leading-relaxed text-ink-muted">
+                {t(note.bodyKey)}
+              </p>
+            </article>
+          ))}
+        </div>
       </section>
 
       <hr className="hairline" />

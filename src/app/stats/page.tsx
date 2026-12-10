@@ -333,6 +333,15 @@ export default function StatsPage() {
     [skills, t]
   );
 
+  // Najsłabsza i najmocniejsza umiejętność — używane przez sekcję fokusu
+  // („Na sztaludze"). Sortowanie po wartościach, bo radar ma tylko 6 punktów.
+  const skillsSorted = useMemo(
+    () => [...skills].sort((a, b) => a.value - b.value),
+    [skills]
+  );
+  const weakestSkill = skillsSorted[0] ?? null;
+  const strongestSkill = skillsSorted[skillsSorted.length - 1] ?? null;
+
   const lastChangeTitle = lastChange
     ? lastChange.items
         .map(
@@ -622,6 +631,73 @@ export default function StatsPage() {
           </ul>
         </div>
       </section>
+
+      {/* --- NA SZTALUDZE: najsłabsza i najmocniejsza umiejętność.
+          Liczone z `skills` (już wczytane) — zero nowych zapytań, zero
+          dodatkowych stanów. Dwa `card-atelier` (asymetryczne promienie),
+          więc sekcja czyta się jak strony zeszytu, nie jak panel SaaS. --- */}
+      {weakestSkill && strongestSkill && (
+        <section className="grid gap-3 sm:grid-cols-2">
+          <article className="card-atelier flex flex-col gap-2 p-5">
+            <span className="plate-label">{t('stats.focusWeakest')}</span>
+            <p className="mt-1 font-serif text-2xl leading-tight text-ink">
+              {t(`skill.${weakestSkill.key as SkillKey}` as TranslationKey)}
+            </p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-serif text-3xl font-medium text-accent">
+                {weakestSkill.value}
+              </span>
+              <span className="font-mono text-xs text-ink-muted">/ 100</span>
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-2">
+              <div
+                className="h-full rounded-full transition-[width] duration-700"
+                style={{
+                  width: `${weakestSkill.value}%`,
+                  background:
+                    'linear-gradient(90deg, var(--c-accent), var(--c-primary))',
+                }}
+              />
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+              {t('stats.focusBody')}
+            </p>
+            <Link
+              href="/chat"
+              className="mt-3 inline-flex w-fit items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+            >
+              <Sparkles size={13} strokeWidth={2} />
+              {t('stats.focusCta')}
+            </Link>
+          </article>
+
+          <article className="card-atelier flex flex-col gap-2 p-5">
+            <span className="plate-label">{t('stats.focusStrongest')}</span>
+            <p className="mt-1 font-serif text-2xl leading-tight text-ink">
+              {t(`skill.${strongestSkill.key as SkillKey}` as TranslationKey)}
+            </p>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="font-serif text-3xl font-medium text-primary">
+                {strongestSkill.value}
+              </span>
+              <span className="font-mono text-xs text-ink-muted">/ 100</span>
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-surface-2">
+              <div
+                className="h-full rounded-full transition-[width] duration-700"
+                style={{
+                  width: `${strongestSkill.value}%`,
+                  background:
+                    'linear-gradient(90deg, var(--c-primary), var(--c-accent))',
+                }}
+              />
+            </div>
+            <p className="mt-3 text-sm leading-relaxed text-ink-muted">
+              {t('stats.mentorNote')}
+            </p>
+          </article>
+        </section>
+      )}
 
       {/* --- Umiejętności: paski + radar pajączkowy --- */}
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">

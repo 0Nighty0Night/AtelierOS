@@ -111,6 +111,7 @@ export default function GalleryPage() {
 
   const shown = items.slice(0, visible);
   const hasMore = items.length > visible;
+  const reviewedCount = items.filter((i) => i.mentor_header).length;
 
   return (
     <div className="space-y-8">
@@ -123,6 +124,22 @@ export default function GalleryPage() {
           {t('gallery.subtitle')}
         </p>
       </header>
+
+      {/* --- Redakcyjny pasek statystyk: ile prac, ile z opinią mentora.
+          Pojawia się tylko gdy coś jest na ścianie, żeby nie dublować
+          pustego stanu poniżej. --- */}
+      {items.length > 0 && (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-y border-line/40 py-3">
+          <p className="plate-label">
+            {items.length === 1
+              ? t('gallery.itemsCountOne')
+              : t('gallery.itemsCountMany', { n: items.length })}
+          </p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/80">
+            {t('gallery.reviewCount', { n: reviewedCount })}
+          </p>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
@@ -153,7 +170,7 @@ export default function GalleryPage() {
               return (
                 <article
                   key={item.id}
-                  className="group overflow-hidden rounded-3xl border border-line bg-surface/70 backdrop-blur-sm"
+                  className="card-atelier group overflow-hidden transition hover:-translate-y-0.5"
                 >
                   <div className="relative aspect-square bg-canvas">
                     {isBroken ? (

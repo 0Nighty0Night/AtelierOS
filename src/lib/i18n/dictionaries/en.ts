@@ -110,6 +110,33 @@ const en = {
     'Nothing is lost. We are just sweeping up the paper.',
   'home.board.item3When': '5 days ago',
 
+  // ---- Home: challenge of the week (community ritual, a nod to Inktober) ----
+  'home.challengeEyebrow': 'Challenge of the week',
+  'home.challengeTitle': 'A weekly dare',
+  'home.challengeBody':
+    'One practice, taken together. Draw it, post it with the tag and see what the group does.',
+  'home.challengeWeek': 'Week {n}',
+  'home.challengeTag': '#handsinmotion',
+  'home.challengeCta': 'Join the challenge',
+
+  // ---- Home: studio notes (three short editorial fragments) ----
+  'home.notesEyebrow': 'Studio notes',
+  'home.notesTitle': 'Fragments from the desk',
+  'home.notesSubtitle':
+    'Three small notes from the studio — read one between sketches.',
+  'home.notes.item1Title': 'On ugly sketches',
+  'home.notes.item1Body':
+    'The sketch that embarrasses you is often the one that teaches the most. Keep going before you judge.',
+  'home.notes.item1Tag': 'practice',
+  'home.notes.item2Title': 'One gesture a day',
+  'home.notes.item2Body':
+    'Hands, feet, a shoulder line. One gesture a day for thirty days and the line begins to live on its own.',
+  'home.notes.item2Tag': 'habit',
+  'home.notes.item3Title': 'Copy the old masters',
+  'home.notes.item3Body':
+    'Not to match them — to feel where their hand hesitated. The mistakes in a copy are yours.',
+  'home.notes.item3Tag': 'study',
+
   'home.manifestoEyebrow': 'Manifesto',
   'home.manifestoTitle': 'What we believe',
   'home.manifestoBody':
@@ -410,6 +437,13 @@ const en = {
   'stats.maxRank': 'Max rank reached',
   'stats.navigate': 'Go to',
 
+  // ---- Stats: focus panel (weakest / strongest skill, "on the easel") ----
+  'stats.focusWeakest': 'Weakest skill',
+  'stats.focusStrongest': 'Strongest skill',
+  'stats.focusBody':
+    'The radar shows where the practice lags behind. One small push, chosen by the mentor.',
+  'stats.focusCta': 'Ask the mentor',
+
   // ---- Gallery ----
   'gallery.module': 'Module · 04',
   'gallery.title': 'Art gallery',
@@ -422,6 +456,11 @@ const en = {
   'gallery.noReview': 'no mentor review',
   'gallery.removeAria': 'Delete {name}',
   'gallery.showMore': 'Show more',
+
+  // ---- Gallery: editorial statistics strip under the header ----
+  'gallery.itemsCountOne': '1 work on the wall',
+  'gallery.itemsCountMany': '{n} works on the wall',
+  'gallery.reviewCount': '{n} with a mentor review',
 
   // ---- Gallery picker ----
   'galleryPicker.title': 'Pick from gallery',
@@ -855,6 +894,12 @@ const en = {
   'theme.forest.description': 'moss and bright lime',
   'theme.palette.name': 'Palette',
   'theme.palette.description': 'amber and electric violet',
+  'theme.verdigris.name': 'Verdigris',
+  'theme.verdigris.description': 'copper patina and rust',
+  'theme.inkwash.name': 'Ink Wash',
+  'theme.inkwash.description': 'sumi ink on rice paper',
+  'theme.oxblood.name': 'Oxblood',
+  'theme.oxblood.description': 'wine and old slate',
   'theme.custom.name': 'Custom',
   'theme.custom.description': 'your own palette',
 
@@ -924,6 +969,12 @@ const en = {
   'friendsRail.profileAria': 'Open {name} profile',
   'friendsRail.thoughtNone': 'no thought today',
   'friendsRail.refresh': 'Refresh friends',
+
+  // ---- Studio rail (left panel on desktop, drawer on mobile) ----
+  'studioRail.title': 'Studio',
+  'studioRail.open': 'Open the studio panel',
+  'studioRail.close': 'Close the studio panel',
+  'studioRail.modulesTitle': 'Modules',
 
   // ---- Admin / moderation ----
   'admin.title': 'Administration',
