@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -42,9 +42,25 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
  * Sesja rysowania (timer 25 min) jest stanem podniesionym do `StudioRail`
  * (nie `StudioPanel`) — panel renderuje się DWA RAZY (stały pasek na xl
  * i szufladka mobilna), więc stan lokalny dałby dwa niezależne zegary.
- * Po zakończeniu (00:00) albo przy resecie z aktywną sesją logujemy wpis
- * do `drawing_sessions` (patrz `src/lib/sessions-client.ts`) — tylko gdy
- * minęło co najmniej 60 s.
+ *
+ * ─── Logowanie sesji do bazy ─────────────────────────────────────────────
+ * Czas wysyłany do `drawing_sessions` liczymy jako
+ * `SESSION_SECONDS - remaining`, czyli REALNIE odliczone sekundy.
+ * NIE używamy różnicy zegarowej `Date.now() - startedAt` — wliczałaby
+ * pauzy (użytkownik mógł narysować 5 min, zrobić 30 min pauzy, kliknąć
+ * „reset" i system zalogowałby pełne 25 min). Interwał po prostu nie
+ * tyka, gdy `running === false`, więc `remaining` jest jedynym źródłem
+ * prawdy o faktycznie przepracowanym czasie.
+ *
+ * `sessionStarted` (boolean) pełni rolę flagi „sesja w toku" — potrzebnej
+ * m.in. po to, żeby efekt przy `remaining === 0` nie zalogował sesji
+ * od razu po ponownym zalogowaniu użytkownika (gdy timer już wcześniej
+ * dobił do zera i zastał `user === null`).
+ *
+ * `loggedRef` (useRef, NIE state) zabezpiecza przed podwójnym logiem
+ * w rzadkim wyścigu: „timer dobija 0 → user natychmiast klika Reset
+ * zanim odpali się efekt". Obie ścieżki patrzą na tę samą flagę, więc
+ * tylko jedna z nich faktycznie wywoła `logDrawingSession`.
  */
 
 /** Liczba promptów dnia w słownikach (`home.prompt.1` … `home.prompt.6`). */
@@ -409,9 +425,16 @@ export function StudioRail() {
   // po otwarciu szufladki.
   const [remaining, setRemaining] = useState(SESSION_SECONDS);
   const [running, setRunning] = useState(false);
-  // `startedAt` pozwala policzyć realny czas sesji (minus pauzy) przy
-  // logowaniu wpisu do bazy. `null` = brak aktywnej sesji do zalogowania.
-  const [startedAt, setStartedAt] = useState<number | null>(null);
+  // `sessionStarted` — flaga „sesja w toku". Odróżnia `remaining === 0`
+  // PO faktycznie odliczonej sesji od `remaining === 0`, które mogło się
+  // pojawić np. po ponownym zalogowaniu użytkownika — bez tej flagi
+  // efekt przy `remaining === 0` zalogowałby 1500 s nawet jeśli sesja
+  // została już wcześniej rozliczona (albo w ogóle nie powinna być).
+  const [sessionStarted, setSessionStarted] = useState(false);
+  // `loggedRef` zamiast stanu — potrzebujemy synchronicznego sprawdzenia
+  // w dwóch miejscach naraz (finish-efekt + reset), żeby wykluczyć
+  // podwójny insert w wyścigu „timer dobija 0, user klika Reset".
+  const loggedRef = useRef(false);
 
   useEffect(() => {
     if (!running) return;
@@ -421,45 +444,51 @@ export function StudioRail() {
     return () => clearInterval(id);
   }, [running]);
 
-  // Dobicie do zera: zatrzymaj zegar, zaloguj ukończoną sesję (jeśli user
-  // jest zalogowany), wyczyść `startedAt`. `setRunning(false)` na już-fałszu
-  // to w Reakcie no-op, więc nie ma pętli.
+  // Dobicie do zera: zatrzymaj zegar i zaloguj sesję — ale tylko jeśli
+  // faktycznie trwała i `user` jest znany. `loggedRef` pilnuje, żeby nie
+  // wstawić dwóch wierszy, jeśli efekt wystrzeli ponownie (np. po
+  // zmianie referencji `user`).
   useEffect(() => {
     if (remaining !== 0) return;
     setRunning(false);
-    if (user && startedAt) {
-      const elapsed = Math.round((Date.now() - startedAt) / 1000);
-      if (elapsed >= MIN_LOG_SECONDS) {
-        // Celowo bez `await` — nie blokujemy UI. Błąd bazy jest ignorowany
-        // (timer nie powinien się wywalać przez problem sieciowy).
-        logDrawingSession(Math.min(elapsed, SESSION_SECONDS)).catch(() => {});
-      }
+    if (user && sessionStarted && !loggedRef.current) {
+      loggedRef.current = true;
+      // Celowo bez `await` — nie blokujemy UI. Błąd bazy jest ignorowany
+      // (timer nie powinien się wywalać przez problem sieciowy).
+      logDrawingSession(SESSION_SECONDS).catch(() => {});
     }
-    setStartedAt(null);
-  }, [remaining, startedAt, user]);
+    setSessionStarted(false);
+  }, [remaining, sessionStarted, user]);
 
   const timer: SessionTimer = {
     remaining,
     running,
     onStart: () => {
       setRemaining((r) => (r === 0 ? SESSION_SECONDS : r));
-      if (!startedAt) setStartedAt(Date.now());
+      // Start nowej sesji = re-arm flagi. Jeśli user tylko wznawia po
+      // pauzie, to i tak trafiamy tutaj — `loggedRef.current = false` jest
+      // wtedy no-opem (było już `false`).
+      loggedRef.current = false;
+      setSessionStarted(true);
       setRunning(true);
     },
     onPause: () => setRunning(false),
     onReset: () => {
-      // Reset z aktywną sesją: zaloguj, jeśli minęło >= 60 s.
-      if (user && startedAt) {
-        const elapsed = Math.round((Date.now() - startedAt) / 1000);
-        if (elapsed >= MIN_LOG_SECONDS) {
-          logDrawingSession(Math.min(elapsed, SESSION_SECONDS)).catch(
-            () => {}
-          );
-        }
+      // Realny czas rysowania = to, co zegar faktycznie odliczył.
+      // Pauzy nie są wliczane, bo interwał po prostu nie tyka.
+      const drawn = SESSION_SECONDS - remaining;
+      if (
+        user &&
+        sessionStarted &&
+        drawn >= MIN_LOG_SECONDS &&
+        !loggedRef.current
+      ) {
+        loggedRef.current = true;
+        logDrawingSession(drawn).catch(() => {});
       }
       setRunning(false);
       setRemaining(SESSION_SECONDS);
-      setStartedAt(null);
+      setSessionStarted(false);
     },
   };
 
