@@ -14,6 +14,7 @@ import {
   Plus,
   Sparkles,
   Target,
+  Trophy,
   Users,
 } from 'lucide-react';
 import {
@@ -804,17 +805,20 @@ export default function StatsPage() {
           })}
         </div>
 
-        {/* Skróty nawigacyjne — inne zakładki / profil publiczny / karta */}
+        {/* Skróty nawigacyjne — inne zakładki / profil publiczny / karta / wyzwania */}
         <div className="space-y-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             {t('stats.navigate')}
           </p>
           {/*
-            Pięć kafelków: przy `sm:grid-cols-4` ostatni (karta) lądował sam
-            w drugim rzędzie. Trzy kolumny na `sm` i pięć na `lg` układają się
-            równo (3 + 2 → 5 w jednym rzędzie na szerokim ekranie).
+            Sześć kafelków. `sm:grid-cols-3` daje 2 rzędy po 3,
+            `lg:grid-cols-6` — jeden rząd na szerokim ekranie (6 × ~163 px
+            przy max-w-5xl, więc teksty typu „Społeczność" mieszczą się bez
+            brzydkiego zawijania). Wcześniej 5 kafelków na `lg:grid-cols-5`
+            zostawiało ostatni sam w drugim rzędzie, gdy doszła karta —
+            teraz siatka jest równa.
           */}
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
             <Link
               href="/community/new"
               className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
@@ -850,6 +854,19 @@ export default function StatsPage() {
             >
               <Award size={13} strokeWidth={1.75} />
               <span className="truncate">{t('nav.artistCard')}</span>
+            </Link>
+            {/*
+              Wyzwania (backlog #9). Tuż obok karty — oba elementy to
+              „długoterminowe” praktyki, więc trzymamy je w jednym rzędzie.
+              Prowadzi do `/challenges` (lista) — szczegóły wyzwania są już
+              z tego miejsca jednym klikiem.
+            */}
+            <Link
+              href="/challenges"
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/60 px-3 py-2 text-xs text-ink-muted transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2 hover:text-ink"
+            >
+              <Trophy size={13} strokeWidth={1.75} />
+              <span className="truncate">{t('nav.challenges')}</span>
             </Link>
           </div>
         </div>
