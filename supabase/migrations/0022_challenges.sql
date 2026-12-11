@@ -1,24 +1,24 @@
--- Migracja 0022 — wyzwania 30-dniowe (backlog #9).
+-- Migracja 0022 - wyzwania 30-dniowe (backlog #9).
 --
 -- UWAGA: jeśli w supabase/migrations/ jest już plik z numerem 0022,
 -- zmień nazwę tego pliku przed commitem (np. 0023_challenges.sql).
 --
 -- Zmiany:
---   • public.challenges         — lista wyzwań (widoczna dla zalogowanych),
---   • public.challenge_progress — odhaczone dni per użytkownik (tylko właściciel),
+--   • public.challenges         - lista wyzwań (widoczna dla zalogowanych),
+--   • public.challenge_progress - odhaczone dni per użytkownik (tylko właściciel),
 --   • RLS na obu tabelach + polityki select/insert/delete.
 
 create table if not exists public.challenges (
   id          uuid primary key default gen_random_uuid(),
   slug        text not null unique,
-  days        int  not null check (days between 1 and 366),
+  days        int  not null check (days >= 1 and days <= 366),
   starts_at   date not null,
   active      boolean not null default true,
   created_at  timestamptz not null default now()
 );
 
 comment on column public.challenges.slug is
-  'Klucz i18n — buduje dynamiczne klucze challenge.<slug>.title i challenge.<slug>.description.';
+  'Klucz i18n - buduje dynamiczne klucze challenge.<slug>.title i challenge.<slug>.description.';
 
 create table if not exists public.challenge_progress (
   challenge_id uuid not null
