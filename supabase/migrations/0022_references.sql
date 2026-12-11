@@ -5,13 +5,23 @@
 --
 -- Tablice i pozycje są PRYWATNE — RLS dopuszcza wyłącznie właściciela,
 -- tak jak przy dzienniku praktyki (#5).
+--
+-- Plik jest IDEMPOTENTNY — można go uruchomić wielokrotnie:
+--   • `create table if not exists` (schema nie wywala się na drugim Run),
+--   • `drop policy if exists … on …` przed każdym `create policy`
+--     (`create policy` nie zna `if not exists` — to standardowy wzorzec
+--     z `0001_init.sql`),
+--   • nazwany CHECK (`reference_boards_title_len`) — nienazwane constrainty
+--     dostają losowe nazwy, trudne potem do usunięcia.
 
 create table if not exists public.reference_boards (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
-  title text not null check (char_length(btrim(title)) between 1 and 120),
+  title text not null,
   description text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  constraint reference_boards_title_len
+    check (char_length(btrim(title)) between 1 and 120)
 );
 
 create index if not exists reference_boards_user_created_idx
@@ -27,33 +37,60 @@ create table if not exists public.reference_items (
   created_at timestamptz not null default now()
 );
 
+-- Sortowanie w obrębie tablicy (position rosnąco).
 create index if not exists reference_items_board_position_idx
   on public.reference_items (board_id, position);
+
+-- ---------------------------------------------------------------------------
+-- Granty — JAWNIE tylko dla `authenticated`; anon dostaje zero (nawet SELECT),
+-- bo w tym module nie ma nic publicznego. `revoke all` na obu rolach
+-- (idempotentnie, przed grantami) i selektywny grant potem — ten sam wzorzec
+-- co w `0001_init.sql` dla `gallery_items` / `chat_messages`.
+-- ---------------------------------------------------------------------------
+revoke all on public.reference_boards from anon;
+revoke all on public.reference_boards from authenticated;
+revoke all on public.reference_items from anon;
+revoke all on public.reference_items from authenticated;
+
+grant select, insert, update, delete
+  on table public.reference_boards to authenticated;
+grant select, insert, update, delete
+  on table public.reference_items to authenticated;
 
 alter table public.reference_boards enable row level security;
 alter table public.reference_items enable row level security;
 
 -- ---- reference_boards: tylko właściciel ----
+drop policy if exists "reference_boards select own" on public.reference_boards;
 create policy "reference_boards select own"
   on public.reference_boards for select
+  to authenticated
   using (user_id = auth.uid());
 
+drop policy if exists "reference_boards insert own" on public.reference_boards;
 create policy "reference_boards insert own"
   on public.reference_boards for insert
+  to authenticated
   with check (user_id = auth.uid());
 
+drop policy if exists "reference_boards update own" on public.reference_boards;
 create policy "reference_boards update own"
   on public.reference_boards for update
+  to authenticated
   using (user_id = auth.uid())
   with check (user_id = auth.uid());
 
+drop policy if exists "reference_boards delete own" on public.reference_boards;
 create policy "reference_boards delete own"
   on public.reference_boards for delete
+  to authenticated
   using (user_id = auth.uid());
 
 -- ---- reference_items: przez właściciela tablicy ----
+drop policy if exists "reference_items select own" on public.reference_items;
 create policy "reference_items select own"
   on public.reference_items for select
+  to authenticated
   using (
     exists (
       select 1 from public.reference_boards b
@@ -61,8 +98,10 @@ create policy "reference_items select own"
     )
   );
 
+drop policy if exists "reference_items insert own" on public.reference_items;
 create policy "reference_items insert own"
   on public.reference_items for insert
+  to authenticated
   with check (
     exists (
       select 1 from public.reference_boards b
@@ -70,8 +109,10 @@ create policy "reference_items insert own"
     )
   );
 
+drop policy if exists "reference_items update own" on public.reference_items;
 create policy "reference_items update own"
   on public.reference_items for update
+  to authenticated
   using (
     exists (
       select 1 from public.reference_boards b
@@ -85,8 +126,10 @@ create policy "reference_items update own"
     )
   );
 
+drop policy if exists "reference_items delete own" on public.reference_items;
 create policy "reference_items delete own"
   on public.reference_items for delete
+  to authenticated
   using (
     exists (
       select 1 from public.reference_boards b
