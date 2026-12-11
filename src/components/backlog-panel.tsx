@@ -38,6 +38,20 @@ const NOTE_MAX = 2000;
  * DnD: HTML5 (`draggable`) + fallback `Alt+↑/↓` — bez nowej biblioteki,
  * zgodnie z BACKLOG #8. Wszystkie mutacje są optymistyczne; przy błędzie
  * przywracamy stan przez `refresh()`.
+ *
+ * Dostępność:
+ *   • `<section>` ma `aria-labelledby` wskazujące na `<h2>` — screen reader
+ *     może przeskoczyć do panelu jak do regionu.
+ *   • Komunikaty błędów (`error` globalny oraz `formError` w formularzu) mają
+ *     `role="alert"` — ogłaszają się od razu po zmianie, bez czekania na
+ *     przesunięcie fokusu.
+ *   • `<textarea>` ma `aria-label` (jego `<label>` wizualny jest jeden —
+ *     dotyczy pola tytułu). Sam placeholder nie wystarcza dla WCAG 1.3.1.
+ *   • Przyciski ikon mają `aria-label` i `title` — kursor pokazuje podpowiedź,
+ *     a screen reader czyta intencję.
+ *
+ * Gdy panel jest pusty, empty-state używa `<Ornament>` + `.drop-cap`, więc
+ * ekran czyta się jak „otwarty notes", nie jak błąd.
  */
 export function BacklogPanel() {
   const { user, loading: sessionLoading } = useSession();
@@ -233,11 +247,11 @@ export function BacklogPanel() {
   if (!user) return null;
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-labelledby="backlog-heading">
       <header className="flex flex-wrap items-baseline justify-between gap-3">
         <div className="space-y-1">
           <p className="eyebrow">{t('backlog.title')}</p>
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 id="backlog-heading" className="font-serif text-2xl text-ink">
             <SketchUnderline>{t('backlog.openSection')}</SketchUnderline>
           </h2>
           <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
@@ -255,7 +269,10 @@ export function BacklogPanel() {
       </header>
 
       {error && (
-        <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">
+        <div
+          role="alert"
+          className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink"
+        >
           <strong className="text-accent">{t('common.errorLabel')}:</strong>{' '}
           {error}
         </div>
@@ -283,6 +300,8 @@ export function BacklogPanel() {
             className="w-full rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none focus:border-primary/60"
           />
           <textarea
+            id="backlog-note"
+            aria-label={t('backlog.notePlaceholder')}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder={t('backlog.notePlaceholder')}
@@ -290,7 +309,11 @@ export function BacklogPanel() {
             rows={2}
             className="w-full resize-none rounded-xl border border-line bg-surface-2/60 px-3 py-2 text-sm text-ink outline-none focus:border-primary/60"
           />
-          {formError && <p className="text-xs text-accent">{formError}</p>}
+          {formError && (
+            <p role="alert" className="text-xs text-accent">
+              {formError}
+            </p>
+          )}
           <div className="flex items-center justify-end gap-2">
             <button
               type="button"
