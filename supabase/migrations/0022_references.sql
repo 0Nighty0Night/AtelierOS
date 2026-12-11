@@ -7,147 +7,135 @@
 -- tak jak przy dzienniku praktyki (#5).
 --
 -- Plik jest IDEMPOTENTNY — można go uruchomić wielokrotnie:
---   • `CREATE TABLE IF NOT EXISTS` (schema nie wywala się na drugim Run),
---   • CHECK constraint dokładany OSOBNYM `ALTER TABLE … DROP CONSTRAINT
---     IF EXISTS … ADD CONSTRAINT …` — gdyby leżał w `CREATE TABLE
---     IF NOT EXISTS`, przy ponownym uruchomieniu na tabeli utworzonej
---     starszą wersją migracji (bez nazwanego constraintu) NIE zostałby
---     dołożony, bo całe `CREATE TABLE IF NOT EXISTS` jest wtedy noopem,
---   • `DROP POLICY IF EXISTS … ON …` przed każdym `CREATE POLICY`
---     (`CREATE POLICY` nie zna `IF NOT EXISTS` — to standardowy wzorzec
+--   • `create table if not exists` (schema nie wywala się na drugim run),
+--   • check constraint dokładany OSOBNYM `alter table … drop constraint
+--     if exists … add constraint …` — gdyby leżał w `create table
+--     if not exists`, przy ponownym uruchomieniu na tabeli utworzonej
+--     starszą wersją migracji (bez named constraintu) nie zostałby
+--     dołożony, bo całe `create table if not exists` jest wtedy noopem,
+--   • `drop policy if exists … on …` przed każdym `create policy`
+--     (`create policy` nie zna `if not exists` — to standardowy wzorzec
 --     z `0001_init.sql`).
 
-CREATE TABLE IF NOT EXISTS public.reference_boards (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id UUID NOT NULL REFERENCES auth.users (id) ON DELETE CASCADE,
-  title TEXT NOT NULL,
-  description TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+create table if not exists public.reference_boards (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  title text not null,
+  description text,
+  created_at timestamptz not null default now()
 );
 
-CREATE INDEX IF NOT EXISTS reference_boards_user_created_idx
-  ON public.reference_boards (user_id, created_at DESC);
+create index if not exists reference_boards_user_created_idx
+  on public.reference_boards (user_id, created_at desc);
 
-CREATE TABLE IF NOT EXISTS public.reference_items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  board_id UUID NOT NULL REFERENCES public.reference_boards (id) ON DELETE CASCADE,
-  image_url TEXT NOT NULL,
-  source_url TEXT,
-  note TEXT,
-  position INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+create table if not exists public.reference_items (
+  id uuid primary key default gen_random_uuid(),
+  board_id uuid not null references public.reference_boards (id) on delete cascade,
+  image_url text not null,
+  source_url text,
+  note text,
+  position integer not null default 0,
+  created_at timestamptz not null default now()
 );
 
 -- Sortowanie w obrębie tablicy (position rosnąco).
-CREATE INDEX IF NOT EXISTS reference_items_board_position_idx
-  ON public.reference_items (board_id, position);
+create index if not exists reference_items_board_position_idx
+  on public.reference_items (board_id, position);
 
 -- ---------------------------------------------------------------------------
--- CHECK constraint na `title` — dokładany osobnym `ALTER TABLE`, bo
--- `CREATE TABLE IF NOT EXISTS` nie zmodyfikuje tabeli, która już istnieje
+-- Check constraint na `title` — dokładany osobnym `alter table`, bo
+-- `create table if not exists` nie zmodyfikuje tabeli, która już istnieje
 -- (np. utworzonej wcześniejszą wersją tej migracji, bez named constraintu).
--- Wzorzec: DROP IF EXISTS → ADD — idempotentny i naprawia starsze schematy.
+-- Wzorzec: drop if exists → add — idempotentny i naprawia starsze schematy.
 -- Nazwany constraint (`reference_boards_title_len`) zamiast nienazwanego —
 -- nienazwane dostają losowe nazwy, trudne potem do usunięcia / audytu.
+-- `trim()` (standard SQL) zamiast `btrim()` (postgres-specific) — spójne
+-- z resztą repo, gdzie `btrim` się nie pojawia.
 -- ---------------------------------------------------------------------------
-ALTER TABLE public.reference_boards
-  DROP CONSTRAINT IF EXISTS reference_boards_title_len;
-ALTER TABLE public.reference_boards
-  ADD CONSTRAINT reference_boards_title_len
-  CHECK (char_length(btrim(title)) BETWEEN 1 AND 120);
+alter table public.reference_boards
+  drop constraint if exists reference_boards_title_len;
+alter table public.reference_boards
+  add constraint reference_boards_title_len
+  check (char_length(trim(title)) between 1 and 120);
 
 -- ---------------------------------------------------------------------------
--- Granty — JAWNIE tylko dla `authenticated`; anon dostaje zero (nawet SELECT),
--- bo w tym module nie ma nic publicznego. `REVOKE ALL` na obu rolach
--- (idempotentnie, przed grantami) i selektywny GRANT potem — ten sam wzorzec
+-- Granty — jawnie tylko dla `authenticated`; anon dostaje zero (nawet select),
+-- bo w tym module nie ma nic publicznego. `revoke all` na obu rolach
+-- (idempotentnie, przed grantami) i selektywny grant potem — ten sam wzorzec
 -- co w `0001_init.sql` dla `gallery_items` / `chat_messages`.
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON public.reference_boards FROM anon;
-REVOKE ALL ON public.reference_boards FROM authenticated;
-REVOKE ALL ON public.reference_items FROM anon;
-REVOKE ALL ON public.reference_items FROM authenticated;
+revoke all on public.reference_boards from anon;
+revoke all on public.reference_boards from authenticated;
+revoke all on public.reference_items from anon;
+revoke all on public.reference_items from authenticated;
 
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON TABLE public.reference_boards TO authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE
-  ON TABLE public.reference_items TO authenticated;
+grant select, insert, update, delete
+  on table public.reference_boards to authenticated;
+grant select, insert, update, delete
+  on table public.reference_items to authenticated;
 
-ALTER TABLE public.reference_boards ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.reference_items ENABLE ROW LEVEL SECURITY;
+alter table public.reference_boards enable row level security;
+alter table public.reference_items enable row level security;
 
 -- ---- reference_boards: tylko właściciel ----
-DROP POLICY IF EXISTS "reference_boards select own" ON public.reference_boards;
-CREATE POLICY "reference_boards select own"
-  ON public.reference_boards FOR SELECT
-  TO authenticated
-  USING (user_id = auth.uid());
+drop policy if exists "reference_boards select own" on public.reference_boards;
+create policy "reference_boards select own" on public.reference_boards
+  for select to authenticated using (user_id = auth.uid());
 
-DROP POLICY IF EXISTS "reference_boards insert own" ON public.reference_boards;
-CREATE POLICY "reference_boards insert own"
-  ON public.reference_boards FOR INSERT
-  TO authenticated
-  WITH CHECK (user_id = auth.uid());
+drop policy if exists "reference_boards insert own" on public.reference_boards;
+create policy "reference_boards insert own" on public.reference_boards
+  for insert to authenticated with check (user_id = auth.uid());
 
-DROP POLICY IF EXISTS "reference_boards update own" ON public.reference_boards;
-CREATE POLICY "reference_boards update own"
-  ON public.reference_boards FOR UPDATE
-  TO authenticated
-  USING (user_id = auth.uid())
-  WITH CHECK (user_id = auth.uid());
+drop policy if exists "reference_boards update own" on public.reference_boards;
+create policy "reference_boards update own" on public.reference_boards
+  for update to authenticated
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());
 
-DROP POLICY IF EXISTS "reference_boards delete own" ON public.reference_boards;
-CREATE POLICY "reference_boards delete own"
-  ON public.reference_boards FOR DELETE
-  TO authenticated
-  USING (user_id = auth.uid());
+drop policy if exists "reference_boards delete own" on public.reference_boards;
+create policy "reference_boards delete own" on public.reference_boards
+  for delete to authenticated using (user_id = auth.uid());
 
 -- ---- reference_items: przez właściciela tablicy ----
-DROP POLICY IF EXISTS "reference_items select own" ON public.reference_items;
-CREATE POLICY "reference_items select own"
-  ON public.reference_items FOR SELECT
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reference_boards b
-      WHERE b.id = reference_items.board_id AND b.user_id = auth.uid()
+drop policy if exists "reference_items select own" on public.reference_items;
+create policy "reference_items select own" on public.reference_items
+  for select to authenticated using (
+    exists (
+      select 1 from public.reference_boards b
+      where b.id = reference_items.board_id and b.user_id = auth.uid()
     )
   );
 
-DROP POLICY IF EXISTS "reference_items insert own" ON public.reference_items;
-CREATE POLICY "reference_items insert own"
-  ON public.reference_items FOR INSERT
-  TO authenticated
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.reference_boards b
-      WHERE b.id = reference_items.board_id AND b.user_id = auth.uid()
+drop policy if exists "reference_items insert own" on public.reference_items;
+create policy "reference_items insert own" on public.reference_items
+  for insert to authenticated with check (
+    exists (
+      select 1 from public.reference_boards b
+      where b.id = reference_items.board_id and b.user_id = auth.uid()
     )
   );
 
-DROP POLICY IF EXISTS "reference_items update own" ON public.reference_items;
-CREATE POLICY "reference_items update own"
-  ON public.reference_items FOR UPDATE
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reference_boards b
-      WHERE b.id = reference_items.board_id AND b.user_id = auth.uid()
+drop policy if exists "reference_items update own" on public.reference_items;
+create policy "reference_items update own" on public.reference_items
+  for update to authenticated
+  using (
+    exists (
+      select 1 from public.reference_boards b
+      where b.id = reference_items.board_id and b.user_id = auth.uid()
     )
   )
-  WITH CHECK (
-    EXISTS (
-      SELECT 1 FROM public.reference_boards b
-      WHERE b.id = reference_items.board_id AND b.user_id = auth.uid()
+  with check (
+    exists (
+      select 1 from public.reference_boards b
+      where b.id = reference_items.board_id and b.user_id = auth.uid()
     )
   );
 
-DROP POLICY IF EXISTS "reference_items delete own" ON public.reference_items;
-CREATE POLICY "reference_items delete own"
-  ON public.reference_items FOR DELETE
-  TO authenticated
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.reference_boards b
-      WHERE b.id = reference_items.board_id AND b.user_id = auth.uid()
+drop policy if exists "reference_items delete own" on public.reference_items;
+create policy "reference_items delete own" on public.reference_items
+  for delete to authenticated using (
+    exists (
+      select 1 from public.reference_boards b
+      where b.id = reference_items.board_id and b.user_id = auth.uid()
     )
   );
