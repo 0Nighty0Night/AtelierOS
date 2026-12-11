@@ -11,19 +11,33 @@
 -- `grant select` + politykę `USING (false)`: dostaje pusty wynik, nie błąd.
 --
 -- `user_id` ma `default auth.uid()`, więc klient nie musi go przekazywać.
--- RLS `with check (auth.uid() = user_id)` i tak wymusza własny wiersz.
+-- RLS `with check ((select auth.uid()) = user_id)` i tak wymusza własny wiersz.
 --
--- Plik jest idempotentny (`create table if not exists` + `drop policy
--- if exists`) — można go uruchomić wielokrotnie.
+-- Wydajność: we wszystkich politykach `auth.uid()` jest owinięte w
+-- `(select auth.uid())` — Supabase linter (`auth_rls_initplan`) traktuje
+-- wywołanie bezpośrednie jako re-evaluowane dla każdego wiersza. Z
+-- podzapytaniem initplan oblicza je raz na zapytanie.
+--
+-- Plik jest idempotentny (`create table if not exists` + `alter table if
+-- exists` + `drop policy if exists`). Nadpisuje też wcześniejszą wersję
+-- 0022 — dropuje nazwy polityk z pierwszego podejścia
+-- (`backlog_items_select/insert/update/delete`).
 --
 -- UWAGA: jeśli `0022_*` jest już zajęte w katalogu migracji, podmień numer
 -- pliku przed uruchomieniem. Wklej CAŁOŚĆ w Supabase → SQL Editor → Run.
 
+-- =========================================================================
+-- 1) TABELA
+-- =========================================================================
 create table if not exists public.backlog_items (
   id          uuid primary key default gen_random_uuid(),
   user_id     uuid not null default auth.uid() references auth.users(id) on delete cascade,
-  title       text not null check (char_length(title) between 1 and 200),
-  note        text check (note is null or char_length(note) <= 2000),
+  title       text not null
+    constraint backlog_items_title_len_chk
+    check (char_length(title) between 1 and 200),
+  note        text
+    constraint backlog_items_note_len_chk
+    check (note is null or char_length(note) <= 2000),
   position    integer not null default 100,
   pinned      boolean not null default false,
   done_at     timestamptz,
@@ -33,10 +47,13 @@ create table if not exists public.backlog_items (
 create index if not exists backlog_items_user_order_idx
   on public.backlog_items (user_id, pinned desc, position asc, created_at asc);
 
-alter table public.backlog_items enable row level security;
+-- =========================================================================
+-- 2) RLS ENABLE
+-- =========================================================================
+alter table if exists public.backlog_items enable row level security;
 
 -- =========================================================================
--- GRANTS — table-level (RLS pilnuje dostępu wierszowego)
+-- 3) GRANTS — table-level (RLS pilnuje dostępu wierszowego)
 -- =========================================================================
 revoke all on public.backlog_items from anon;
 revoke all on public.backlog_items from authenticated;
@@ -49,20 +66,49 @@ grant select, insert, update, delete on table public.backlog_items to authentica
 grant select on table public.backlog_items to anon;
 
 -- =========================================================================
--- RLS POLICIES (authenticated, oparte o auth.uid() = user_id)
+-- 4) POLICIES — drop wszystkich znanych wersji (idempotencja + upgrade)
 -- =========================================================================
-drop policy if exists "backlog all own" on public.backlog_items;
-create policy "backlog all own" on public.backlog_items
-  for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+drop policy if exists "backlog all own"          on public.backlog_items;
+drop policy if exists "backlog anon deny"        on public.backlog_items;
+drop policy if exists "backlog_items_select"     on public.backlog_items;
+drop policy if exists "backlog_items_insert"     on public.backlog_items;
+drop policy if exists "backlog_items_update"     on public.backlog_items;
+drop policy if exists "backlog_items_delete"     on public.backlog_items;
+drop policy if exists "backlog select own"       on public.backlog_items;
+drop policy if exists "backlog insert own"       on public.backlog_items;
+drop policy if exists "backlog update own"       on public.backlog_items;
+drop policy if exists "backlog delete own"       on public.backlog_items;
+
+-- Authenticated: SELECT własnych wierszy.
+create policy "backlog select own" on public.backlog_items
+  for select to authenticated
+  using ((select auth.uid()) = user_id);
+
+-- Authenticated: INSERT — tylko własne wiersze.
+create policy "backlog insert own" on public.backlog_items
+  for insert to authenticated
+  with check ((select auth.uid()) = user_id);
+
+-- Authenticated: UPDATE — tylko własne wiersze (USING + WITH CHECK,
+-- bo UPDATE może zmieniać `user_id`).
+create policy "backlog update own" on public.backlog_items
+  for update to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+-- Authenticated: DELETE — tylko własne wiersze.
+create policy "backlog delete own" on public.backlog_items
+  for delete to authenticated
+  using ((select auth.uid()) = user_id);
 
 -- RLS dla anon: twarde „false". Anon nie widzi NIC, ale też nie dostaje
 -- „permission denied" (dzięki grantowi select powyżej).
-drop policy if exists "backlog anon deny" on public.backlog_items;
 create policy "backlog anon deny" on public.backlog_items
   for select to anon using (false);
 
+-- =========================================================================
+-- 5) PostgREST schema cache
+-- =========================================================================
 -- PostgREST trzyma własny cache schematu. `pg_notify` wymusza jego
 -- odświeżenie od razu po migracji — bez tego typowy objaw to 404 na
 -- `public.backlog_items` przez kilka(naście) sekund (jak w 0010).
