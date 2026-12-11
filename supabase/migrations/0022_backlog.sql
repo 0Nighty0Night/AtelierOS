@@ -18,18 +18,18 @@
 -- wywołanie bezpośrednie jako re-evaluowane dla każdego wiersza. Z
 -- podzapytaniem initplan oblicza je raz na zapytanie.
 --
--- Idempotencja ograniczeń `CHECK`: siedzą w osobnym bloku `DO` zamiast
--- w `create table if not exists`. `create table if not exists` NIE
--- modyfikuje istniejącej tabeli, więc przy upgrade z wcześniejszych
--- wersji `0022` nazwane wersje `*_len_chk` nigdy by nie powstały — a
--- wcześniejsze podejście zostawiało auto-nazwane
--- `backlog_items_title_check` / `backlog_items_note_check`, które ten
--- blok najpierw porządkuje.
+-- Idempotencja ograniczeń `CHECK`: `create table if not exists` NIE
+-- modyfikuje istniejącej tabeli, więc po upgrade z wcześniejszych
+-- wersji 0022 mogłyby zostać auto-nazwane CHECK-i
+-- (`backlog_items_title_check` / `backlog_items_note_check`) albo brak
+-- nazwanych wersji `*_len_chk`. Wzorzec `drop constraint if exists`
+-- (dla obu możliwych nazw) + `add constraint` jest w pełni idempotentny
+-- — ten sam efekt co `drop policy if exists`, bez bloku `DO`.
 --
 -- Plik jest idempotentny (`create table if not exists` + `alter table if
--- exists` + `drop policy if exists`). Nadpisuje wcześniejsze wersje 0022
--- — dropuje nazwy polityk z pierwszego podejścia
--- (`backlog_items_select/insert/update/delete`).
+-- exists` + `drop policy if exists` + `drop constraint if exists`).
+-- Nadpisuje wcześniejsze wersje 0022 — dropuje nazwy polityk i ograniczeń
+-- z pierwszego podejścia.
 --
 -- UWAGA: jeśli `0022_*` jest już zajęte w katalogu migracji, podmień numer
 -- pliku przed uruchomieniem. Wklej CAŁOŚĆ w Supabase → SQL Editor → Run.
@@ -52,35 +52,25 @@ create table if not exists public.backlog_items (
 -- 2) OGRANICZENIA (CHECK) — idempotentnie, także przy upgrade z
 --    wcześniejszych wersji 0022 (patrz nagłówek).
 -- =========================================================================
-do $$
-begin
-  -- Porządek po pierwszym podejściu: auto-nazwane CHECK-i.
-  -- Na czystej bazie oba `drop … if exists` są zwykłymi no-opami.
-  alter table public.backlog_items
-    drop constraint if exists backlog_items_title_check;
-  alter table public.backlog_items
-    drop constraint if exists backlog_items_note_check;
 
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'backlog_items_title_len_chk'
-      and conrelid = 'public.backlog_items'::regclass
-  ) then
-    alter table public.backlog_items
-      add constraint backlog_items_title_len_chk
-      check (char_length(title) between 1 and 200);
-  end if;
+-- `title` — najpierw porządek po auto-nazwanej wersji z pierwszego
+-- podejścia, potem nazwany CHECK z poprzedniej wersji, potem nowy.
+alter table public.backlog_items
+  drop constraint if exists backlog_items_title_check;
+alter table public.backlog_items
+  drop constraint if exists backlog_items_title_len_chk;
+alter table public.backlog_items
+  add constraint backlog_items_title_len_chk
+  check (char_length(title) between 1 and 200);
 
-  if not exists (
-    select 1 from pg_constraint
-    where conname = 'backlog_items_note_len_chk'
-      and conrelid = 'public.backlog_items'::regclass
-  ) then
-    alter table public.backlog_items
-      add constraint backlog_items_note_len_chk
-      check (note is null or char_length(note) <= 2000);
-  end if;
-end $$;
+-- `note` — ten sam wzorzec.
+alter table public.backlog_items
+  drop constraint if exists backlog_items_note_check;
+alter table public.backlog_items
+  drop constraint if exists backlog_items_note_len_chk;
+alter table public.backlog_items
+  add constraint backlog_items_note_len_chk
+  check (note is null or char_length(note) <= 2000);
 
 create index if not exists backlog_items_user_order_idx
   on public.backlog_items (user_id, pinned desc, position asc, created_at asc);
