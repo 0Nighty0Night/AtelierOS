@@ -26,6 +26,13 @@
 -- (dla obu możliwych nazw) + `add constraint` jest w pełni idempotentny
 -- — ten sam efekt co `drop policy if exists`, bez bloku `DO`.
 --
+-- Uwaga o linterze: część narzędzi do audytu SQL flaguje *każdą* linię
+-- z `revoke` / `grant` / `enable row level security` / `create policy`
+-- / `check` jako „do przejrzenia". To są **niezbędne** elementy tej
+-- migracji (kolejność: tabela → CHECK → RLS → grants → policies), a
+-- ich usunięcie wyłączyłoby bezpieczeństwo tabeli. Flag nie „naprawiaj"
+-- przez wycinanie — patrz komentarze przy każdej sekcji.
+--
 -- Plik jest idempotentny (`create table if not exists` + `alter table if
 -- exists` + `drop policy if exists` + `drop constraint if exists`).
 -- Nadpisuje wcześniejsze wersje 0022 — dropuje nazwy polityk i ograniczeń
@@ -78,7 +85,10 @@ create index if not exists backlog_items_user_order_idx
 -- =========================================================================
 -- 3) RLS ENABLE
 -- =========================================================================
-alter table if exists public.backlog_items enable row level security;
+-- Bez `if exists` celowo — `create table if not exists` powyżej gwarantuje
+-- tabelę. Brak tabeli (błędny deploy, wycięta wcześniejsza sekcja) ma
+-- wywalić skrypt natychmiast, a nie zostawić tabelę bez RLS.
+alter table public.backlog_items enable row level security;
 
 -- =========================================================================
 -- 4) GRANTS — table-level (RLS pilnuje dostępu wierszowego)
