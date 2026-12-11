@@ -1,12 +1,19 @@
 'use client';
 
 import { createClient } from '@/lib/supabase/client';
+import { followingIdFilter } from '@/lib/follows';
 import type { Skill } from '@/lib/types';
 import type { Language } from '@/lib/i18n/types';
 
 // === Types ===
 
-export type FeedSort = 'new' | 'hot' | 'random';
+/**
+ * Tryb sortowania feedu. `'following'` (backlog #11) pokazuje wyłącznie
+ * prace obserwowanych artystów — wymaga zalogowania; przy braku
+ * obserwacji zwraca pusty wynik *bez* błędu, żeby UI mógł pokazać
+ * osobny stan „nie obserwujesz jeszcze nikogo”.
+ */
+export type FeedSort = 'new' | 'hot' | 'random' | 'following';
 
 export interface MentorScore {
   label: string;
@@ -155,7 +162,7 @@ const PROFILE_FIELDS_BASIC =
 // === Utilities ===
 
 /**
- * Zwraca ludzki opis „kiedy to było". Odpowiedniki w słowniku:
+ * Zwraca ludzki opis „kiedy to było”. Odpowiedniki w słowniku:
  * `time.now` / `time.min` / `time.hour` / `time.day`.
  */
 export function timeAgo(iso: string, language: Language): string {
@@ -196,7 +203,7 @@ function escapeLikePattern(input: string): string {
   return input.replace(/[\\%_]/g, (c) => '\\' + c);
 }
 
-/** Ścisły UUID (8-4-4-4-12). Wystarcza do rozpoznania „user wkleił UUID". */
+/** Ścisły UUID (8-4-4-4-12). Wystarcza do rozpoznania „user wkleił UUID”. */
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -366,17 +373,29 @@ async function loadPostsByUser(
   return [];
 }
 
+/**
+ * Pobiera surowe wiersze `posts` dla feedu.
+ *
+ * `'new'` i `'following'` idą stronicowo po `created_at` (`limit` = strona,
+ * kursor = ostatni `created_at`). `'hot'` i `'random'` ciągną szerszy
+ * zbiór i sortują/taszują lokalnie — na 40-elementowej stronie koszt jest
+ * akceptowalny, a daje stabilny wynik bez denormalizowanych kolumn.
+ *
+ * `followingIds` jest używane wyłącznie przy `sort === 'following'`.
+ * Pusty `null` / `[]` zwraca pusty wynik *bez* błędu — to nie awaria,
+ * tylko brak obserwacji po stronie użytkownika (UI pokaże osobny stan).
+ */
 async function loadFeedRows(
   supabase: ReturnType<typeof createClient>,
   sort: FeedSort,
   limit: number,
-  cursor: string | null
+  cursor: string | null,
+  followingIds: string[] | null = null
 ): Promise<{ rows: RawPost[]; error: string | null }> {
-  // `hot` i `random` pobierają szerszy zbiór i sortują/taszują lokalnie —
-  // na 40-elementowej stronie koszt jest akceptowalny, a daje stabilny wynik
-  // bez denormalizowanych kolumn rankingu.
   const fetchLimit =
-    sort === 'new' ? limit : Math.min(Math.max(limit * 3, 60), 240);
+    sort === 'new' || sort === 'following'
+      ? limit
+      : Math.min(Math.max(limit * 3, 60), 240);
 
   let query = supabase
     .from('posts')
@@ -384,8 +403,15 @@ async function loadFeedRows(
     .order('created_at', { ascending: false })
     .limit(fetchLimit);
 
-  if (sort === 'new' && cursor) {
+  if ((sort === 'new' || sort === 'following') && cursor) {
     query = query.lt('created_at', cursor);
+  }
+
+  if (sort === 'following') {
+    if (!followingIds || followingIds.length === 0) {
+      return { rows: [], error: null };
+    }
+    query = query.in('user_id', followingIds);
   }
 
   const first = await query;
@@ -398,19 +424,28 @@ async function loadFeedRows(
   }
 
   // Fallback: bardzo stare schematy bez `skills_before` / `skills_after`.
+  // W trybie `following` MUSIMY zachować filtr po `user_id`, inaczej
+  // fallback wpuściłby do feedu „Obserwowani” prace obcych autorów.
   if (/skills_before|skills_after|mentor_/i.test(first.error.message)) {
-    const fallback = await supabase
+    let fallback = supabase
       .from('posts')
       .select('id, user_id, caption, image_data, created_at')
       .order('created_at', { ascending: false })
       .limit(fetchLimit);
-    if (!fallback.error) {
+    if (sort === 'following' && followingIds && followingIds.length > 0) {
+      fallback = fallback.in('user_id', followingIds);
+    }
+    if ((sort === 'new' || sort === 'following') && cursor) {
+      fallback = fallback.lt('created_at', cursor);
+    }
+    const result = await fallback;
+    if (!result.error) {
       return {
-        rows: (fallback.data ?? []) as unknown as RawPost[],
+        rows: (result.data ?? []) as unknown as RawPost[],
         error: null,
       };
     }
-    return { rows: [], error: fallback.error.message };
+    return { rows: [], error: result.error.message };
   }
 
   return { rows: [], error: first.error.message };
@@ -419,8 +454,19 @@ async function loadFeedRows(
 // === Feed ===
 
 /**
- * Pobiera stronę feedu. `new` ma kursor (kolejne `created_at`),
- * `hot` i `random` są jednostronicowe — brak `next_cursor`.
+ * Pobiera stronę feedu.
+ *
+ *  - `'new'` / `'following'` — kursor po `created_at`,
+ *  - `'hot'` / `'random'` — jednostronicowe (kursor = `null`).
+ *
+ * Przy `sort === 'following'`:
+ *   • brak sesji → pusty wynik bez błędu (patrz guard w UI — tryb
+ *     „Obserwowani” pokazujemy tylko zalogowanym, więc to sytuacja
+ *     defensywna),
+ *   • brak tabeli `follows` (migracja 0022 nieuruchomiona) → też pusty
+ *     wynik, żeby strona nie wywalała się na starej bazie,
+ *   • pusta lista obserwacji → pusty wynik (bez `in ()` do PostgREST,
+ *     bo to błąd składni).
  */
 export async function loadFeed(
   sort: FeedSort,
@@ -433,11 +479,40 @@ export async function loadFeed(
       data: { user },
     } = await supabase.auth.getUser();
 
+    let followingIds: string[] | null = null;
+
+    if (sort === 'following') {
+      if (!user) {
+        return { posts: [], next_cursor: null, error: null };
+      }
+
+      const { data, error } = await supabase
+        .from('follows')
+        .select('followee_id')
+        .eq('follower_id', user.id);
+
+      if (error) {
+        // 42P01 = undefined_table (Postgres). Brak migracji 0022 →
+        // traktujemy jak „nie obserwuję nikogo”, a nie jak błąd.
+        if (error.code === '42P01' || /follows/i.test(error.message)) {
+          return { posts: [], next_cursor: null, error: null };
+        }
+        return { posts: [], next_cursor: null, error: error.message };
+      }
+
+      const rows = (data ?? []) as { followee_id: string }[];
+      followingIds = followingIdFilter(rows.map((r) => r.followee_id));
+      if (!followingIds) {
+        return { posts: [], next_cursor: null, error: null };
+      }
+    }
+
     const { rows, error } = await loadFeedRows(
       supabase,
       sort,
       limit,
-      cursor
+      cursor,
+      followingIds
     );
     if (error) {
       return { posts: [], next_cursor: null, error };
@@ -464,7 +539,7 @@ export async function loadFeed(
     }
 
     const nextCursor =
-      sort === 'new' && posts.length === limit
+      (sort === 'new' || sort === 'following') && posts.length === limit
         ? posts[posts.length - 1].created_at
         : null;
 
@@ -508,7 +583,7 @@ export async function loadMyHandle(): Promise<string | null> {
  * ---------------------
  * Wcześniejsza wersja wołała wyłącznie `/api/profiles/search`. Ten endpoint
  * nie istnieje w repo, więc `fetch` dostawał 404, `!res.ok` ucinało wynik
- * i funkcja zwracała `[]` — wyszukiwarka pokazywała „brak wyników" także
+ * i funkcja zwracała `[]` — wyszukiwarka pokazywała „brak wyników” także
  * dla istniejących osób. Od `0017_profiles_public_read.sql` każdy
  * zalogowany ma prawo czytać wszystkie profile, więc endpoint jest zbędny —
  * pytamy Supabase bezpośrednio.
