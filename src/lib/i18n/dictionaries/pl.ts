@@ -155,6 +155,7 @@ export const plDictionary: Dictionary = {
   'nav.artistCard': 'Karta',
   'nav.practice': 'Dziennik',
   'nav.challenges': 'Wyzwania',
+  'nav.references': 'Referencje',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profil',
@@ -727,6 +728,60 @@ export const plDictionary: Dictionary = {
   'challenge.toggleError': 'Nie udało się zapisać dnia. Spróbuj ponownie.',
   'challenge.dbErrorLabel': 'Błąd bazy danych',
   'challenge.dayAria': 'Dzień {n}',
+
+  // ---- Referencje / mood board (backlog #10) ----
+  'references.module': 'Moduł · 10',
+  'references.title': 'Referencje',
+  'references.subtitle':
+    'Tablice inspiracji na to, co chcesz narysować dalej. Przypinaj obrazy, zapisuj źródło i zostawiaj notatkę — jedna tablica na jeden pomysł.',
+  'references.newBoard': 'Nowa tablica',
+  'references.createBoard': 'Utwórz tablicę',
+  'references.creating': 'Tworzę…',
+  'references.addItem': 'Przypnij referencję',
+  'references.saving': 'Zapisuję…',
+  'references.empty': 'Pusta deska kreślarska',
+  'references.emptyDesc':
+    'Utwórz pierwszą tablicę — miejsce na referencje, przypięte jak kartki na ścianie pracowni.',
+  'references.boardEmpty': 'Nic jeszcze nie przypięte',
+  'references.boardEmptyDesc':
+    'Wklej adres obrazu, żeby przypiąć pierwszą referencję.',
+  'references.boardsCountOne': '1 tablica',
+  'references.boardsCountMany': '{n} tablic',
+  'references.itemsCountOne': '1 referencja',
+  'references.itemsCountMany': '{n} referencji',
+  'references.open': 'Otwórz tablicę',
+  'references.back': 'Wszystkie tablice',
+  'references.deleteBoard': 'Usuń tablicę',
+  'references.confirmDeleteBoard':
+    'Usunąć tę tablicę razem ze wszystkimi referencjami? Tej operacji nie da się cofnąć.',
+  'references.deleteItem': 'Usuń referencję',
+  'references.confirmDeleteItem':
+    'Usunąć tę referencję? Tej operacji nie da się cofnąć.',
+  'references.loadError': 'Nie udało się wczytać tablicy.',
+  'references.saveError': 'Nie udało się zapisać.',
+  'references.deleteError': 'Nie udało się usunąć.',
+  'references.errorTitleEmpty': 'Nadaj tablicy tytuł.',
+  'references.errorTitleTooLong': 'Tytuł może mieć najwyżej {max} znaków.',
+  'references.errorImageUrl': 'Wklej prawidłowy adres obrazu (http/https).',
+  'references.errorSourceUrl': 'Źródło musi być prawidłowym adresem http(s).',
+  'references.errorNoteTooLong': 'Notatka może mieć najwyżej {max} znaków.',
+  'references.uploadTodo':
+    'Wysyłanie plików dojdzie z #41 — na razie wklej adres obrazu.',
+  'references.notFoundTitle': 'Nie znaleziono tablicy',
+  'references.notFoundDesc':
+    'Tablica mogła zostać usunięta albo należy do kogoś innego.',
+  'references.privateBadge': 'Widzisz ją tylko Ty',
+  'references.source': 'Źródło',
+  'references.fields.title': 'Tytuł',
+  'references.fields.description': 'Opis',
+  'references.fields.descriptionPlaceholder':
+    'Do czego służy ta tablica? (opcjonalnie)',
+  'references.fields.imageUrl': 'Adres obrazu',
+  'references.fields.imageUrlPlaceholder': 'https://…',
+  'references.fields.sourceUrl': 'Adres źródła',
+  'references.fields.sourceUrlPlaceholder': 'Skąd pochodzi? (opcjonalnie)',
+  'references.fields.note': 'Notatka',
+  'references.fields.notePlaceholder': 'Dlaczego ten obraz? (opcjonalnie)',
 
   // ---- Karta artysty ----
   'artistCard.title': 'Karta artysty',

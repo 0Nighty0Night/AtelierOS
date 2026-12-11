@@ -161,6 +161,7 @@ const en = {
   'nav.artistCard': 'Card',
   'nav.practice': 'Practice',
   'nav.challenges': 'Challenges',
+  'nav.references': 'References',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profile',
@@ -733,6 +734,61 @@ const en = {
   'challenge.toggleError': 'Could not save the day. Try again.',
   'challenge.dbErrorLabel': 'Database error',
   'challenge.dayAria': 'Day {n}',
+
+  // ---- References / mood board (backlog #10) ----
+  'references.module': 'Module · 10',
+  'references.title': 'References',
+  'references.subtitle':
+    'Mood boards for what you want to draw next. Pin images, keep the source and leave a note — one board per idea.',
+  'references.newBoard': 'New board',
+  'references.createBoard': 'Create board',
+  'references.creating': 'Creating…',
+  'references.addItem': 'Pin reference',
+  'references.saving': 'Saving…',
+  'references.empty': 'A bare drawing board',
+  'references.emptyDesc':
+    'Create your first board — a place for references, pinned like notes on a studio wall.',
+  'references.boardEmpty': 'Nothing pinned yet',
+  'references.boardEmptyDesc':
+    'Paste an image address to pin the first reference.',
+  'references.boardsCountOne': '1 board',
+  'references.boardsCountMany': '{n} boards',
+  'references.itemsCountOne': '1 reference',
+  'references.itemsCountMany': '{n} references',
+  'references.open': 'Open board',
+  'references.back': 'All boards',
+  'references.deleteBoard': 'Delete board',
+  'references.confirmDeleteBoard':
+    'Delete this board with every pinned reference? This cannot be undone.',
+  'references.deleteItem': 'Delete reference',
+  'references.confirmDeleteItem':
+    'Delete this reference? This cannot be undone.',
+  'references.loadError': 'Could not load the board.',
+  'references.saveError': 'Could not save.',
+  'references.deleteError': 'Could not delete.',
+  'references.errorTitleEmpty': 'Give the board a title.',
+  'references.errorTitleTooLong': 'The title can have at most {max} characters.',
+  'references.errorImageUrl': 'Paste a valid http(s) image address.',
+  'references.errorSourceUrl': 'The source must be a valid http(s) address.',
+  'references.errorNoteTooLong': 'The note can have at most {max} characters.',
+  'references.uploadTodo':
+    'Uploading files arrives with #41 — for now paste an image address.',
+  'references.notFoundTitle': 'Board not found',
+  'references.notFoundDesc':
+    'The board may have been deleted, or it belongs to someone else.',
+  'references.privateBadge': 'Only you can see this board',
+  'references.source': 'Source',
+  'references.fields.title': 'Title',
+  'references.fields.description': 'Description',
+  'references.fields.descriptionPlaceholder':
+    'What is this board for? (optional)',
+  'references.fields.imageUrl': 'Image URL',
+  'references.fields.imageUrlPlaceholder': 'https://…',
+  'references.fields.sourceUrl': 'Source URL',
+  'references.fields.sourceUrlPlaceholder':
+    'Where does it come from? (optional)',
+  'references.fields.note': 'Note',
+  'references.fields.notePlaceholder': 'Why this image? (optional)',
 
   // ---- Artist card ----
   'artistCard.title': 'Artist card',
