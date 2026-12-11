@@ -14,10 +14,26 @@ export interface AdminOverviewBanned {
   banned_reason: string | null;
 }
 
+/**
+ * Snapshot statystyk panelu. Wszystkie pola są liczone `count(*)` po
+ * stronie serwera (service-role, omija RLS):
+ *  • `banned` — konta z `profiles.is_banned = true`,
+ *  • `admins` — konta z `profiles.is_admin = true`,
+ *  • `posts`  — wszystkie wiersze w tabeli postów,
+ *  • `users`  — wszyscy użytkownicy (wiersze `profiles`),
+ *  • `gallery` — wszystkie zdjęcia w `gallery_items`,
+ *  • `activeChallenges` — wyzwania z `challenges.active = true`.
+ *
+ * Gdy dana tabela nie istnieje (brak migracji), serwer zwraca `0` —
+ * panel nie wywala się, tylko pokazuje zero.
+ */
 export interface AdminOverviewStats {
   banned: number;
   admins: number;
+  users: number;
   posts: number;
+  gallery: number;
+  activeChallenges: number;
 }
 
 export interface AdminSearchResult {
@@ -106,4 +122,22 @@ export function deleteUserPosts(
   userId: string
 ): Promise<AdminActionResult> {
   return postJson('/api/admin/delete-user-posts', { userId });
+}
+
+/**
+ * Nadaje lub odbiera rangę administratora (flaga `profiles.is_admin`).
+ *
+ * Odpowiednik supabase/admin-grant.sql / admin-revoke.sql, ale z UI.
+ * Serwer blokuje:
+ *  - samodzielne odebranie rangi (ochrona przed wykluczeniem się),
+ *  - nadanie rangi zbanowanemu kontu,
+ *  - operacje na koncie, które nie istnieje.
+ * Zwiększenie uprawnień samemu sobie (już jestem adminem → isAdmin = true)
+ * jest no-opem (200 OK).
+ */
+export function setUserAdmin(
+  userId: string,
+  isAdmin: boolean
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/set-admin', { userId, isAdmin });
 }

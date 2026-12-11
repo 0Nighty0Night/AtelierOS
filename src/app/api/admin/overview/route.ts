@@ -31,14 +31,54 @@ export async function GET(req: NextRequest) {
       logServerError('api/admin/overview:banned', bannedRes.error);
     }
 
+    // ─── Liczniki globalne ────────────────────────────────────────────────
+    // Wszystkie poniższe zapytania są `count: 'exact', head: true`, czyli
+    // dosłownie `SELECT count(*)`. Service-role omija RLS, więc nie zależą
+    // od polityk tabel. Każde odpytanie ma osobny `logServerError` — jeśli
+    // tabela nie istnieje (np. brak migracji 0022_challenges.sql), po prostu
+    // wpada 0 i panel się nie wywala.
+
     const adminsCount = await admin
       .from('profiles')
       .select('id', { count: 'exact', head: true })
       .eq('is_admin', true);
 
+    if (adminsCount.error) {
+      logServerError('api/admin/overview:admins', adminsCount.error);
+    }
+
+    const usersCount = await admin
+      .from('profiles')
+      .select('id', { count: 'exact', head: true });
+
+    if (usersCount.error) {
+      logServerError('api/admin/overview:users', usersCount.error);
+    }
+
     const postsCount = await admin
       .from(POSTS_TABLE)
       .select('id', { count: 'exact', head: true });
+
+    if (postsCount.error) {
+      logServerError('api/admin/overview:posts', postsCount.error);
+    }
+
+    const galleryCount = await admin
+      .from('gallery_items')
+      .select('id', { count: 'exact', head: true });
+
+    if (galleryCount.error) {
+      logServerError('api/admin/overview:gallery', galleryCount.error);
+    }
+
+    const challengesCount = await admin
+      .from('challenges')
+      .select('id', { count: 'exact', head: true })
+      .eq('active', true);
+
+    if (challengesCount.error) {
+      logServerError('api/admin/overview:challenges', challengesCount.error);
+    }
 
     // Wyszukiwarka: tylko `display_name` (kolumna istnieje od 0001,
     // więc działa w każdej migracyjnej konfiguracji).
@@ -69,7 +109,10 @@ export async function GET(req: NextRequest) {
       stats: {
         banned: banned.length,
         admins: adminsCount.count ?? 0,
+        users: usersCount.count ?? 0,
         posts: postsCount.count ?? 0,
+        gallery: galleryCount.count ?? 0,
+        activeChallenges: challengesCount.count ?? 0,
       },
       search,
     });

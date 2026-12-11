@@ -112,6 +112,7 @@ export const plDictionary: Dictionary = {
   'home.challengeWeek': 'Tydzień {n}',
   'home.challengeTag': '#ręceWruchu',
   'home.challengeCta': 'Dołącz do wyzwania',
+  'home.monthlyTaskEyebrow': 'Zadanie miesiąca',
 
   // ---- Home: notatki ze studia (trzy krótkie redakcyjne fragmenty) ----
   'home.notesEyebrow': 'Notatnik pracowni',
@@ -1086,7 +1087,10 @@ export const plDictionary: Dictionary = {
   'admin.loading': 'Ładowanie panelu…',
   'admin.statsBanned': 'Zbanowane konta',
   'admin.statsAdmins': 'Administratorzy',
+  'admin.statsUsers': 'Użytkownicy',
   'admin.statsPosts': 'Opublikowane posty',
+  'admin.statsGallery': 'Pozycje w galerii',
+  'admin.statsChallenges': 'Aktywne wyzwania',
   'admin.searchPlaceholder': 'Nazwa (min. 2 znaki)…',
   'admin.searching': 'szuka…',
   'admin.noResults': 'Brak wyników.',
@@ -1113,6 +1117,44 @@ export const plDictionary: Dictionary = {
   'admin.targetIsAdmin': 'To konto jest administratorem.',
   'admin.targetIsBanned': 'To konto jest zbanowane.',
   'admin.moderationPanel': 'Panel moderacji',
+
+  // ---- Admin / rangi ----
+  'admin.grantAdmin': 'Nadaj admina',
+  'admin.revokeAdmin': 'Odbierz admina',
+  'admin.grantConfirm':
+    'Nadać {name} rangę administratora? Będzie mieć dostęp do moderacji i treści redakcyjnych.',
+  'admin.revokeConfirm': 'Odebrać {name} rangę administratora?',
+  'admin.grantSuccess': 'Nadano rangę admina',
+  'admin.revokeSuccess': 'Odebrano rangę admina',
+  'admin.grantSelfBlocked': 'Nie możesz odebrać rangi administratora sobie.',
+  'admin.grantError': 'Nie udało się zmienić rangi.',
+
+  // ---- Admin / treści redakcyjne ----
+  'admin.editorialTitle': 'Treści redakcyjne',
+  'admin.editorialDesc':
+    'Teksty widoczne w aplikacji: zadanie tygodnia, zadanie miesiąca i wiadomość dnia. Puste pola cofają się do wbudowanych tłumaczeń.',
+  'admin.editorialKindWeekly': 'Zadanie tygodnia',
+  'admin.editorialKindMonthly': 'Zadanie miesiąca',
+  'admin.editorialKindDaily': 'Wiadomość dnia',
+  'admin.editorialLanguagePl': 'Polski',
+  'admin.editorialLanguageEn': 'Angielski',
+  'admin.editorialTitleLabel': 'Nagłówek (opcjonalny)',
+  'admin.editorialTitlePlaceholder': 'Krótki nagłówek nad treścią',
+  'admin.editorialBodyLabel': 'Treść',
+  'admin.editorialBodyPlaceholder': 'Co mają zobaczyć czytelnicy?',
+  'admin.editorialSave': 'Zapisz',
+  'admin.editorialSaving': 'Zapisuję…',
+  'admin.editorialClear': 'Wyczyść',
+  'admin.editorialClearConfirm':
+    'Wyczyścić ten wpis? Aplikacja wróci do wbudowanych tłumaczeń.',
+  'admin.editorialSaved': 'Treść zapisana',
+  'admin.editorialCleared': 'Treść wyczyszczona',
+  'admin.editorialError': 'Nie udało się zapisać treści.',
+  'admin.editorialEmpty': 'puste',
+  'admin.editorialActive': 'aktywne',
+  'admin.editorialFallbackHint':
+    'Dopóki pole jest puste, aplikacja korzysta z wbudowanych tłumaczeń.',
+  'admin.editorialBodyRequired': 'Treść nie może być pusta.',
 
   // ---- Badges ----
   'badge.admin': 'Admin',

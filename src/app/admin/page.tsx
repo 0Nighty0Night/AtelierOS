@@ -4,32 +4,63 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Ban,
+  Feather,
+  Image as ImageIcon,
   Loader2,
   RefreshCw,
   Search,
   ShieldCheck,
+  Trophy,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { AdminBadge, BannedBadge } from '@/components/admin-badge';
 import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   AdminOverviewBanned,
   AdminOverviewStats,
   AdminSearchResult,
   banUser,
   loadAdminOverview,
+  setUserAdmin,
   unbanUser,
 } from '@/lib/admin-client';
+import {
+  clearEditorial,
+  getEditorialEntry,
+  loadEditorial,
+  saveEditorial,
+  EDITORIAL_KINDS,
+  EDITORIAL_LANGUAGES,
+  EDITORIAL_MAX_BODY,
+  EDITORIAL_MAX_TITLE,
+  type EditorialKind,
+  type EditorialLanguage,
+  type EditorialMap,
+} from '@/lib/editorial-client';
 
 type Toast = { kind: 'ok' | 'error'; text: string };
+
+/**
+ * Mapa `kind → klucz tłumaczenia` dla etykiety rodzaju treści.
+ * Trzymamy ją tutaj (a nie w `editorial.ts`), bo `editorial.ts` nie
+ * powinien znać warstwy i18n — testy w `editorial.test.ts` nie potrzebują
+ * `TranslationKey`.
+ */
+const EDITORIAL_KIND_LABEL_KEY: Record<EditorialKind, TranslationKey> = {
+  weekly_task: 'admin.editorialKindWeekly',
+  monthly_task: 'admin.editorialKindMonthly',
+  daily_message: 'admin.editorialKindDaily',
+};
 
 function initialOf(name: string | null | undefined): string {
   return (name?.[0] ?? '?').toUpperCase();
 }
 
 export default function AdminPage() {
-  const { isAdmin, loading: sessionLoading } = useSession();
+  const { user, isAdmin, loading: sessionLoading } = useSession();
   const { t, language } = useI18n();
 
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
@@ -42,6 +73,14 @@ export default function AdminPage() {
   const [banTarget, setBanTarget] = useState<string | null>(null);
   const [banReason, setBanReason] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
+
+  // ---- Treści redakcyjne (zadanie tygodnia / miesiąca / wiadomość dnia) ----
+  const [editorial, setEditorial] = useState<EditorialMap>(new Map());
+  const [editorialLoaded, setEditorialLoaded] = useState(false);
+  const [editorialEdits, setEditorialEdits] = useState<
+    Record<string, { title: string; body: string }>
+  >({});
+  const [editorialBusy, setEditorialBusy] = useState<string | null>(null);
 
   function formatDate(iso: string | null): string | null {
     if (!iso) return null;
@@ -83,6 +122,41 @@ export default function AdminPage() {
       }
       setLoading(false);
     });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, sessionLoading]);
+
+  // Ładowanie treści redakcyjnych. Odpalane raz na wejściu do panelu —
+  // po zapisie/wyczyszczeniu reloadujemy jawnie w handlerze (`loadEditorial()`),
+  // żeby uniknąć pętli „zapis → efekt → zapis".
+  useEffect(() => {
+    if (sessionLoading) return;
+    if (!isAdmin) {
+      setEditorialLoaded(false);
+      return;
+    }
+    let cancelled = false;
+    loadEditorial()
+      .then((map) => {
+        if (cancelled) return;
+        setEditorial(map);
+        const edits: Record<string, { title: string; body: string }> = {};
+        for (const kind of EDITORIAL_KINDS) {
+          for (const lang of EDITORIAL_LANGUAGES) {
+            const entry = getEditorialEntry(map, kind, lang);
+            edits[`${kind}:${lang}`] = {
+              title: entry?.title ?? '',
+              body: entry?.body ?? '',
+            };
+          }
+        }
+        setEditorialEdits(edits);
+        setEditorialLoaded(true);
+      })
+      .catch(() => {
+        if (!cancelled) setEditorialLoaded(true);
+      });
     return () => {
       cancelled = true;
     };
@@ -154,12 +228,116 @@ export default function AdminPage() {
     }
   }
 
+  /**
+   * Nadanie / odebranie rangi administratora. Serwer ma te same blokady
+   * (samodegradacja, zbanowany target), ale my DUPLIKUJEMY je po stronie UI:
+   *  • disabled, żeby nie kusiło klikaniem w błąd,
+   *  • `title`, żeby wyjaśnić dlaczego.
+   * Confirm pokazujemy tylko przed właściwą akcją — bez niego user
+   * mógłby kliknąć przez pomyłkę i stracić/dać uprawnienia.
+   */
+  async function doSetAdmin(
+    target: { id: string; display_name: string | null },
+    nextIsAdmin: boolean
+  ): Promise<void> {
+    const name = target.display_name ?? target.id;
+    const confirmed = window.confirm(
+      nextIsAdmin
+        ? t('admin.grantConfirm', { name })
+        : t('admin.revokeConfirm', { name })
+    );
+    if (!confirmed) return;
+
+    setBusy(`setadmin:${target.id}`);
+    const res = await setUserAdmin(target.id, nextIsAdmin);
+    setBusy(null);
+    if (res.ok) {
+      setToast({
+        kind: 'ok',
+        text: nextIsAdmin
+          ? t('admin.grantSuccess')
+          : t('admin.revokeSuccess'),
+      });
+      await reload();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
+    }
+  }
+
   async function doRefresh(): Promise<void> {
     if (busy) return;
     setBusy('refresh');
     const ok = await reload();
     if (!ok) setToast({ kind: 'error', text: t('admin.actionError') });
     setBusy(null);
+  }
+
+  function setEditorialField(
+    kind: EditorialKind,
+    lang: EditorialLanguage,
+    field: 'title' | 'body',
+    value: string
+  ): void {
+    const key = `${kind}:${lang}`;
+    setEditorialEdits((prev) => {
+      const current = prev[key] ?? { title: '', body: '' };
+      return { ...prev, [key]: { ...current, [field]: value } };
+    });
+  }
+
+  async function handleEditorialSave(
+    kind: EditorialKind,
+    lang: EditorialLanguage
+  ): Promise<void> {
+    const key = `${kind}:${lang}`;
+    const draft = editorialEdits[key] ?? { title: '', body: '' };
+    if (!draft.body.trim()) {
+      setToast({
+        kind: 'error',
+        text: t('admin.editorialBodyRequired'),
+      });
+      return;
+    }
+    setEditorialBusy(key);
+    try {
+      await saveEditorial(kind, lang, draft.title, draft.body);
+      const map = await loadEditorial();
+      setEditorial(map);
+      setToast({ kind: 'ok', text: t('admin.editorialSaved') });
+    } catch (e) {
+      setToast({
+        kind: 'error',
+        text: e instanceof Error ? e.message : t('admin.editorialError'),
+      });
+    } finally {
+      setEditorialBusy(null);
+    }
+  }
+
+  async function handleEditorialClear(
+    kind: EditorialKind,
+    lang: EditorialLanguage
+  ): Promise<void> {
+    if (!window.confirm(t('admin.editorialClearConfirm'))) return;
+    const key = `${kind}:${lang}`;
+    setEditorialBusy(key);
+    try {
+      await clearEditorial(kind, lang);
+      const map = await loadEditorial();
+      setEditorial(map);
+      setEditorialEdits((prev) => ({
+        ...prev,
+        [key]: { title: '', body: '' },
+      }));
+      setToast({ kind: 'ok', text: t('admin.editorialCleared') });
+    } catch (e) {
+      setToast({
+        kind: 'error',
+        text: e instanceof Error ? e.message : t('admin.editorialError'),
+      });
+    } finally {
+      setEditorialBusy(null);
+    }
   }
 
   if (sessionLoading) {
@@ -229,7 +407,13 @@ export default function AdminPage() {
         </div>
       )}
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      {/*
+        Karty statystyk — 6 metryk (moderacja + treść). `sm:grid-cols-2
+        lg:grid-cols-3` daje 2 rzędy po 3 karty na desktopie, 3 rzędy po 2
+        na tablecie i pojedynczą kolumnę na telefonie. Wszystkie pola mają
+        `?? 0`, bo starszy serwer (bez nowych metryk) zwracałby `undefined`.
+      */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Ban size={14} strokeWidth={1.75} />
@@ -252,11 +436,41 @@ export default function AdminPage() {
 
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+            <Users size={14} strokeWidth={1.75} />
+            {t('admin.statsUsers')}
+          </div>
+          <div className="mt-2 font-serif text-4xl font-medium text-ink">
+            {stats?.users ?? 0}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <UserCheck size={14} strokeWidth={1.75} />
             {t('admin.statsPosts')}
           </div>
           <div className="mt-2 font-serif text-4xl font-medium text-ink">
             {stats?.posts ?? 0}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+            <ImageIcon size={14} strokeWidth={1.75} />
+            {t('admin.statsGallery')}
+          </div>
+          <div className="mt-2 font-serif text-4xl font-medium text-ink">
+            {stats?.gallery ?? 0}
+          </div>
+        </div>
+
+        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
+          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
+            <Trophy size={14} strokeWidth={1.75} />
+            {t('admin.statsChallenges')}
+          </div>
+          <div className="mt-2 font-serif text-4xl font-medium text-ink">
+            {stats?.activeChallenges ?? 0}
           </div>
         </div>
       </section>
@@ -295,6 +509,8 @@ export default function AdminPage() {
               const name = r.display_name ?? r.id;
               const isBanning = busy === `ban:${r.id}`;
               const isUnbanning = busy === `unban:${r.id}`;
+              const isSettingAdmin = busy === `setadmin:${r.id}`;
+              const isSelf = r.id === user?.id;
               return (
                 <li
                   key={r.id}
@@ -338,7 +554,48 @@ export default function AdminPage() {
                       </span>
                     </Link>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
+                      {/* Rangi — grant/revoke admina. */}
+                      {r.is_admin ? (
+                        <button
+                          type="button"
+                          onClick={() => doSetAdmin(r, false)}
+                          disabled={isSettingAdmin || isSelf}
+                          title={
+                            isSelf
+                              ? t('admin.grantSelfBlocked')
+                              : t('admin.revokeAdmin')
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-[11px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-40"
+                        >
+                          {isSettingAdmin ? (
+                            <Loader2 size={11} className="animate-spin" />
+                          ) : (
+                            <ShieldCheck size={11} strokeWidth={2} />
+                          )}
+                          {t('admin.revokeAdmin')}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => doSetAdmin(r, true)}
+                          disabled={isSettingAdmin || r.is_banned}
+                          title={
+                            r.is_banned
+                              ? t('admin.targetIsBanned')
+                              : t('admin.grantAdmin')
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 text-[11px] font-medium text-primary transition hover:bg-primary/20 disabled:opacity-40"
+                        >
+                          {isSettingAdmin ? (
+                            <Loader2 size={11} className="animate-spin" />
+                          ) : (
+                            <ShieldCheck size={11} strokeWidth={2} />
+                          )}
+                          {t('admin.grantAdmin')}
+                        </button>
+                      )}
+
                       {r.is_banned ? (
                         <button
                           type="button"
@@ -497,6 +754,141 @@ export default function AdminPage() {
             })}
           </ul>
         )}
+      </section>
+
+      {/* ---- Treści redakcyjne (zadanie tygodnia / miesiąca / wiadomość dnia) ---- */}
+      <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Feather size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('admin.editorialTitle')}
+          </h2>
+        </div>
+        <p className="text-sm leading-relaxed text-ink-muted">
+          {t('admin.editorialDesc')}
+        </p>
+
+        {!editorialLoaded && (
+          <div className="flex items-center gap-2 text-xs text-ink-muted">
+            <Loader2 size={12} className="animate-spin" />
+            {t('admin.loading')}
+          </div>
+        )}
+
+        <div className="space-y-4">
+          {EDITORIAL_KINDS.map((kind) => (
+            <article
+              key={kind}
+              className="space-y-3 rounded-2xl border border-line bg-surface-2/40 p-4"
+            >
+              <h3 className="font-serif text-lg text-ink">
+                {t(EDITORIAL_KIND_LABEL_KEY[kind])}
+              </h3>
+
+              <div className="grid gap-3 lg:grid-cols-2">
+                {EDITORIAL_LANGUAGES.map((lang) => {
+                  const key = `${kind}:${lang}`;
+                  const draft =
+                    editorialEdits[key] ?? { title: '', body: '' };
+                  const busy = editorialBusy === key;
+                  const entry = getEditorialEntry(editorial, kind, lang);
+                  return (
+                    <div
+                      key={lang}
+                      className="space-y-2 rounded-xl border border-line/60 bg-surface/60 p-3"
+                    >
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="plate-label">
+                          {lang === 'pl'
+                            ? t('admin.editorialLanguagePl')
+                            : t('admin.editorialLanguageEn')}
+                        </span>
+                        {entry ? (
+                          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-primary">
+                            {t('admin.editorialActive')}
+                          </span>
+                        ) : (
+                          <span className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted/70">
+                            {t('admin.editorialEmpty')}
+                          </span>
+                        )}
+                      </div>
+
+                      <label className="block space-y-1">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                          {t('admin.editorialTitleLabel')}
+                        </span>
+                        <input
+                          value={draft.title}
+                          onChange={(e) =>
+                            setEditorialField(
+                              kind,
+                              lang,
+                              'title',
+                              e.target.value
+                            )
+                          }
+                          maxLength={EDITORIAL_MAX_TITLE}
+                          placeholder={t('admin.editorialTitlePlaceholder')}
+                          className="w-full rounded-xl border border-line bg-surface-2/50 px-3 py-2 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                        />
+                      </label>
+
+                      <label className="block space-y-1">
+                        <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+                          {t('admin.editorialBodyLabel')}
+                        </span>
+                        <textarea
+                          value={draft.body}
+                          onChange={(e) =>
+                            setEditorialField(kind, lang, 'body', e.target.value)
+                          }
+                          rows={4}
+                          maxLength={EDITORIAL_MAX_BODY}
+                          placeholder={t('admin.editorialBodyPlaceholder')}
+                          className="w-full resize-none rounded-xl border border-line bg-surface-2/50 px-3 py-2 text-sm leading-relaxed text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
+                        />
+                      </label>
+
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => handleEditorialSave(kind, lang)}
+                          disabled={busy}
+                          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                        >
+                          {busy && (
+                            <Loader2 size={11} className="animate-spin" />
+                          )}
+                          {busy
+                            ? t('admin.editorialSaving')
+                            : t('admin.editorialSave')}
+                        </button>
+                        {entry && (
+                          <button
+                            type="button"
+                            onClick={() => handleEditorialClear(kind, lang)}
+                            disabled={busy}
+                            className="rounded-full border border-line px-3 py-1.5 text-[11px] text-ink-muted transition hover:bg-surface-2 disabled:opacity-40"
+                          >
+                            {t('admin.editorialClear')}
+                          </button>
+                        )}
+                        <span className="font-mono text-[10px] text-ink-muted/70">
+                          {draft.body.length}/{EDITORIAL_MAX_BODY}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <p className="text-[11px] text-ink-muted/70">
+          {t('admin.editorialFallbackHint')}
+        </p>
       </section>
 
       {toast && (

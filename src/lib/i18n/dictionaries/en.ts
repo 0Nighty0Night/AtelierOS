@@ -118,6 +118,7 @@ const en = {
   'home.challengeWeek': 'Week {n}',
   'home.challengeTag': '#handsinmotion',
   'home.challengeCta': 'Join the challenge',
+  'home.monthlyTaskEyebrow': 'Task of the month',
 
   // ---- Home: studio notes (three short editorial fragments) ----
   'home.notesEyebrow': 'Studio notes',
@@ -1092,7 +1093,10 @@ const en = {
   'admin.loading': 'Loading panel…',
   'admin.statsBanned': 'Banned accounts',
   'admin.statsAdmins': 'Administrators',
+  'admin.statsUsers': 'Users',
   'admin.statsPosts': 'Published posts',
+  'admin.statsGallery': 'Gallery items',
+  'admin.statsChallenges': 'Active challenges',
   'admin.searchPlaceholder': 'Name (min. 2 characters)…',
   'admin.searching': 'searching…',
   'admin.noResults': 'No results.',
@@ -1119,6 +1123,44 @@ const en = {
   'admin.targetIsAdmin': 'This account is an administrator.',
   'admin.targetIsBanned': 'This account is banned.',
   'admin.moderationPanel': 'Moderation panel',
+
+  // ---- Admin / roles ----
+  'admin.grantAdmin': 'Grant admin',
+  'admin.revokeAdmin': 'Revoke admin',
+  'admin.grantConfirm':
+    'Grant admin rights to {name}? They will have access to moderation and editorial content.',
+  'admin.revokeConfirm': 'Revoke admin rights from {name}?',
+  'admin.grantSuccess': 'Admin rights granted',
+  'admin.revokeSuccess': 'Admin rights revoked',
+  'admin.grantSelfBlocked': 'You cannot revoke your own admin rights.',
+  'admin.grantError': 'Could not change admin rights.',
+
+  // ---- Admin / editorial content ----
+  'admin.editorialTitle': 'Editorial content',
+  'admin.editorialDesc':
+    'Texts shown in the app: task of the week, task of the month and the daily message. Empty fields fall back to the built-in translations.',
+  'admin.editorialKindWeekly': 'Task of the week',
+  'admin.editorialKindMonthly': 'Task of the month',
+  'admin.editorialKindDaily': 'Daily message',
+  'admin.editorialLanguagePl': 'Polish',
+  'admin.editorialLanguageEn': 'English',
+  'admin.editorialTitleLabel': 'Headline (optional)',
+  'admin.editorialTitlePlaceholder': 'Short headline above the body',
+  'admin.editorialBodyLabel': 'Body',
+  'admin.editorialBodyPlaceholder': 'What should readers see?',
+  'admin.editorialSave': 'Save',
+  'admin.editorialSaving': 'Saving…',
+  'admin.editorialClear': 'Clear',
+  'admin.editorialClearConfirm':
+    'Clear this entry? The app falls back to the built-in translations.',
+  'admin.editorialSaved': 'Editorial content saved',
+  'admin.editorialCleared': 'Editorial content cleared',
+  'admin.editorialError': 'Could not save the editorial content.',
+  'admin.editorialEmpty': 'empty',
+  'admin.editorialActive': 'live',
+  'admin.editorialFallbackHint':
+    'Until you fill this in, the app uses the built-in strings from the translations.',
+  'admin.editorialBodyRequired': 'The body cannot be empty.',
 
   // ---- Badges ----
   'badge.admin': 'Admin',
