@@ -86,10 +86,10 @@ const MIN_LOG_SECONDS = 60;
  *
  * Moduł `07` (Admin) renderuje się OSOBNO, jako `★`, i tylko adminom —
  * patrz niżej (`isAdmin && …`). Dlatego w tablicy jest luka: 01…06, potem
- * od razu `08` (Dziennik praktyki, dodany w ramach #5) i `09` (Wyzwania,
- * #9). To celowe — numerały mają odpowiadać `practice.module` /
- * `challenge.module` / `admin.module` w i18n, a nie kolejności
- * renderowania.
+ * od razu `08` (Dziennik praktyki, dodany w ramach #5), `09` (Wyzwania,
+ * #9) i `10` (Referencje, #10). To celowe — numerały mają odpowiadać
+ * `practice.module` / `challenge.module` / `references.module` /
+ * `admin.module` w i18n, a nie kolejności renderowania.
  */
 const MODULES: ReadonlyArray<{
   href: string;
@@ -108,6 +108,8 @@ const MODULES: ReadonlyArray<{
   // #9 z BACKLOG.md — wyzwania 30-dniowe. Numerał `09`, bo `07` (admin)
   // renderuje się osobno, a `08` zajmuje dziennik praktyki.
   { href: '/challenges', labelKey: 'nav.challenges', num: '09' },
+  // #10 z BACKLOG.md — referencje / mood board.
+  { href: '/references', labelKey: 'nav.references', num: '10' },
 ];
 
 /**
