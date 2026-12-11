@@ -153,6 +153,7 @@ export const plDictionary: Dictionary = {
   'nav.settings': 'Ustawienia',
   'nav.artistCard': 'Karta',
   'nav.practice': 'Dziennik',
+  'nav.challenges': 'Wyzwania',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profil',
@@ -702,6 +703,29 @@ export const plDictionary: Dictionary = {
   'backlog.titleRequired': 'Wpisz tytuł.',
   'backlog.titleMax': 'Tytuł: maksymalnie 200 znaków.',
   'backlog.noteMax': 'Notatka: maksymalnie 2000 znaków.',
+
+  // ---- Wyzwania (backlog #9) ----
+  'challenge.module': 'Moduł · 09',
+  'challenge.title': 'Wyzwania',
+  'challenge.subtitle':
+    'Trzydziestodniowe praktyki, podejmowane razem. Zaznaczaj dni, w których rysowałeś — kalendarz trzyma serię i widoczność praktyki.',
+  'challenge.loading': 'Ładuję wyzwania…',
+  'challenge.loadError': 'Nie udało się wczytać wyzwań.',
+  'challenge.emptyTitle': 'Brak aktywnych wyzwań',
+  'challenge.emptyDesc':
+    'Atelier jeszcze nie otworzyło wyzwania. Wróć wkrótce albo zacznij własną praktykę w dzienniku.',
+  'challenge.progress': 'Postęp',
+  'challenge.day': 'Dzień',
+  'challenge.streak': 'Seria',
+  'challenge.daysCount': '{done} / {total} dni',
+  'challenge.todayLabel': 'Dziś',
+  'challenge.backToList': 'Wszystkie wyzwania',
+  'challenge.notFoundTitle': 'Nie znaleziono wyzwania',
+  'challenge.notFoundDesc':
+    'Wyzwanie mogło zostać usunięte lub nie jest już aktywne.',
+  'challenge.toggleError': 'Nie udało się zapisać dnia. Spróbuj ponownie.',
+  'challenge.dbErrorLabel': 'Błąd bazy danych',
+  'challenge.dayAria': 'Dzień {n}',
 
   // ---- Karta artysty ----
   'artistCard.title': 'Karta artysty',

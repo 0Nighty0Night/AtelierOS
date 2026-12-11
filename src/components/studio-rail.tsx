@@ -86,9 +86,10 @@ const MIN_LOG_SECONDS = 60;
  *
  * Moduł `07` (Admin) renderuje się OSOBNO, jako `★`, i tylko adminom —
  * patrz niżej (`isAdmin && …`). Dlatego w tablicy jest luka: 01…06, potem
- * od razu `08` (Dziennik praktyki, dodany w ramach #5). To celowe —
- * numerały mają odpowiadać `practice.module` / `admin.module` w i18n,
- * a nie kolejności renderowania.
+ * od razu `08` (Dziennik praktyki, dodany w ramach #5) i `09` (Wyzwania,
+ * #9). To celowe — numerały mają odpowiadać `practice.module` /
+ * `challenge.module` / `admin.module` w i18n, a nie kolejności
+ * renderowania.
  */
 const MODULES: ReadonlyArray<{
   href: string;
@@ -104,6 +105,9 @@ const MODULES: ReadonlyArray<{
   // #5 z BACKLOG.md — dziennik praktyki. Wchodzi po `06`, bo admin (`07`)
   // renderuje się osobno jako `★` (patrz komentarz przy `MODULES`).
   { href: '/practice', labelKey: 'nav.practice', num: '08' },
+  // #9 z BACKLOG.md — wyzwania 30-dniowe. Numerał `09`, bo `07` (admin)
+  // renderuje się osobno, a `08` zajmuje dziennik praktyki.
+  { href: '/challenges', labelKey: 'nav.challenges', num: '09' },
 ];
 
 /**
@@ -407,7 +411,7 @@ function StudioPanel({
               {t('home.challengeTag')}
             </span>
             <Link
-              href="/community"
+              href="/challenges"
               className="font-mono text-[10px] uppercase tracking-[0.16em] text-primary transition hover:text-accent"
             >
               {t('home.challengeCta')} →

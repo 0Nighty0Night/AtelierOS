@@ -159,6 +159,7 @@ const en = {
   'nav.settings': 'Settings',
   'nav.artistCard': 'Card',
   'nav.practice': 'Practice',
+  'nav.challenges': 'Challenges',
 
   // ---- Accessibility ----
   'a11y.profile': 'Profile',
@@ -708,6 +709,29 @@ const en = {
   'backlog.titleRequired': 'Type a title.',
   'backlog.titleMax': 'Title: up to 200 characters.',
   'backlog.noteMax': 'Note: up to 2000 characters.',
+
+  // ---- Challenges (backlog #9) ----
+  'challenge.module': 'Module · 09',
+  'challenge.title': 'Challenges',
+  'challenge.subtitle':
+    'Thirty-day practices, taken together. Mark the days you worked — the calendar keeps the streak alive and the practice visible.',
+  'challenge.loading': 'Loading challenges…',
+  'challenge.loadError': 'Could not load challenges.',
+  'challenge.emptyTitle': 'No active challenges',
+  'challenge.emptyDesc':
+    'The atelier has not opened a challenge yet. Check back soon, or start your own practice in the journal.',
+  'challenge.progress': 'Progress',
+  'challenge.day': 'Day',
+  'challenge.streak': 'Streak',
+  'challenge.daysCount': '{done} / {total} days',
+  'challenge.todayLabel': 'Today',
+  'challenge.backToList': 'All challenges',
+  'challenge.notFoundTitle': 'Challenge not found',
+  'challenge.notFoundDesc':
+    'The challenge may have been removed or is no longer active.',
+  'challenge.toggleError': 'Could not save the day. Try again.',
+  'challenge.dbErrorLabel': 'Database error',
+  'challenge.dayAria': 'Day {n}',
 
   // ---- Artist card ----
   'artistCard.title': 'Artist card',
