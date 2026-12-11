@@ -683,6 +683,32 @@ const en = {
   'practice.errorNote': 'The note can have at most {max} characters.',
   'practice.errorMood': 'Mood must be between 1 and 5.',
 
+  // ---- Backlog „to draw" (#8) ----
+  'backlog.title': 'Backlog',
+  'backlog.subtitle':
+    'Ideas for works — pin the important ones, reorder with drag & drop or Alt+↑/↓, and cross them out when done.',
+  'backlog.openSection': 'To draw',
+  'backlog.doneSection': 'Done',
+  'backlog.add': 'Add idea',
+  'backlog.empty': 'Empty list',
+  'backlog.emptyDesc':
+    'Write down the first idea — it will wait here until you pick it up.',
+  'backlog.titlePlaceholder': 'What do you want to draw?',
+  'backlog.notePlaceholder': 'Optional note…',
+  'backlog.done': 'Done',
+  'backlog.undo': 'Undo',
+  'backlog.pin': 'Pin',
+  'backlog.unpin': 'Unpin',
+  'backlog.delete': 'Delete',
+  'backlog.confirmDelete': 'Delete this idea? This cannot be undone.',
+  'backlog.loadError': 'Could not load ideas.',
+  'backlog.saveError': 'Could not save the idea.',
+  'backlog.deleteError': 'Could not delete the idea.',
+  'backlog.reorderError': 'Could not save the new order.',
+  'backlog.titleRequired': 'Type a title.',
+  'backlog.titleMax': 'Title: up to 200 characters.',
+  'backlog.noteMax': 'Note: up to 2000 characters.',
+
   // ---- Artist card ----
   'artistCard.title': 'Artist card',
   'artistCard.subtitle':

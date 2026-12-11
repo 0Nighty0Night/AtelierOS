@@ -677,6 +677,32 @@ export const plDictionary: Dictionary = {
   'practice.errorNote': 'Notatka może mieć najwyżej {max} znaków.',
   'practice.errorMood': 'Nastrój musi być w zakresie 1–5.',
 
+  // ---- Backlog „do narysowania" (#8) ----
+  'backlog.title': 'Backlog',
+  'backlog.subtitle':
+    'Pomysły na prace — przypnij te ważne, uporządkuj metodą przeciągnij-upuść lub Alt+↑/↓, a po zrobieniu skreśl.',
+  'backlog.openSection': 'Do narysowania',
+  'backlog.doneSection': 'Zrobione',
+  'backlog.add': 'Dodaj pomysł',
+  'backlog.empty': 'Pusta lista',
+  'backlog.emptyDesc':
+    'Zapisz pierwszy pomysł — będzie tu czekał, aż po niego sięgniesz.',
+  'backlog.titlePlaceholder': 'Co chcesz narysować?',
+  'backlog.notePlaceholder': 'Opcjonalna notatka…',
+  'backlog.done': 'Zrobione',
+  'backlog.undo': 'Cofnij',
+  'backlog.pin': 'Przypnij',
+  'backlog.unpin': 'Odepnij',
+  'backlog.delete': 'Usuń',
+  'backlog.confirmDelete': 'Usunąć ten pomysł? Tej operacji nie da się cofnąć.',
+  'backlog.loadError': 'Nie udało się wczytać pomysłów.',
+  'backlog.saveError': 'Nie udało się zapisać pomysłu.',
+  'backlog.deleteError': 'Nie udało się usunąć pomysłu.',
+  'backlog.reorderError': 'Nie udało się zapisać nowej kolejności.',
+  'backlog.titleRequired': 'Wpisz tytuł.',
+  'backlog.titleMax': 'Tytuł: maksymalnie 200 znaków.',
+  'backlog.noteMax': 'Notatka: maksymalnie 2000 znaków.',
+
   // ---- Karta artysty ----
   'artistCard.title': 'Karta artysty',
   'artistCard.subtitle':

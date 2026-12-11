@@ -20,13 +20,14 @@ import {
 import { streakFromDates } from '@/lib/practice-streak';
 import { PracticeForm } from '@/components/practice-form';
 import { StreakLines } from '@/components/streak-lines';
+import { BacklogPanel } from '@/components/backlog-panel';
 import { Ornament } from '@/components/atoms/ornament';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 /**
  * Dziennik praktyki — moduł `08`.
  *
- * Widok składa się z czterech warstw:
+ * Widok składa się z pięciu warstw:
  *   1. Nagłówek redakcyjny (module + tytuł + `SketchUnderline`).
  *   2. Widget serii dni (#20) — `StreakLines` z `streakFromDates()`.
  *      Renderuje się ZAWSZE (także przy pustym stanie), bo pusty stan
@@ -35,6 +36,7 @@ import { SketchUnderline } from '@/components/atoms/sketch-underline';
  *      minut + liczba wpisów w liczbie mnogiej.
  *   4. Lista pogrupowana po miesiącu (`groupByMonth`) — miesiąc jako
  *      `.eyebrow`, wpisy na `.hairline`.
+ *   5. Panel backlogu „do narysowania" (#8) — patrz `BacklogPanel`.
  *
  * Pusty stan celowo używa `<Ornament>` i `.drop-cap` (zgodnie
  * z art-direction z backlogu #5), więc pusty ekran czyta się jak
@@ -249,6 +251,9 @@ export default function PracticePage() {
           </div>
         </>
       )}
+
+      {/* --- Backlog „do narysowania" (#8) ---------------------- */}
+      <BacklogPanel />
 
       <PracticeForm
         open={formOpen}
