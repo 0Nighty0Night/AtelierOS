@@ -48,6 +48,19 @@ import { ta } from '@/lib/artistic-options';
 import { getRank } from '@/lib/ranks';
 import { getStreakStatus, StreakStatus } from '@/lib/streak';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+// Obserwowanie (backlog #11) — logika czysta w `follows.ts`, I/O
+// w `follows-client.ts`. Komponent składa je i utrzymuje optymistyczny
+// stan przycisku + licznika obserwujących.
+import {
+  canFollow,
+  nextFollowerCount,
+  toggleFollowAction,
+} from '@/lib/follows';
+import {
+  isFollowing as loadIsFollowing,
+  loadFollowCounts,
+  toggleFollow,
+} from '@/lib/follows-client';
 
 const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
   active: 'stats.streakActive',
@@ -78,6 +91,13 @@ export default function PublicProfilePage() {
     text: string;
   } | null>(null);
 
+  // Stan obserwacji (backlog #11). `followersCount` trzymane osobno od
+  // `profile` — przy optymistycznym dodaniu / rollbacku podmieniamy TYLKO
+  // licznik, żeby nie ruszać całego bundla profilu.
+  const [following, setFollowing] = useState(false);
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followBusy, setFollowBusy] = useState(false);
+
   const refresh = useCallback(async () => {
     if (!userId) return;
     setLoading(true);
@@ -102,6 +122,28 @@ export default function PublicProfilePage() {
     };
   }, [userId]);
 
+  // Stan obserwacji — ładujemy raz na zmianę trasy lub widza. Trzymamy
+  // `userId` (parametr trasy) jako źródło prawdy dla „kogo oglądamy”, nie
+  // `data.profile.id`, bo profil może się jeszcze nie wczytać, a pasek
+  // obserwacji powinien działać niezależnie.
+  useEffect(() => {
+    if (!userId) return;
+    let cancelled = false;
+    const load = async () => {
+      const [counts, isFollowingNow] = await Promise.all([
+        loadFollowCounts(userId),
+        loadIsFollowing(user?.id, userId),
+      ]);
+      if (cancelled) return;
+      setFollowersCount(counts.followers);
+      setFollowing(isFollowingNow);
+    };
+    load();
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, user?.id]);
+
   const refreshRelation = useCallback(async () => {
     if (!userId) return;
     if (user?.id === userId) {
@@ -121,6 +163,34 @@ export default function PublicProfilePage() {
     const timer = setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  /**
+   * Przełączenie obserwacji tego profilu. Optymistycznie zmieniamy
+   * `following` + `followersCount` (bez czekania na bazę), a przy błędzie
+   * wracamy do poprzednich wartości i pokazujemy toast `follow.error`.
+   */
+  async function handleFollowToggle() {
+    if (!user || followBusy) return;
+    if (!canFollow(user.id, userId)) return;
+
+    const action = toggleFollowAction(following);
+    const prevFollowing = following;
+    const prevCount = followersCount;
+    const next = action === 'follow';
+
+    setFollowing(next);
+    setFollowersCount(nextFollowerCount(followersCount, next));
+    setFollowBusy(true);
+
+    const ok = await toggleFollow(user.id, userId, action);
+    setFollowBusy(false);
+
+    if (!ok) {
+      setFollowing(prevFollowing);
+      setFollowersCount(prevCount);
+      setToast({ kind: 'error', text: t('follow.error') });
+    }
+  }
 
   if (loading) {
     return (
@@ -431,6 +501,42 @@ export default function PublicProfilePage() {
         >
           {toast.text}
         </div>
+      )}
+
+      {/*
+        Pasek obserwacji (backlog #11). Świadomie osobny od przycisków
+        `headerActions` — „obserwuję" i „jesteśmy znajomymi" to dwa
+        niezależne stany (możesz obserwować obcego artystę, nie wysyłając
+        zaproszenia). Pasek pokazujemy tylko gdy `canFollow` zwraca `true`,
+        czyli gdy jesteśmy zalogowani i nie patrzymy na własny profil.
+      */}
+      {canFollow(user?.id, profile.id) && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface/60 px-4 py-3 backdrop-blur-sm">
+          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted">
+            {t('follow.followers', { n: followersCount })}
+          </span>
+          <button
+            type="button"
+            onClick={handleFollowToggle}
+            disabled={followBusy}
+            aria-pressed={following}
+            className={[
+              'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs transition disabled:opacity-50',
+              following
+                ? 'border border-line bg-surface-2/60 text-ink hover:bg-surface-2'
+                : 'bg-primary text-white hover:opacity-90',
+            ].join(' ')}
+          >
+            {followBusy ? (
+              <Loader2 size={11} className="animate-spin" />
+            ) : following ? (
+              <UserMinus size={11} strokeWidth={2} />
+            ) : (
+              <UserPlus size={11} strokeWidth={2} />
+            )}
+            {t(following ? 'follow.unfollow' : 'follow.follow')}
+          </button>
+        </section>
       )}
 
       {isAdmin && !own && (

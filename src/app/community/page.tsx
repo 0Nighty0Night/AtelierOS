@@ -11,6 +11,7 @@ import {
   Search,
   Shuffle,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
@@ -28,6 +29,10 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { Ornament } from '@/components/atoms/ornament';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
+/**
+ * Tryby sortowania feedu. `'following'` (backlog #11) jest filtrem
+ * personalnym — pokazujemy go tylko zalogowanym użytkownikom.
+ */
 const FEED_SORTS: {
   id: FeedSort;
   labelKey: TranslationKey;
@@ -35,6 +40,7 @@ const FEED_SORTS: {
 }[] = [
   { id: 'new', labelKey: 'community.sortNew', icon: Sparkles },
   { id: 'hot', labelKey: 'community.sortHot', icon: Flame },
+  { id: 'following', labelKey: 'feed.onlyFollowing', icon: Users },
   { id: 'random', labelKey: 'community.sortRandom', icon: Shuffle },
 ];
 
@@ -103,7 +109,7 @@ export default function CommunityPage() {
       setFeed(result.posts);
       setFeedError(result.error);
       setCursor(result.next_cursor);
-      // for "hot" and "new" server returns next_cursor; "random" is one-shot.
+      // Dla "hot"/"random" kursor = null; "new" i "following" idą po created_at.
       setHasMore(!!result.next_cursor);
       setLoading(false);
     });
@@ -148,7 +154,8 @@ export default function CommunityPage() {
     setLoadingMore(false);
   }, [loadingMore, hasMore, cursor, sort]);
 
-  // Infinite scroll dla "hot" i "new" ("random" jest niedeterministyczne).
+  // Infinite scroll dla "hot", "new" i "following"
+  // ("random" jest niedeterministyczne).
   useEffect(() => {
     if (!hasMore || sort === 'random') return;
     const el = sentinelRef.current;
@@ -258,7 +265,9 @@ export default function CommunityPage() {
       </header>
 
       <div className="flex flex-wrap gap-2">
-        {FEED_SORTS.map((option) => {
+        {FEED_SORTS.filter(
+          (option) => option.id !== 'following' || !!user
+        ).map((option) => {
           const Icon = option.icon;
           const active = sort === option.id;
           return (
@@ -373,6 +382,24 @@ export default function CommunityPage() {
         </div>
       ) : loading ? (
         <FeedSkeleton />
+      ) : sort === 'following' && feed.length === 0 ? (
+        // Pusty feed „Obserwowani” — odróżniony od pustej tablicy, bo
+        // rozwiązaniem jest wyszukanie artystów, nie dodanie pracy.
+        <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
+          <Ornament className="mx-auto my-3 max-w-[10rem]" />
+          <p className="font-serif text-xl text-ink">{t('feed.empty')}</p>
+          <p className="mt-1 text-sm text-ink-muted">
+            {t('feed.onlyFollowing')}
+          </p>
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="mt-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white"
+          >
+            <Search size={14} strokeWidth={2.5} />
+            {t('feed.emptyCta')}
+          </button>
+        </div>
       ) : feed.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-line bg-surface/40 px-6 py-16 text-center">
           <Ornament className="mx-auto my-3 max-w-[10rem]" />

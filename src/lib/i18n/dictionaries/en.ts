@@ -1009,6 +1009,18 @@ const en = {
   'publicProfile.postOne': '1 post',
   'publicProfile.postMany': '{n} posts',
 
+  // ---- Follow & following feed (backlog #11) ----
+  'follow.follow': 'Follow',
+  'follow.unfollow': 'Unfollow',
+  'follow.followers': '{n} followers',
+  'follow.following': '{n} following',
+  'follow.self': 'You cannot follow yourself.',
+  'follow.error': 'Could not update follow state.',
+  'feed.title': 'Following',
+  'feed.onlyFollowing': 'Only followed',
+  'feed.empty': 'Nothing here yet.',
+  'feed.emptyCta': 'Find artists in the Community',
+
   // ---- Skills (id-driven from SkillKey) ----
   'skill.anatomy': 'Anatomy & proportions',
   'skill.pose': 'Pose, movement & gesture',

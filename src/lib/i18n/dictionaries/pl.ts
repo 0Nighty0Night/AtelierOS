@@ -1002,6 +1002,18 @@ export const plDictionary: Dictionary = {
   'publicProfile.postOne': '1 post',
   'publicProfile.postMany': '{n} postów',
 
+  // ---- Obserwowanie i feed (backlog #11) ----
+  'follow.follow': 'Obserwuj',
+  'follow.unfollow': 'Przestań obserwować',
+  'follow.followers': '{n} obserwujących',
+  'follow.following': '{n} obserwowanych',
+  'follow.self': 'Nie możesz obserwować samego siebie.',
+  'follow.error': 'Nie udało się zaktualizować obserwacji.',
+  'feed.title': 'Obserwowani',
+  'feed.onlyFollowing': 'Tylko obserwowani',
+  'feed.empty': 'Nic tu jeszcze nie ma.',
+  'feed.emptyCta': 'Znajdź artystów w Społeczności',
+
   // ---- Skills ----
   'skill.anatomy': 'Anatomia i proporcje',
   'skill.pose': 'Poza, ruch i gest',
