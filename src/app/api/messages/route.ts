@@ -13,6 +13,7 @@ import {
 import { createMessageSchema, messagesQuerySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
+import { bannedResponseIfBanned } from '@/lib/ban-check';
 
 export const runtime = 'nodejs';
 
@@ -330,6 +331,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
+  const admin = createServiceClient();
+
+  // Ten endpoint pisze przez `service_role` (insert do `messages`
+  // + insert/delete do `notifications`). Trigger `enforce_not_banned`
+  // (migracja 0020) go NIE łapie — `auth.uid()` w kontekście service_role
+  // jest NULL, więc trigger zwraca `new` bez sprawdzenia. Ban-check musi
+  // iść tutaj, PRZED rate-limitem i body-parse: zbanowany nie powinien
+  // zużywać slotu ani docierać do parsowania wejścia. Wzorzec skopiowany
+  // z `/api/thoughts/route.ts` i `/api/posts/[id]/comments/route.ts`.
+  const banned = await bannedResponseIfBanned(admin, user.id);
+  if (banned) return banned;
+
   const limitResult = checkRateLimit('messages', user.id);
   if (!limitResult.ok) {
     return rateLimitResponse(limitResult);
@@ -349,8 +362,6 @@ export async function POST(req: NextRequest) {
       { status: 400 }
     );
   }
-
-  const admin = createServiceClient();
 
   if (!(await areFriends(admin, user.id, to))) {
     return NextResponse.json(
