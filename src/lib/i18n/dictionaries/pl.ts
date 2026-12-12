@@ -955,6 +955,14 @@ export const plDictionary: Dictionary = {
   'postCard.openPost': 'Otwórz post',
   'postCard.deletePost': 'Usuń post',
   'postCard.confirmDelete': 'Usunąć ten post? Tej operacji nie da się cofnąć.',
+  'postCard.reportWork': 'Zgłoś pracę',
+  'postCard.reportConfirm': 'Zgłosić tę pracę moderatorowi?',
+  'postCard.reportSent': 'Zgłoszenie wysłane',
+  'postCard.reportError': 'Nie udało się wysłać zgłoszenia.',
+  'postCard.curate': 'Podbij pracę',
+  'postCard.uncurate': 'Cofnij podbicie',
+  'postCard.curateSuccess': 'Praca podbita',
+  'postCard.curateError': 'Nie udało się podbić pracy.',
   'postCard.showReview': 'Pokaż opinię mentora',
   'postCard.hideReview': 'Ukryj opinię mentora',
   'postCard.viewComments': 'Zobacz komentarze ({n})',
@@ -1014,6 +1022,11 @@ export const plDictionary: Dictionary = {
   'feed.empty': 'Nic tu jeszcze nie ma.',
   'feed.emptyCta': 'Znajdź artystów w Społeczności',
 
+  // ---- Curated strip (PR-O1) ----
+  'feed.curated': 'Wybrane',
+  'feed.curatedSubtitle':
+    'Prace wybrane przez redakcję — punkt zaczepienia przed feedem.',
+
   // ---- Skills ----
   'skill.anatomy': 'Anatomia i proporcje',
   'skill.pose': 'Poza, ruch i gest',
@@ -1041,16 +1054,20 @@ export const plDictionary: Dictionary = {
   'rank.legend.description': 'mistrzostwo w stylu',
 
   // ---- Themes ----
+  // Wartości `description` MUSZĄ odpowiadać `THEMES[].description` w
+  // `src/lib/themes.ts`. Komentarze art-direction w tamtym pliku to
+  // źródło prawdy — zmiana palety bez zmiany tych stringów to cichy
+  // regres UX (opis reklamuje kolor, którego już nie ma w pickerze).
   'theme.atelier.name': 'Atelier',
-  'theme.atelier.description': 'ochra i terakota na ciepłym papierze',
+  'theme.atelier.description': 'sepia i rdza na ciepłym papierze',
   'theme.midnight.name': 'Midnight Ink',
-  'theme.midnight.description': 'stalowy błękit i fiolet nocy',
+  'theme.midnight.description': 'atrament żelazowy i sucha ochra',
   'theme.sakura.name': 'Sakura',
-  'theme.sakura.description': 'pudrowy róż i jaśmin',
+  'theme.sakura.description': 'washi, karmin i morela',
   'theme.forest.name': 'Forest',
-  'theme.forest.description': 'mech i jasna limonka',
+  'theme.forest.description': 'mech, porost i kora',
   'theme.palette.name': 'Palette',
-  'theme.palette.description': 'bursztyn i elektryczny fiolet',
+  'theme.palette.description': 'przepalona sjena i karmin',
   'theme.verdigris.name': 'Verdigris',
   'theme.verdigris.description': 'patyna miedzi i rdza',
   'theme.inkwash.name': 'Ink Wash',
@@ -1222,6 +1239,14 @@ export const plDictionary: Dictionary = {
   'admin.editorialFallbackHint':
     'Dopóki pole jest puste, aplikacja korzysta z wbudowanych tłumaczeń.',
   'admin.editorialBodyRequired': 'Treść nie może być pusta.',
+
+  // ---- Admin / wyróżnione prace (PR-O1) ----
+  'admin.curatedTitle': 'Wybrane prace',
+  'admin.curatedDesc':
+    'Prace widoczne w pasku „Wybrane" nad feedem Społeczności. Podbij post z menu ⋯ w feedzie; zdejmij wyróżnienie tutaj.',
+  'admin.curatedEmpty': 'Brak wyróżnionych prac.',
+  'admin.curatedSuccess': 'Praca podbita',
+  'admin.uncurateSuccess': 'Wyróżnienie zdjęte',
 
   // ---- Badges ----
   'badge.admin': 'Admin',

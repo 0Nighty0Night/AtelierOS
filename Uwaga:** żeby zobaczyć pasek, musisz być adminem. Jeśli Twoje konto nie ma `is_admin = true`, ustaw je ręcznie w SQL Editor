@@ -1,0 +1,1 @@
+update public.profiles set is_admin = true where id = '<twoje-user-id>';
