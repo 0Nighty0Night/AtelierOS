@@ -82,34 +82,40 @@ const SESSION_SECONDS = 25 * 60;
 const MIN_LOG_SECONDS = 60;
 
 /**
- * Moduły w kolejności „zeszytu" — numerały zgodne z `*.module` w słowniku.
+ * Moduły w kolejności „zeszytu".
  *
- * Moduł `07` (Admin) renderuje się OSOBNO, jako `★`, i tylko adminom —
- * patrz niżej (`isAdmin && …`). Dlatego w tablicy jest luka: 01…06, potem
- * od razu `08` (Dziennik praktyki, dodany w ramach #5), `09` (Wyzwania,
- * #9) i `10` (Referencje, #10). To celowe — numerały mają odpowiadać
- * `practice.module` / `challenge.module` / `references.module` /
- * `admin.module` w i18n, a nie kolejności renderowania.
+ * NUMER POZYCJI NIE JEST CZĘŚCIĄ DANYCH — liczymy go z indeksu tablicy
+ * (`01`, `02`, … w kolejności renderowania). Wcześniej każdy wpis nosił
+ * własne pole `num`, a numerał `07` był „zarezerwowany" na panel admina,
+ * który i tak renderuje się osobno, bez numeru. Efekt był widoczny w UI:
+ * po `06` szło od razu `08`, bo siódemka wypadała z listy. Liczenie
+ * z indeksu likwiduje tę dziurę i sprawia, że numeracja nie rozjedzie
+ * się przy wstawieniu nowego modułu w środku tablicy.
+ *
+ * Panel admina (`/admin`) NIE JEST modułem — renderuje się pod listą,
+ * bez numerału, z glifem `★` w kolumnie numerału (patrz niżej,
+ * `isAdmin && …`). Dzięki temu `06` sąsiaduje z `07`, a nie z `08`.
+ *
+ * Numerały muszą odpowiadać `*.module` w słowniku (`stats.module`,
+ * `practice.module`, …) — zmiana kolejności tutaj bez zmiany stringów
+ * w `dictionaries/en.ts` / `pl.ts` rozjedzie pasek z nagłówkami stron.
  */
 const MODULES: ReadonlyArray<{
   href: string;
   labelKey: TranslationKey;
-  num: string;
 }> = [
-  { href: '/stats', labelKey: 'nav.stats', num: '01' },
-  { href: '/community', labelKey: 'nav.community', num: '02' },
-  { href: '/chat', labelKey: 'nav.chat', num: '03' },
-  { href: '/gallery', labelKey: 'nav.gallery', num: '04' },
-  { href: '/profile', labelKey: 'nav.profile', num: '05' },
-  { href: '/settings', labelKey: 'nav.settings', num: '06' },
-  // #5 z BACKLOG.md — dziennik praktyki. Wchodzi po `06`, bo admin (`07`)
-  // renderuje się osobno jako `★` (patrz komentarz przy `MODULES`).
-  { href: '/practice', labelKey: 'nav.practice', num: '08' },
-  // #9 z BACKLOG.md — wyzwania 30-dniowe. Numerał `09`, bo `07` (admin)
-  // renderuje się osobno, a `08` zajmuje dziennik praktyki.
-  { href: '/challenges', labelKey: 'nav.challenges', num: '09' },
+  { href: '/stats', labelKey: 'nav.stats' },
+  { href: '/community', labelKey: 'nav.community' },
+  { href: '/chat', labelKey: 'nav.chat' },
+  { href: '/gallery', labelKey: 'nav.gallery' },
+  { href: '/profile', labelKey: 'nav.profile' },
+  { href: '/settings', labelKey: 'nav.settings' },
+  // #5 z BACKLOG.md — dziennik praktyki.
+  { href: '/practice', labelKey: 'nav.practice' },
+  // #9 z BACKLOG.md — wyzwania 30-dniowe.
+  { href: '/challenges', labelKey: 'nav.challenges' },
   // #10 z BACKLOG.md — referencje / mood board.
-  { href: '/references', labelKey: 'nav.references', num: '10' },
+  { href: '/references', labelKey: 'nav.references' },
 ];
 
 /**
@@ -143,6 +149,11 @@ function formatClock(total: number): string {
     2,
     '0'
   )}`;
+}
+
+/** Numerał pozycji w spisie modułów: `1` → `01`. */
+function formatOrdinal(position: number): string {
+  return String(position).padStart(2, '0');
 }
 
 function StudioPanel({
@@ -225,8 +236,11 @@ function StudioPanel({
         </span>
         <nav aria-label={t('studioRail.modulesTitle')}>
           <ul className="mt-1.5 space-y-1">
-            {MODULES.map((m) => {
+            {MODULES.map((m, index) => {
               const active = path?.startsWith(m.href);
+              // Numerał z pozycji w tablicy, nie z danych — patrz komentarz
+              // przy `MODULES` (likwiduje dziurę „06 → 08").
+              const num = formatOrdinal(index + 1);
               return (
                 <li key={m.href}>
                   <Link
@@ -245,7 +259,7 @@ function StudioPanel({
                           : 'text-ink-muted/60 group-hover:text-primary/80',
                       ].join(' ')}
                     >
-                      {m.num}
+                      {num}
                     </span>
                     <span className="truncate text-[13px]">
                       {t(m.labelKey)}
@@ -255,41 +269,42 @@ function StudioPanel({
                 </li>
               );
             })}
-
-            {/* Panel admina dokładamy TYLKO adminowi. Wcześniej ikona
-                admina była w headerze od `sm` — na telefonie nie było
-                żadnej drogi do /admin. Tu jest zawsze dostępne. */}
-            {isAdmin && (
-              <li>
-                <Link
-                  href="/admin"
-                  aria-current={adminActive ? 'page' : undefined}
-                  className={[
-                    'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
-                    adminActive
-                      ? 'text-ink'
-                      : 'text-ink-muted hover:text-ink',
-                  ].join(' ')}
-                >
-                  <span
-                    className={[
-                      'font-mono text-[11px] leading-none',
-                      adminActive
-                        ? 'text-primary'
-                        : 'text-ink-muted/60 group-hover:text-primary/80',
-                    ].join(' ')}
-                  >
-                    ★
-                  </span>
-                  <span className="truncate text-[13px]">
-                    {t('admin.openAdminPanel')}
-                  </span>
-                  <span aria-hidden className="leader" />
-                </Link>
-              </li>
-            )}
           </ul>
         </nav>
+
+        {/* Panel admina dokładamy TYLKO adminowi i CELOWO poza listą
+            modułów: to nie jest moduł z numerem, tylko narzędzie na dole
+            nawigacji. Glif `★` siedzi w kolumnie numerału, więc etykieta
+            dalej alignuje się z modułami — ale żadnej cyfry tu nie ma,
+            dzięki czemu numeracja modułów zostaje ciągła. */}
+        {isAdmin && (
+          <nav aria-label={t('admin.openAdminPanel')} className="mt-1.5">
+            <Link
+              href="/admin"
+              aria-current={adminActive ? 'page' : undefined}
+              className={[
+                'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
+                adminActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
+              ].join(' ')}
+            >
+              <span
+                aria-hidden
+                className={[
+                  'font-mono text-[11px] leading-none',
+                  adminActive
+                    ? 'text-primary'
+                    : 'text-ink-muted/60 group-hover:text-primary/80',
+                ].join(' ')}
+              >
+                ★
+              </span>
+              <span className="truncate text-[13px]">
+                {t('admin.openAdminPanel')}
+              </span>
+              <span aria-hidden className="leader" />
+            </Link>
+          </nav>
+        )}
 
         <span className="hairline my-3.5" />
 

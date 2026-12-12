@@ -643,7 +643,7 @@ const en = {
   'drawingProfile.goals.portfolio': 'Portfolio',
 
   // ---- Practice journal (backlog #5) ----
-  'practice.module': 'Module · 08',
+  'practice.module': 'Module · 07',
   'practice.title': 'Practice journal',
   'practice.subtitle':
     'The sessions you actually drew. Skill bars see the works — this notebook keeps the time you put into them.',
@@ -713,7 +713,7 @@ const en = {
   'backlog.noteMax': 'Note: up to 2000 characters.',
 
   // ---- Challenges (backlog #9) ----
-  'challenge.module': 'Module · 09',
+  'challenge.module': 'Module · 08',
   'challenge.title': 'Challenges',
   'challenge.subtitle':
     'Thirty-day practices, taken together. Mark the days you worked — the calendar keeps the streak alive and the practice visible.',
@@ -736,7 +736,7 @@ const en = {
   'challenge.dayAria': 'Day {n}',
 
   // ---- References / mood board (backlog #10) ----
-  'references.module': 'Module · 10',
+  'references.module': 'Module · 09',
   'references.title': 'References',
   'references.subtitle':
     'Mood boards for what you want to draw next. Pin images, keep the source and leave a note — one board per idea.',
@@ -1151,7 +1151,7 @@ const en = {
   'admin.title': 'Administration',
   'admin.subtitle':
     'Moderation panel — ban accounts, remove posts, and review history.',
-  'admin.module': 'Module · 07',
+  'admin.module': 'Panel · administration',
   'admin.openAdminPanel': 'Admin panel',
   'admin.accessDenied': 'Access denied',
   'admin.accessDeniedDesc':

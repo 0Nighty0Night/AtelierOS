@@ -639,7 +639,7 @@ export const plDictionary: Dictionary = {
   'drawingProfile.goals.portfolio': 'Portfolio',
 
   // ---- Dziennik praktyki (backlog #5) ----
-  'practice.module': 'Moduł · 08',
+  'practice.module': 'Moduł · 07',
   'practice.title': 'Dziennik praktyki',
   'practice.subtitle':
     'Sesje, które faktycznie narysowałeś. Paski umiejętności widzą prace — ten notes zapisuje czas, który w nie włożyłeś.',
@@ -707,7 +707,7 @@ export const plDictionary: Dictionary = {
   'backlog.noteMax': 'Notatka: maksymalnie 2000 znaków.',
 
   // ---- Wyzwania (backlog #9) ----
-  'challenge.module': 'Moduł · 09',
+  'challenge.module': 'Moduł · 08',
   'challenge.title': 'Wyzwania',
   'challenge.subtitle':
     'Trzydziestodniowe praktyki, podejmowane razem. Zaznaczaj dni, w których rysowałeś — kalendarz trzyma serię i widoczność praktyki.',
@@ -730,7 +730,7 @@ export const plDictionary: Dictionary = {
   'challenge.dayAria': 'Dzień {n}',
 
   // ---- Referencje / mood board (backlog #10) ----
-  'references.module': 'Moduł · 10',
+  'references.module': 'Moduł · 09',
   'references.title': 'Referencje',
   'references.subtitle':
     'Tablice inspiracji na to, co chcesz narysować dalej. Przypinaj obrazy, zapisuj źródło i zostawiaj notatkę — jedna tablica na jeden pomysł.',
@@ -1161,7 +1161,7 @@ export const plDictionary: Dictionary = {
   'admin.title': 'Administracja',
   'admin.subtitle':
     'Panel moderacji — banuj konta, usuwaj posty i przeglądaj historię.',
-  'admin.module': 'Moduł · 07',
+  'admin.module': 'Panel · administracja',
   'admin.openAdminPanel': 'Panel admina',
   'admin.accessDenied': 'Brak dostępu',
   'admin.accessDeniedDesc':
