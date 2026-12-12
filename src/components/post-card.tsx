@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Flag,
   Heart,
   Loader2,
   MessageCircle,
@@ -21,18 +22,14 @@ import {
   loadPostComments,
   togglePostLike,
 } from '@/lib/social-client';
+import { submitReport } from '@/lib/reports-client';
 import { useSession } from '@/components/session-provider';
 import { AdminBadge, BannedBadge } from '@/components/admin-badge';
+import { ScoreBars } from '@/components/score-bars';
 import { useI18n } from '@/lib/i18n/context';
 
 type ShareStatus = 'idle' | 'copied' | 'error';
-
-function scoreColor(v: number): string {
-  if (v <= 3) return '#e11d48';
-  if (v <= 6) return '#f59e0b';
-  if (v <= 8) return '#84cc16';
-  return '#22c55e';
-}
+type ReportStatus = 'idle' | 'sent' | 'error';
 
 function initialOf(name: string | null | undefined): string {
   return (name?.[0] ?? '?').toUpperCase();
@@ -115,6 +112,7 @@ export function PostCard({
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [shareStatus, setShareStatus] = useState<ShareStatus>('idle');
+  const [reportStatus, setReportStatus] = useState<ReportStatus>('idle');
   const [imageLoaded, setImageLoaded] = useState(false);
   const [captionExpanded, setCaptionExpanded] = useState(
     variant === 'detail'
@@ -124,6 +122,7 @@ export function PostCard({
 
   const menuRef = useRef<HTMLDivElement>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOwner = user?.id === post.user_id;
   const hasReview =
@@ -159,10 +158,11 @@ export function PostCard({
     return () => document.removeEventListener('mousedown', handler);
   }, [menuOpen]);
 
-  // Sprzątanie timera potwierdzenia przy odmontowaniu karty.
+  // Sprzątanie timerów potwierdzenia przy odmontowaniu karty.
   useEffect(
     () => () => {
       if (shareTimer.current) clearTimeout(shareTimer.current);
+      if (reportTimer.current) clearTimeout(reportTimer.current);
     },
     []
   );
@@ -171,6 +171,12 @@ export function PostCard({
     setShareStatus(status);
     if (shareTimer.current) clearTimeout(shareTimer.current);
     shareTimer.current = setTimeout(() => setShareStatus('idle'), 1800);
+  }
+
+  function flashReportStatus(status: Exclude<ReportStatus, 'idle'>) {
+    setReportStatus(status);
+    if (reportTimer.current) clearTimeout(reportTimer.current);
+    reportTimer.current = setTimeout(() => setReportStatus('idle'), 2200);
   }
 
   async function handleLike() {
@@ -239,6 +245,21 @@ export function PostCard({
     // 2) Kopiowanie do schowka: Clipboard API, a gdy padnie — execCommand.
     const ok = await copyTextToClipboard(url);
     flashShareStatus(ok ? 'copied' : 'error');
+  }
+
+  async function handleReport() {
+    setMenuOpen(false);
+    const confirmed =
+      typeof window === 'undefined' ||
+      window.confirm(t('postCard.reportConfirm'));
+    if (!confirmed) return;
+
+    const result = await submitReport(post.id);
+    if (result.ok) {
+      flashReportStatus('sent');
+    } else {
+      flashReportStatus('error');
+    }
   }
 
   async function handleDelete() {
@@ -333,6 +354,16 @@ export function PostCard({
                   {t('postCard.openPost')}
                 </Link>
               )}
+              {!isOwner && (
+                <button
+                  type="button"
+                  onClick={handleReport}
+                  className="flex w-full items-center gap-2 border-t border-line/60 px-3 py-2.5 text-left text-xs text-ink transition hover:bg-surface-2"
+                >
+                  <Flag size={13} strokeWidth={1.75} />
+                  {t('postCard.reportWork')}
+                </button>
+              )}
               {isOwner && (
                 <button
                   type="button"
@@ -399,7 +430,7 @@ export function PostCard({
             aria-pressed={liked}
             aria-label={liked ? t('postCard.unlikeAria') : t('postCard.likeAria')}
             className={[
-              'inline-flex h-9 w-9 items-center justify-center rounded-full transition disabled:opacity-50',
+              'inline-flex h-9 w-9 items-center justify-center rounded-full transition disabled:opacity-40',
               liked ? 'text-accent' : 'text-ink-muted hover:text-accent',
             ].join(' ')}
           >
@@ -458,6 +489,21 @@ export function PostCard({
           )}
         </div>
 
+        {reportStatus !== 'idle' && (
+          <p
+            role="status"
+            aria-live="polite"
+            className={[
+              'mt-1 text-xs',
+              reportStatus === 'sent' ? 'text-primary' : 'text-accent',
+            ].join(' ')}
+          >
+            {reportStatus === 'sent'
+              ? t('postCard.reportSent')
+              : t('postCard.reportError')}
+          </p>
+        )}
+
         {likeCount > 0 && (
           <p className="mt-1 text-sm font-medium text-ink">{likesText}</p>
         )}
@@ -514,31 +560,8 @@ export function PostCard({
               )}
 
               {post.mentor_scores && post.mentor_scores.length > 0 && (
-                <div className="mt-3 space-y-1.5">
-                  {post.mentor_scores.map((s) => {
-                    const pct = (s.value / 10) * 100;
-                    return (
-                      <div key={s.label} className="space-y-0.5">
-                        <div className="flex items-baseline justify-between text-xs">
-                          <span className="truncate text-ink-muted">
-                            {s.label}
-                          </span>
-                          <span className="font-mono text-ink">
-                            {s.value}/10
-                          </span>
-                        </div>
-                        <div className="h-1.5 overflow-hidden rounded-full bg-surface">
-                          <div
-                            className="h-full rounded-full transition-[width] duration-700"
-                            style={{
-                              width: `${pct}%`,
-                              background: scoreColor(s.value),
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div className="mt-3">
+                  <ScoreBars scores={post.mentor_scores} />
                 </div>
               )}
             </div>
