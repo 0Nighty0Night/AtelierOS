@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
+import { PostCardsSkeleton } from '@/components/post-cards-skeleton';
 import { useSession } from '@/components/session-provider';
 import {
   FeedSort,
@@ -45,32 +46,6 @@ const FEED_SORTS: {
 ];
 
 const PAGE_SIZE = 40;
-
-function FeedSkeleton() {
-  return (
-    <div className="space-y-6">
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="overflow-hidden rounded-3xl border border-line bg-surface/70"
-        >
-          <div className="flex items-center gap-3 px-4 py-3">
-            <div className="h-9 w-9 animate-pulse rounded-full bg-surface-2" />
-            <div className="space-y-1.5">
-              <div className="h-3 w-24 animate-pulse rounded bg-surface-2" />
-              <div className="h-2 w-12 animate-pulse rounded bg-surface-2" />
-            </div>
-          </div>
-          <div className="aspect-square w-full animate-pulse bg-surface-2" />
-          <div className="space-y-2 p-4">
-            <div className="h-3 w-2/3 animate-pulse rounded bg-surface-2" />
-            <div className="h-3 w-1/3 animate-pulse rounded bg-surface-2" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 export default function CommunityPage() {
   const { t } = useI18n();
@@ -313,7 +288,7 @@ export default function CommunityPage() {
           </div>
 
           {query.trim().length >= 2 && (
-            <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+            <div className="absolute inset-x-0 top-full z-20 mt-2 overflow-hidden rounded-2xl border border-line bg-surface ink-shadow-lg">
               {searching ? (
                 <p className="px-4 py-3 text-xs text-ink-muted">
                   {t('community.searching')}
@@ -381,7 +356,14 @@ export default function CommunityPage() {
           <p>{feedError}</p>
         </div>
       ) : loading ? (
-        <FeedSkeleton />
+        /*
+          Ten sam komponent co `PageSkeleton variant="feed"` w `loading.tsx`.
+          Wcześniej oba miejsca miały własną kopię pętli kart (inna animacja:
+          shimmer vs `animate-pulse`) — stąd widoczny „flash” przy wejściu
+          na /community. Teraz markup jest identyczny, więc podmiana jest
+          niewidoczna.
+        */
+        <PostCardsSkeleton />
       ) : sort === 'following' && feed.length === 0 ? (
         // Pusty feed „Obserwowani” — odróżniony od pustej tablicy, bo
         // rozwiązaniem jest wyszukanie artystów, nie dodanie pracy.

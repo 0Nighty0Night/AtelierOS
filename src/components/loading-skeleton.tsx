@@ -6,6 +6,8 @@
  * To Server Component (bez `use client`) — treść i tak jest w pełni statyczna.
  */
 
+import { PostCardsSkeleton } from '@/components/post-cards-skeleton';
+
 export type PageSkeletonVariant =
   | 'stats'
   | 'feed'
@@ -62,25 +64,14 @@ function FeedSkeleton() {
           <div key={i} className="skeleton h-6 w-20 rounded-full" />
         ))}
       </div>
-      {[0, 1, 2].map((i) => (
-        <div
-          key={i}
-          className="overflow-hidden rounded-3xl border border-line bg-surface/70"
-        >
-          <div className="flex items-center gap-3 px-4 py-3">
-            <div className="skeleton h-9 w-9 rounded-full" />
-            <div className="space-y-1.5">
-              <div className="skeleton h-3 w-24" />
-              <div className="skeleton h-2 w-12" />
-            </div>
-          </div>
-          <div className="skeleton aspect-square w-full rounded-none" />
-          <div className="space-y-2 p-4">
-            <div className="skeleton h-3 w-2/3" />
-            <div className="skeleton h-3 w-1/3" />
-          </div>
-        </div>
-      ))}
+      {/*
+        Lista kart postów siedzi w osobnym komponencie, bo ten sam markup
+        renderuje `/community/page.tsx` w stanie `loading`. Wcześniej oba
+        miejsca miały własną kopię pętli i różne animacje — stąd widoczny
+        „flash” przy wejściu na /community (patrz komentarz w
+        `src/components/post-cards-skeleton.tsx`).
+      */}
+      <PostCardsSkeleton />
     </div>
   );
 }

@@ -333,7 +333,7 @@ export function PostCard({
           </button>
 
           {menuOpen && (
-            <div className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
+            <div className="absolute right-0 top-full z-30 mt-1 w-52 overflow-hidden rounded-2xl border border-line bg-surface ink-shadow">
               <button
                 type="button"
                 onClick={sharePost}
@@ -399,10 +399,16 @@ export function PostCard({
             imageLoaded ? 'opacity-100' : 'opacity-0',
           ].join(' ')}
         />
+        {/*
+          Placeholder w trakcie dekodowania zdjęcia. Klasa `.skeleton`
+          (globals.css) zamiast `animate-pulse bg-surface-2` — ten sam
+          shimmer co `PostCardsSkeleton` i `loading.tsx`, więc przejście
+          „skeleton → zdjęcie” nie zmienia rodzaju animacji w połowie.
+        */}
         {!imageLoaded && (
           <div
             className={[
-              'animate-pulse bg-surface-2',
+              'skeleton rounded-none',
               variant === 'feed'
                 ? 'absolute inset-0'
                 : 'absolute inset-0 aspect-[4/5]',
@@ -586,7 +592,7 @@ export function PostCard({
       )}
 
       {commentsOpen && (
-        <div className="mt-3 space-y-2 border-t border-line/60 px-3 pt-3 pb-3 sm:px-4">
+        <div className="mt-3 space-y-2 hairline px-3 pt-3 pb-3 sm:px-4">
           {commentsBusy && comments.length === 0 ? (
             <p className="text-xs text-ink-muted">
               {t('postCard.loadingComments')}
