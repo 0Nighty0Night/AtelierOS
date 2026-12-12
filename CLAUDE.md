@@ -192,3 +192,138 @@ SMTP_PORT=587
 SMTP_USER=<login SMTP z panelu Brevo>
 SMTP_PASS=<klucz SMTP z panelu Brevo>
 MAIL_FROM="Atelier OS <no-reply@twoja-zweryfikowana-domena.pl>"
+
+## Stan projektu — snapshot (aktualizacja po commitach 2d3d25c i 3cede74)
+
+Sekcja informacyjna, żeby po przerwie wiedzieć, gdzie jesteśmy. **Nie
+traktuj jej jako wytycznej** — wytyczne są w sekcjach wyżej. Jeśli
+ta sekcja rozjedzie się z kodem, prawdą jest kod.
+
+**Plan modułu Społeczność v1.1** żyje w
+`docs/atelier-os-community-plan.md`. Sektory 1–8 są gotowe
+(wizja, architektura, model danych, komponenty, i18n, stany brzegowe,
+bezpieczeństwo, roadmapa). Roadmapa rozbija implementację na 13 PR-ów
+w 5 falach + release.
+
+**Zrobione (Wave 0 — bezpieczeństwo, blokuje produkcję):**
+
+- **PR-S1** — `ban-check` w `/api/posts/[id]/like` i `/api/friends`
+  (`bannedResponseIfBanned` przed rate-limitem, wzór z
+  `/api/posts/[id]/comments`).
+- **PR-S7** — `ban-check` w `POST /api/messages`.
+- **PR-S5** — `supabase/migrations/0025_follows_ban.sql`: trigger
+  `enforce_not_banned` na `follows` INSERT + RLS z `is_current_user_banned()`
+  na `follows` INSERT + rozszerzenie triggera `posts` / `post_comments`
+  z `before insert` na `before insert or update`.
+- **PR-S2** — sprawy zgłoszeń treści: migracja `0024_reports.sql`
+  (tabela `reports`, RLS: reporter + admin, trigger ban-check),
+  3 endpointy (`POST /api/reports`, `GET /api/admin/reports`,
+  `POST /api/admin/reports/[id]/resolve`), moduł `reports-client.ts`,
+  pozycja „Zgłoś" w menu `post-card.tsx`, sekcja „Zgłoszenia"
+  w `/admin`, 13 nowych kluczy i18n.
+
+**Zrobione (Wave 2 — wizualne, częściowo):**
+
+- **PR-V2** — `src/lib/score-color.ts` (interpolacja `color-mix`
+  między `--c-accent` a `--c-primary`, zamiast 4 twardych heksów),
+  `src/components/score-bars.tsx` (wydzielona pętla pasków ocen —
+  jeden atom dla `PostCard` i `ReviewCard`), fix i18n w `PostCard`
+  (przez `skillKeyFromLabel`: polskie etykiety AI tłumaczone na EN),
+  `disabled:opacity-50` → `40` w sercu `PostCard`.
+
+**Commity, które to domknęły:**
+
+- `2d3d25c` — „fix: blokuj wiadomości, obserwację i edycję zbanowanym"
+  (PR-S7 + PR-S5).
+- `3cede74` — „feat: dodaj zgłoszenia w PostCard i wspólny ScoreBars
+  z motywem" (PR-S2 + PR-V2).
+
+**Stan ban bypass w Społeczności: 0 luk.** Banco-check pokrywa
+`like`, `friends`, `messages`, `thoughts`, `comments`. Trigger + RLS
+pokrywają `posts`, `post_comments`, `messages`, `thoughts`,
+`gallery_items`, `chat_group_messages`, `follows`. Trigger działa
+teraz też na `UPDATE` (`posts`, `post_comments`). Pozostałe
+`post_likes` i `friendships` są chronione tylko w warstwie API
+(PR-S1 — już wdrożone).
+
+**Do zrobienia — Wave 1 (refaktor bezpieczeństwa):**
+
+- **PR-S3** — `POST /api/posts` (rate-limit `posts` 20/h + walidacja
+  długości `caption`; dziś `createPost` to direct insert z klienta,
+  więc ten limit jest zdefiniowany, ale nieużywany).
+- **PR-S4** — `POST /api/gallery` (rate-limit `gallery` 30/h;
+  `saveGalleryImage` też direct insert, brak ochrony storage/quota).
+- **PR-S6** (opcjonalnie, niski priorytet) — paginacja komentarzy;
+  dziś `GET /api/posts/[id]/comments` ma `.limit(200)` bez kursora.
+
+**Do zrobienia — pozostała Wave 2:**
+
+- **PR-V1** — `shadow-2xl` → `.ink-shadow` / `.ink-shadow-lg`
+  (2 miejsca: dropdown wyszukiwarki w `community/page.tsx`, menu
+  w `post-card.tsx`), `border-t border-line/60` → `.hairline`
+  w sekcji komentarzy `PostCard`.
+- **PR-V3** — wyciągnięcie `PostCardsSkeleton` z `loading-skeleton.tsx`
+  do `src/components/post-cards-skeleton.tsx` i użycie w
+  `PageSkeleton variant="feed"` oraz w `community/page.tsx` (usuwa
+  flash przy wejściu na `/community`); `PostCard` (placeholder obrazu)
+  `animate-pulse` → `.skeleton rounded-none`.
+
+**Do zrobienia — Wave 3 (deduplikacja):**
+
+- **PR-R1** — `src/lib/clipboard.ts` (`copyTextToClipboard`,
+  `fallbackCopy` przeniesione z `post-card.tsx`), użyte też
+  w `community/page.tsx` (`copyHandle`) i `u/[id]/page.tsx`
+  (`copyLink`).
+- **PR-R2** — `src/components/atoms/avatar.tsx` (5 miejsc: `PostCard`
+  ×2, community search, `friends-rail.tsx` jako `RailAvatar`,
+  `social-hub.tsx` jako `Avatar`). `ProfileIdentity` i `GroupAvatar`
+  zostają osobne (inny fallback / struktura).
+
+**Do zrobienia — Wave 4 (polish) i Wave 5 (opcjonalne):**
+
+- **PR-D1** — `variant="studio"` w `PageSkeleton` dla `/u/[id]`
+  (obecnie `variant="profile"`, który nie ma stat cards
+  i sekcji umiejętności — skeleton „przeskakuje").
+- **PR-D2** — `postCard.commentError` (klucz i18n + obsługa w
+  `submitComment()`); spinner w `/p/[id]` zamiast samego tekstu.
+- **PR-O1** — curated: `0023_curated.sql` (`posts.curated_at`,
+  `posts.curated_by` + indeks częściowy) + sekcja „Wybrane" nad
+  feedem w `community/page.tsx` + klucz `feed.curated` + akcja
+  „Podbij" w `/admin`.
+- **PR-O2** — `src/components/community/empty-state.tsx`
+  (`CommunityEmptyState`), użyte w 2 miejscach w `community/page.tsx`
+  (Obserwowani + Pusta tablica).
+- **PR-O3** — `StatBar` bez `box-shadow` (glow jest sygnaturą
+  generatorów UI — `status-badge.tsx` celowo go nie ma).
+
+**PR-REL — release:** podbicie `VERSION` w `nav.tsx` **i**
+`season-stamp.tsx` z `1.3` na `1.4` (musi się zgadzać w obu plikach);
+`package.json` `version` z `0.1.0` na `0.2.0`. Robimy to **po**
+Wave 0–2, przed publicznym release. Wave 3–5 → `v1.4.1` (bez
+podbicia `VERSION` w UI).
+
+**Migracje — stan faktyczny:**
+
+- Zaaplikowane: `…` do `0022` (follows), `0024_reports.sql`
+  (PR-S2), `0025_follows_ban.sql` (PR-S5).
+- **Następna wolna: `0026`.** Planowana w v1.2 jako
+  `0026_mentor_scores_key.sql` (backfill `mentor_scores` o `key`;
+  w v1.1 niepotrzebne — fix przez `skillKeyFromLabel` działa bez
+  migracji). PR-O1 w v1.2 dostaje `0023_curated.sql` — **uwaga: numer
+  wolny w numeracji, ale nieużywany w v1.1**, więc przy implementacji
+  curated trzeba podnieść do `0026` / `0027`, żeby nie kolidowało
+  z kolejnością rzeczywistą.
+
+**Kryteria „gotowe do produkcji":**
+
+1. Wave 0 (PR-S1, PR-S2, PR-S5, PR-S7) — ✅ zmergowane.
+2. Wave 1 (PR-S3, PR-S4) — ⏳ do zrobienia.
+3. Wave 2 (PR-V1, PR-V2, PR-V3) — częściowo (PR-V2 ✅).
+4. `VERSION = '1.4'` w `nav.tsx` i `season-stamp.tsx`.
+5. `package.json` `version` = `0.2.0`.
+
+**Następny krok, gdy wracamy do implementacji:** wybierz jeden z
+PR-S3 / PR-S4 / PR-V1 / PR-V3 / PR-R1. Rekomendacja z roadmapy:
+najpierw PR-S3 (zamyka brak rate-limitu na postach), potem PR-V1
+(2 linie, ciche `<shadow-2xl>` do usunięcia), PR-V3 (flash przy
+wejściu na `/community`).
