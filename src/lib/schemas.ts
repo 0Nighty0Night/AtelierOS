@@ -5,6 +5,8 @@ import {
   CHAT_MESSAGE_MAX_CHARS,
   CHAT_MESSAGE_MAX_IMAGES,
   CHAT_REQUEST_MAX_MESSAGES,
+  GALLERY_IMAGE_MAX_CHARS,
+  GALLERY_NAME_MAX_CHARS,
   MESSAGE_IMAGE_MAX_CHARS,
   MESSAGE_IMAGE_PREFIXES,
   MODEL_NAME_MAX_CHARS,
@@ -180,3 +182,41 @@ export const aiKeySchema = z.object({
   provider: aiProviderSchema.default('gemini'),
   apiKey: z.string().max(500).default(''),
 });
+
+/* Gallery ---------------------------------------------------------------- */
+
+/**
+ * Obraz zapisywany do galerii (`POST /api/gallery`). Ta sama filozofia
+ * walidacji co `messageImageSchema` — akceptujemy wyłącznie pełny prefiks
+ * `data:image/<format>;base64,`, żeby do kolumny `data_url` nie wpadło
+ * `data:application/…`, które potem trafiłoby do `<img src>` u innych.
+ *
+ * Uwaga: galeria to `data_url` (nazwa kolumny), a nie `image_data` jak
+ * w `posts` / `messages` — schema celowo powtarza regex inline, zamiast
+ * importować go z innego schematu, bo kolumny mają różne budżety długości
+ * (`POST_IMAGE_MAX_CHARS` vs `GALLERY_IMAGE_MAX_CHARS`).
+ */
+const galleryImageDataUrlSchema = z
+  .string()
+  .max(GALLERY_IMAGE_MAX_CHARS)
+  .refine(
+    (value) => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value),
+    'unsupported image payload'
+  );
+
+/**
+ * Body `POST /api/gallery`.
+ *
+ * `user_id` celowo NIE jest częścią schematu — endpoint bierze je z sesji.
+ * Bez tego spreparowany request mógłby wstawić zdjęcie „za kogoś” (dokładnie
+ * tak jak w `POST /api/posts`). `name` ma sensowny górny limit, `dataUrl`
+ * przechodzi przez tę samą bramkę co załącznik czatu.
+ */
+export const createGalleryImageBodySchema = z.object({
+  name: z.string().trim().min(1).max(GALLERY_NAME_MAX_CHARS),
+  dataUrl: galleryImageDataUrlSchema,
+});
+
+export type CreateGalleryImageInput = z.infer<
+  typeof createGalleryImageBodySchema
+>;

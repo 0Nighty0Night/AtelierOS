@@ -58,3 +58,21 @@ export const MESSAGE_IMAGE_PREFIXES = [
  * co załącznik czatu, plus zapas na prefiks `data:…;base64,`.
  */
 export const MESSAGE_IMAGE_MAX_CHARS = CHAT_IMAGE_MAX_BASE64_CHARS + 64;
+
+/* Gallery ---------------------------------------------------------------- */
+
+/**
+ * Maksymalna długość `name` w `gallery_items`. Nazwa pliku / podpis zdjęcia
+ * — 200 znaków to górna granica bezpieczeństwa, nie zachęta.
+ */
+export const GALLERY_NAME_MAX_CHARS = 200;
+
+/**
+ * Maksymalna długość `data_url` w `gallery_items`. Galeria trzyma obrazy
+ * z tej samej ścieżki co czat (`fileToResizedDataUrl` → JPEG 1600 px / 85),
+ * więc budżet jest identyczny z załącznikiem czatu. Definiujemy jawnie,
+ * żeby `createGalleryImageBodySchema` i endpoint nie były splecione
+ * z limitami czatu — zmiana budżetu czatu nie powinna po cichu zmienić
+ * budżetu galerii.
+ */
+export const GALLERY_IMAGE_MAX_CHARS = MESSAGE_IMAGE_MAX_CHARS;

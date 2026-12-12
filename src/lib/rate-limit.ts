@@ -33,6 +33,7 @@ export interface RateLimitRule {
 interface RateLimitsMap {
   chat: RateLimitRule;
   posts: RateLimitRule;
+  gallery: RateLimitRule;
   comments: RateLimitRule;
   messages: RateLimitRule;
   friendRequests: RateLimitRule;
@@ -66,6 +67,14 @@ export const RATE_LIMITS: RateLimitsMap = {
     ],
   },
   posts: { policies: [{ windowMs: HOUR, max: 20 }] },
+  /**
+   * `POST /api/gallery` — zapis zdjęcia do galerii. Wyższy limit niż
+   * `posts`, bo galeria zbiera po jednym wierszu na każdą wysłaną pracę
+   * (również WIP-y, które nie trafiają do feedu), a praca nad serią
+   * szkiców potrafi wygenerować kilkanaście zdjęć w jednej sesji.
+   * Wartość 30/h pochodzi z roadmapy (PR-S4); nie luzujemy jej bez review.
+   */
+  gallery: { policies: [{ windowMs: HOUR, max: 30 }] },
   comments: { policies: [{ windowMs: HOUR, max: 60 }] },
   messages: { policies: [{ windowMs: HOUR, max: 100 }] },
   friendRequests: { policies: [{ windowMs: HOUR, max: 30 }] },

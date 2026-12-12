@@ -792,6 +792,11 @@ export async function loadPost(postId: string): Promise<PostRecord | null> {
  * i wyświetla `e.message`. Zwracany `PostRecord` jest już wzbogacony
  * (autor + liczniki), ale `new/page.tsx` go nie używa — po sukcesie
  * nawiguje na `/community`.
+ *
+ * Uwaga: to wciąż bezpośredni INSERT do `posts`. Rate-limit `posts`
+ * + ban-check + walidacja serwerowa były planowane w PR-S3 i NIE są
+ * wdrożone — patrz roadmapa w CLAUDE.md. PR-S4 (gallery) jest od tego
+ * niezależne.
  */
 export async function createPost(input: {
   caption: string;
@@ -1051,14 +1056,26 @@ export async function fetchPublicProfile(
 // === Gallery (chat → galeria) ===
 
 /**
- * Zapisuje zdjęcie do `gallery_items` i zwraca jego ID — bezpośredni INSERT,
- * bo wiersz jest od razu własnością zalogowanego użytkownika (RLS pilnuje
- * `auth.uid() = user_id`). Służy do tego, żeby po odpowiedzi mentora móc
- * dopiąć opinię do konkretnego zdjęcia przez `updateGalleryReview`.
+ * Zapisuje zdjęcie do `gallery_items` i zwraca jego ID. Od PR-S4 publikacja
+ * idzie przez `POST /api/gallery` — NIE przez bezpośredni INSERT z klienta.
  *
- * Sygnatura obiektowa (zgodna z `chat/page.tsx`):
- * `const saved = await saveGalleryImage({ name, dataUrl })`;
- * `saved?.id` trafia do slotu, żeby potem dopiąć opinię mentora.
+ * Powody przeniesienia (Wave 1 z roadmapy, PR-S4):
+ *   • rate-limit `gallery` (30/h) musi być egzekwowany po stronie serwera
+ *     — limiter w `src/lib/rate-limit.ts` żyje w pamięci procesu, więc
+ *     klient nie może go ominąć ani zresetować,
+ *   • `user_id` bierze endpoint z sesji — nie da się „wstawić zdjęcia za
+ *     kogoś” spreparowanym INSERT-em z cudzym `user_id`,
+ *   • ban-check `bannedResponseIfBanned` działa (przy bezpośrednim insercie
+ *     trigger `enforce_not_banned` go NIE łapał, bo `auth.uid()` jest NULL
+ *     w kontekście `service_role`),
+ *   • walidacja `createGalleryImageBodySchema` (zod) odrzuca: nie-obraz,
+ *     za długą nazwę, za duży base64 — bez potrzeby wchodzenia do bazy.
+ *
+ * Kontrakt zwracany (`Promise<{ id: string } | null>`) bez zmian — `chat/page.tsx`
+ * dostaje `saved?.id` i dopina opinię mentora przez `updateGalleryReview`.
+ * `null` przy każdej porażce (429 / 400 / 500 / brak sieci / brak endpointu),
+ * tak samo jak wcześniej — bez wyjątku, żeby nie wywalać UI czatu, gdy
+ * zapis do galerii nie wyjdzie (to funkcja pomocnicza, nie ścieżka krytyczna).
  */
 export async function saveGalleryImage(input: {
   name: string;
@@ -1067,18 +1084,17 @@ export async function saveGalleryImage(input: {
   const { name, dataUrl } = input ?? {};
   if (!name || !dataUrl) return null;
   try {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user) return null;
-    const { data, error } = await supabase
-      .from('gallery_items')
-      .insert({ user_id: user.id, name, data_url: dataUrl })
-      .select('id')
-      .single();
-    if (error || !data) return null;
-    return { id: (data as { id: string }).id };
+    const res = await fetch('/api/gallery', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, dataUrl }),
+    });
+    if (!res.ok) return null;
+    const body = (await res.json().catch(() => null)) as {
+      item?: { id?: unknown };
+    } | null;
+    const id = body?.item?.id;
+    return typeof id === 'string' ? { id } : null;
   } catch {
     return null;
   }
@@ -1094,6 +1110,8 @@ export async function saveGalleryImage(input: {
  *
  * RLS na `gallery_items` (`auth.uid() = user_id`) uniemożliwi edycję cudzych
  * zdjęć — dlatego brak filtra po `user_id` w zapytaniu jest bezpieczny.
+ * To UPDATE, nie INSERT, więc PR-S4 (rate-limit + ban-check na zapisie)
+ * go nie obejmuje — zostaje przy bezpośrednim UPDATE z klienta.
  */
 export async function updateGalleryReview(input: {
   id: string;
