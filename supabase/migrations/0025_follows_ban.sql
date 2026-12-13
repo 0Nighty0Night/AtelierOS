@@ -36,11 +36,11 @@
 -- =========================================================================
 do $$
 begin
-  if to_regproc('public.enforce_not_banned()') is null then
+  if to_regprocedure('public.enforce_not_banned()') is null then
     raise exception
       'Brak funkcji public.enforce_not_banned(). Uruchom najpierw 0016_admin.sql / 0020_ban_enforcement.sql.';
   end if;
-  if to_regproc('public.is_current_user_banned()') is null then
+  if to_regprocedure('public.is_current_user_banned()') is null then
     raise exception
       'Brak funkcji public.is_current_user_banned(). Uruchom najpierw 0020_ban_enforcement.sql.';
   end if;

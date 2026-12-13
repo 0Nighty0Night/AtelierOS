@@ -56,11 +56,11 @@ grant select, insert, delete on public.follows to authenticated;
 --
 -- Reużywamy `public.enforce_not_banned()` z 0016_admin.sql zamiast
 -- duplikować warunek — jeden punkt prawdy dla całej moderacji.
--- Guard `to_regproc` czyni migrację odporną na kolejność: jeśli 0016
+-- Guard `to_regprocedure` czyni migrację odporną na kolejność: jeśli 0016
 -- jeszcze nie było, sekcja po prostu się pominie.
 do $$
 begin
-  if to_regproc('public.enforce_not_banned()') is not null then
+  if to_regprocedure('public.enforce_not_banned()') is not null then
     execute 'drop trigger if exists trg_block_banned on public.follows';
     execute 'create trigger trg_block_banned before insert on public.follows for each row execute function public.enforce_not_banned()';
   end if;
