@@ -109,13 +109,14 @@ const MODULES: ReadonlyArray<{
   { href: '/chat', labelKey: 'nav.chat' },
   { href: '/gallery', labelKey: 'nav.gallery' },
   { href: '/profile', labelKey: 'nav.profile' },
-  { href: '/settings', labelKey: 'nav.settings' },
   // #5 z BACKLOG.md — dziennik praktyki.
   { href: '/practice', labelKey: 'nav.practice' },
   // #9 z BACKLOG.md — wyzwania 30-dniowe.
   { href: '/challenges', labelKey: 'nav.challenges' },
   // #10 z BACKLOG.md — referencje / mood board.
   { href: '/references', labelKey: 'nav.references' },
+  // Ustawienia zawsze na końcu listy modułów.
+  { href: '/settings', labelKey: 'nav.settings' },
 ];
 
 /**

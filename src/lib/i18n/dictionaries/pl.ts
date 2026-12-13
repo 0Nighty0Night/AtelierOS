@@ -182,7 +182,7 @@ export const plDictionary: Dictionary = {
   'status.offline': 'OFF',
 
   // ---- Settings ----
-  'settings.module': 'Moduł · 06',
+  'settings.module': 'Moduł · 09',
   'settings.title': 'Ustawienia',
   'settings.subtitle':
     'Motyw, provider AI i klucz API. Wszystko synchronizuje się z Twoim kontem.',
@@ -640,7 +640,7 @@ export const plDictionary: Dictionary = {
   'drawingProfile.goals.portfolio': 'Portfolio',
 
   // ---- Dziennik praktyki (backlog #5) ----
-  'practice.module': 'Moduł · 07',
+  'practice.module': 'Moduł · 06',
   'practice.title': 'Dziennik praktyki',
   'practice.subtitle':
     'Sesje, które faktycznie narysowałeś. Paski umiejętności widzą prace — ten notes zapisuje czas, który w nie włożyłeś.',
@@ -708,7 +708,7 @@ export const plDictionary: Dictionary = {
   'backlog.noteMax': 'Notatka: maksymalnie 2000 znaków.',
 
   // ---- Wyzwania (backlog #9) ----
-  'challenge.module': 'Moduł · 08',
+  'challenge.module': 'Moduł · 07',
   'challenge.title': 'Wyzwania',
   'challenge.subtitle':
     'Trzydziestodniowe praktyki, podejmowane razem. Zaznaczaj dni, w których rysowałeś — kalendarz trzyma serię i widoczność praktyki.',
@@ -731,7 +731,7 @@ export const plDictionary: Dictionary = {
   'challenge.dayAria': 'Dzień {n}',
 
   // ---- Referencje / mood board (backlog #10) ----
-  'references.module': 'Moduł · 09',
+  'references.module': 'Moduł · 08',
   'references.title': 'Referencje',
   'references.subtitle':
     'Tablice inspiracji na to, co chcesz narysować dalej. Przypinaj obrazy, zapisuj źródło i zostawiaj notatkę — jedna tablica na jeden pomysł.',
@@ -956,6 +956,10 @@ export const plDictionary: Dictionary = {
   'postCard.openPost': 'Otwórz post',
   'postCard.deletePost': 'Usuń post',
   'postCard.confirmDelete': 'Usunąć ten post? Tej operacji nie da się cofnąć.',
+  'reaction.groupAria': 'Pieczątki',
+  'reaction.spark': 'Zachwyt',
+  'reaction.leaf': 'Piękno',
+  'reaction.pen': 'Inspiruje',
   'postCard.reportWork': 'Zgłoś pracę',
   'postCard.reportConfirm': 'Zgłosić tę pracę moderatorowi?',
   'postCard.reportSent': 'Zgłoszenie wysłane',

@@ -188,7 +188,7 @@ const en = {
   'status.offline': 'OFF',
 
   // ---- Settings ----
-  'settings.module': 'Module · 06',
+  'settings.module': 'Module · 09',
   'settings.title': 'Settings',
   'settings.subtitle':
     'Theme, AI provider, and API key. Everything syncs with your account.',
@@ -644,7 +644,7 @@ const en = {
   'drawingProfile.goals.portfolio': 'Portfolio',
 
   // ---- Practice journal (backlog #5) ----
-  'practice.module': 'Module · 07',
+  'practice.module': 'Module · 06',
   'practice.title': 'Practice journal',
   'practice.subtitle':
     'The sessions you actually drew. Skill bars see the works — this notebook keeps the time you put into them.',
@@ -714,7 +714,7 @@ const en = {
   'backlog.noteMax': 'Note: up to 2000 characters.',
 
   // ---- Challenges (backlog #9) ----
-  'challenge.module': 'Module · 08',
+  'challenge.module': 'Module · 07',
   'challenge.title': 'Challenges',
   'challenge.subtitle':
     'Thirty-day practices, taken together. Mark the days you worked — the calendar keeps the streak alive and the practice visible.',
@@ -737,7 +737,7 @@ const en = {
   'challenge.dayAria': 'Day {n}',
 
   // ---- References / mood board (backlog #10) ----
-  'references.module': 'Module · 09',
+  'references.module': 'Module · 08',
   'references.title': 'References',
   'references.subtitle':
     'Mood boards for what you want to draw next. Pin images, keep the source and leave a note — one board per idea.',
@@ -962,6 +962,10 @@ const en = {
   'postCard.openPost': 'Open post',
   'postCard.deletePost': 'Delete post',
   'postCard.confirmDelete': 'Delete this post? This cannot be undone.',
+  'reaction.groupAria': 'Stamps',
+  'reaction.spark': 'Delight',
+  'reaction.leaf': 'Beauty',
+  'reaction.pen': 'Inspires',
   'postCard.reportWork': 'Report work',
   'postCard.reportConfirm': 'Report this work to a moderator?',
   'postCard.reportSent': 'Report sent',
