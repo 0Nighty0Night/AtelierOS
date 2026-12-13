@@ -667,6 +667,18 @@ export function PostCard({
         </div>
       )}
 
+      {post.community_work_id && (
+        <div className="mt-3 px-3 sm:px-4">
+          <Link
+            href={`/critique/${post.community_work_id}`}
+            className="inline-flex items-center gap-2 border-b border-dashed border-accent/60 pb-px font-mono text-[10px] uppercase tracking-[0.22em] text-accent transition hover:border-accent"
+          >
+            <span aria-hidden>✎</span>
+            {t('postCard.ratePeer')}
+          </Link>
+        </div>
+      )}
+
       {hasReview && (
         <div className="mt-3 px-3 sm:px-4">
           <button

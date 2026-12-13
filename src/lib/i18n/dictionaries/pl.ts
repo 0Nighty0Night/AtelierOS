@@ -1297,6 +1297,7 @@ export const plDictionary: Dictionary = {
   'workspace.oneTime': "Wybierasz raz. Zmianę później załatwisz przez kontakt z zespołem Atelier OS.",
   'profile.atelierMentor': 'atelier Mentor',
   'profile.atelierCommunity': 'atelier Community',
+  'postCard.ratePeer': 'Oceń tę pracę · 6 × 1–10',
   'status.community': "Wspólnota",
   'nav.critique': "Krytyka",
   'critique.module': "Moduł · 03",

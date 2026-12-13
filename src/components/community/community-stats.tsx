@@ -6,7 +6,9 @@ import { Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
-import { ScoreBars } from '@/components/score-bars';
+import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from 'recharts';
+import { StatBar } from '@/components/stat-bar';
+import type { TranslationKey } from '@/lib/i18n';
 import { Ornament } from '@/components/atoms/ornament';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
 import { CommunityWorkCard } from '@/components/community/work-card';
@@ -73,6 +75,7 @@ export function CommunityStats() {
   }, [user]);
 
   const bars = scoreEntries(author);
+  const skills = RUBRIC.map((key) => ({ key, value: Math.round((bars.find((b) => b.key === key)?.value ?? 0) * 10) }));
   const stat = (label: string, value: string, hint?: string) => (
     <div className="card-atelier space-y-1 border border-line bg-surface/70 p-5">
       <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">{label}</p>
@@ -108,17 +111,35 @@ export function CommunityStats() {
         {stat(t('communityStats.shared'), String(sharedCount), t('communityStats.sharedHint'))}
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6">
-          <h2 className="font-serif text-2xl text-ink">{t('communityStats.skillsTitle')}</h2>
-          {/* Siatka zawsze widoczna — przy braku ocen same zera, jak pusty arkusz. */}
-          <ScoreBars scores={bars.length > 0 ? bars : RUBRIC.map((key) => ({ key, label: key, value: 0 }))} />
-          {bars.length === 0 && (
-            <p className="text-sm text-ink-muted">{t('communityStats.skillsEmpty')}</p>
-          )}
-          <p className="text-[11px] text-ink-muted">{t('communityStats.weighting')}</p>
-        </section>
+      {/* Ten sam układ co u Mentora (paski + radar), tylko źródłem są średnie ocen ludzi (1–10 → 0–100). */}
+      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="grid gap-8 lg:grid-cols-2">
+          <div className="space-y-4">
+            <h2 className="font-serif text-2xl text-ink">{t('communityStats.skillsTitle')}</h2>
+            <div className="space-y-6">
+              {skills.map((s) => (
+                <StatBar key={s.key} label={t(`skill.${s.key}` as TranslationKey)} value={s.value} />
+              ))}
+            </div>
+          </div>
+          <div className="w-full" style={{ height: 340 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <RadarChart data={skills.map((s) => ({ skill: t(`skill.${s.key}` as TranslationKey), value: s.value }))} outerRadius="65%">
+                <PolarGrid stroke="var(--c-line)" />
+                <PolarAngleAxis dataKey="skill" tick={{ fill: 'var(--c-ink-muted)', fontSize: 10 }} />
+                <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
+                <Radar dataKey="value" stroke="var(--c-accent)" strokeWidth={2} fill="var(--c-primary)" fillOpacity={0.35} />
+              </RadarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="mt-6 border-t border-line/60 pt-4 space-y-1">
+          {bars.length === 0 && <p className="text-sm text-ink-muted">{t('communityStats.skillsEmpty')}</p>}
+          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/70">{t('communityStats.weighting')}</p>
+        </div>
+      </section>
 
+      <div className="grid gap-6">
         <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6">
           <h2 className="font-serif text-2xl text-ink">{t('communityStats.mediaTitle')}</h2>
           {media.length > 0 ? (

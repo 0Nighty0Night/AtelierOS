@@ -8,11 +8,12 @@ import { createPostBodySchema, postsQuerySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { getWorkspaceMode } from '@/lib/workspace-server';
 
 export const runtime = 'nodejs';
 
 const POST_COLUMNS =
-  'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at, curated_at';
+  'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at, curated_at, community_work_id';
 
 interface AuthorRow {
   display_name: string | null;
@@ -270,9 +271,31 @@ export async function POST(req: Request) {
   }
 
   const body = parsed.data;
+
+  // Community: post jest też pracą do oceny (galeria → community_works),
+  // bo tu oceny dają ludzie, nie mentor. Błąd tej części nie blokuje posta.
+  let communityWorkId: string | null = null;
+  if ((await getWorkspaceMode(admin, user.id)) === 'community') {
+    const { data: item } = await admin
+      .from('gallery_items')
+      .insert({ user_id: user.id, name: (body.caption || 'Post').slice(0, 80), data_url: body.imageDataUrl })
+      .select('id')
+      .single();
+    if (item) {
+      const { data: work, error: workError } = await admin
+        .from('community_works')
+        .insert({ user_id: user.id, gallery_item_id: item.id, caption: (body.caption || '').slice(0, 2000) })
+        .select('id')
+        .single();
+      if (workError) logServerError('api/posts:POST:work', workError);
+      communityWorkId = work?.id ?? null;
+    }
+  }
+
   const { data: created, error } = await admin
     .from('posts')
     .insert({
+      community_work_id: communityWorkId,
       user_id: user.id,
       image_data: body.imageDataUrl,
       caption: body.caption || null,

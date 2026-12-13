@@ -311,4 +311,5 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
   Wcześniejsze szły ręcznie przez SQL Editor (brak zapisu w bazie).
 - Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
   `drawing_sessions` — historyczne, nie przenumerowujemy.
-- **Następna wolna: `0037`.**
+- `0037`: `posts.community_work_id` — post Community tworzy pracę do krytyki.
+- **Następna wolna: `0038`.**

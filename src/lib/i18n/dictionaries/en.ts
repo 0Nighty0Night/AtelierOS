@@ -1298,6 +1298,7 @@ const en = {
   'workspace.oneTime': "You choose once. To switch later, contact the Atelier OS team.",
   'profile.atelierMentor': 'Mentor atelier',
   'profile.atelierCommunity': 'Community atelier',
+  'postCard.ratePeer': 'Rate this work · 6 × 1–10',
   'status.community': "Community",
   'nav.critique': "Critique",
   'critique.module': "Module · 03",

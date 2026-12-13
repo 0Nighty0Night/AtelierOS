@@ -49,6 +49,8 @@ export interface PostRecord {
   skills_after?: Skill[] | null;
   /** Ustawione, gdy admin podbił post do „Wybranych” (0029_curated.sql). */
   curated_at?: string | null;
+  /** Post Community = praca do oceny w krytyce (0037). */
+  community_work_id?: string | null;
   /** Pieczątki ✦ ❦ ✍ (backlog #12). Brak = liczniki zerowe. */
   reactions?: ReactionState;
 }
@@ -139,12 +141,14 @@ interface RawPost {
   skills_before?: Skill[] | null;
   skills_after?: Skill[] | null;
   curated_at?: string | null;
+  /** Post Community = praca do oceny w krytyce (0037). */
+  community_work_id?: string | null;
 }
 
 /** Pola `posts` potrzebne w każdym widoku (feed / profil / stats). */
 const POST_FIELDS =
   'id, user_id, caption, image_data, created_at, ' +
-  'mentor_header, mentor_scores, skills_before, skills_after, curated_at';
+  'mentor_header, mentor_scores, skills_before, skills_after, curated_at, community_work_id';
 
 /**
  * Pełny `select` profilu publicznego. Jeśli któraś migracja nie została
