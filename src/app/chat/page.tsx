@@ -3,6 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
+  Crop,
   ImagePlus,
   Moon,
   Play,
@@ -31,6 +32,7 @@ import { useStatus } from '@/components/status-provider';
 import { ActivationAnimation } from '@/components/activation-animation';
 import { DeactivationAnimation } from '@/components/deactivation-animation';
 import { DrawingProfileOnboarding } from '@/components/drawing-profile-onboarding';
+import { ImageEditor } from '@/components/image-editor';
 import {
   DrawingProfile,
   EMPTY_DRAWING_PROFILE,
@@ -310,6 +312,8 @@ function ChatInner() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  // Indeks załącznika otwartego w edytorze „Przygotuj zdjęcie” (#41).
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [workType, setWorkType] = useState<WorkType>('finished');
   const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -425,6 +429,20 @@ function ChatInner() {
       return combined;
     });
     if (fileInputRef.current) fileInputRef.current.value = '';
+  }
+
+  function replaceAttachment(index: number, blob: Blob) {
+    setAttachments((prev) => {
+      const copy = [...prev];
+      const old = copy[index];
+      if (!old) return prev;
+      URL.revokeObjectURL(old.previewUrl);
+      const name = old.file.name.replace(/\.[^.]+$/, '') + '.jpg';
+      const file = new File([blob], name, { type: 'image/jpeg' });
+      copy[index] = { file, previewUrl: URL.createObjectURL(file), mimeType: file.type };
+      return copy;
+    });
+    setEditingIndex(null);
   }
 
   function removeAttachment(index: number) {
@@ -715,6 +733,15 @@ function ChatInner() {
                   />
                   <button
                     type="button"
+                    onClick={() => setEditingIndex(i)}
+                    aria-label={t('crop.edit')}
+                    title={t('crop.edit')}
+                    className="absolute -bottom-1 -left-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
+                  >
+                    <Crop size={10} strokeWidth={2.5} />
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => removeAttachment(i)}
                     aria-label={t('chat.removeAttachment')}
                     className="absolute -right-1 -top-1 rounded-full bg-canvas/90 p-1 text-ink-muted opacity-90 transition hover:text-primary"
@@ -724,6 +751,14 @@ function ChatInner() {
                 </div>
               ))}
             </div>
+          )}
+
+          {editingIndex !== null && attachments[editingIndex] && (
+            <ImageEditor
+              src={attachments[editingIndex].previewUrl}
+              onApply={(blob) => replaceAttachment(editingIndex, blob)}
+              onCancel={() => setEditingIndex(null)}
+            />
           )}
 
           {showWorkTypePicker && (
