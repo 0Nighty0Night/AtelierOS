@@ -12,9 +12,9 @@ describe('workspaceRedirect', () => {
     expect(workspaceRedirect('/onboarding/atelier', 'community')).toBe('/critique');
   });
 
-  it('Community nie wejdzie do mentora, Mentor do krytyki', () => {
+  it('Community nie wejdzie do mentora, krytyka jest wspólna', () => {
     expect(workspaceRedirect('/chat', 'community')).toBe('/critique');
-    expect(workspaceRedirect('/critique/abc', 'mentor')).toBe('/stats');
+    expect(workspaceRedirect('/critique/abc', 'mentor')).toBeNull();
   });
 
   it('wspólne trasy i podobne prefiksy zostają', () => {

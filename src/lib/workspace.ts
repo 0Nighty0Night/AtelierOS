@@ -12,7 +12,8 @@ export const ONBOARDING_ATELIER_PATH = '/onboarding/atelier';
 /** Trasy, które istnieją tylko w jednym wariancie. */
 const ONLY_IN: Record<WorkspaceMode, readonly string[]> = {
   mentor: ['/chat'],
-  community: ['/critique'],
+  // Krytyka jest wspólna: Mentor też ogląda i ocenia prace Community.
+  community: [],
 };
 
 export function isWorkspaceMode(value: unknown): value is WorkspaceMode {

@@ -16,6 +16,7 @@ import { fetchWorks } from '@/lib/community-works-client';
 import {
   formatAverage,
   scoreEntries,
+  RUBRIC,
   type CommunityScores,
   type CommunityWork,
 } from '@/lib/community-works';
@@ -110,9 +111,9 @@ export function CommunityStats() {
       <div className="grid gap-6 lg:grid-cols-2">
         <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6">
           <h2 className="font-serif text-2xl text-ink">{t('communityStats.skillsTitle')}</h2>
-          {bars.length > 0 ? (
-            <ScoreBars scores={bars} />
-          ) : (
+          {/* Siatka zawsze widoczna — przy braku ocen same zera, jak pusty arkusz. */}
+          <ScoreBars scores={bars.length > 0 ? bars : RUBRIC.map((key) => ({ key, label: key, value: 0 }))} />
+          {bars.length === 0 && (
             <p className="text-sm text-ink-muted">{t('communityStats.skillsEmpty')}</p>
           )}
           <p className="text-[11px] text-ink-muted">{t('communityStats.weighting')}</p>
