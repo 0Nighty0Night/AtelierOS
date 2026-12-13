@@ -25,6 +25,15 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { forbiddenIfCommunity } from '@/lib/workspace-server';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { getServerLanguage } from '@/lib/i18n/server';
+import {
+  LlmError,
+  NETWORK_STATUS,
+  callWithFallback,
+  parseRetryAfter,
+  statusOf,
+  type FallbackLogEvent,
+  type LlmAttempt,
+} from '@/lib/llm-fallback';
 import type { Language } from '@/lib/i18n/types';
 
 export const runtime = 'nodejs';
@@ -32,6 +41,8 @@ export const runtime = 'nodejs';
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
 const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
 const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b';
+/** Tańszy model Gemini na ten sam klucz, gdy wybrany jest przeciążony. */
+const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
 
 interface GeminiPart {
   text?: string;
@@ -57,10 +68,6 @@ interface GroqResponse {
   choices?: Array<{ message?: { content?: string } }>;
   error?: { message?: string };
 }
-
-type CallResult =
-  | { ok: true; text: string }
-  | { ok: false; status: number; message: string };
 
 function sanitizeSkills(input: unknown): Skill[] {
   if (!Array.isArray(input)) return [];
@@ -243,25 +250,9 @@ function buildSystemInstruction(
   return parts.join('\n\n');
 }
 
-async function callGemini(
-  profile: ServerProfile,
-  messages: ChatMessage[],
-  skills: Skill[],
-  language: Language
-): Promise<CallResult> {
-  const allowServerKey = process.env.ALLOW_SERVER_GEMINI_KEY === 'true';
-  const apiKey =
-    profile.gemini_api_key ||
-    (allowServerKey ? process.env.GEMINI_API_KEY : undefined);
-
-  if (!apiKey) {
-    return { ok: false, status: 400, message: AI_MISSING_KEY };
-  }
-
-  const model = profile.gemini_model || DEFAULT_GEMINI_MODEL;
-  const ai = new GoogleGenAI({ apiKey });
-
-  const contents = messages.map((m) => {
+/** Treść rozmowy w formacie Gemini (obrazy jako `inlineData`). */
+function toGeminiContents(messages: ChatMessage[]) {
+  return messages.map((m) => {
     const parts: GeminiPart[] = [];
 
     if (m.role === 'assistant') {
@@ -283,45 +274,11 @@ async function callGemini(
       parts,
     };
   });
-
-  try {
-    const response = await ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction: buildSystemInstruction(skills, profile, language),
-        temperature: 0.8,
-      },
-    });
-    return { ok: true, text: response.text ?? '' };
-  } catch (e) {
-    const raw = e instanceof Error ? e.message : String(e);
-    const safe = redactSecret(raw, apiKey);
-    logServerError('api/chat:gemini', new Error(safe));
-    const mapped = mapAiStatusToHttp(extractHttpStatus(e));
-    return { ok: false, status: mapped.status, message: mapped.message };
-  }
 }
 
-async function callGroq(
-  profile: ServerProfile,
-  messages: ChatMessage[],
-  skills: Skill[],
-  language: Language
-): Promise<CallResult> {
-  const apiKey = profile.groq_api_key;
-  if (!apiKey) {
-    return { ok: false, status: 400, message: AI_MISSING_KEY };
-  }
-
-  const model = profile.groq_model || DEFAULT_GROQ_MODEL;
-
-  const groqMessages: GroqMessage[] = [
-    {
-      role: 'system',
-      content: buildSystemInstruction(skills, profile, language),
-    },
-  ];
+/** Treść rozmowy w formacie OpenAI-compatible (Groq). */
+function toGroqMessages(messages: ChatMessage[], systemInstruction: string): GroqMessage[] {
+  const groqMessages: GroqMessage[] = [{ role: 'system', content: systemInstruction }];
 
   for (const m of messages) {
     if (m.role === 'assistant') {
@@ -354,40 +311,97 @@ async function callGroq(
       groqMessages.push({ role: 'user', content: parts });
     }
   }
+  return groqMessages;
+}
 
-  try {
-    const res = await fetch(GROQ_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model,
-        messages: groqMessages,
-        temperature: 0.8,
-      }),
-    });
+/** Jedno podejście do Gemini; błąd → `LlmError` z czystym (bez klucza) komunikatem. */
+function geminiAttempt(apiKey: string, model: string, messages: ChatMessage[], systemInstruction: string): LlmAttempt {
+  const ai = new GoogleGenAI({ apiKey });
+  const contents = toGeminiContents(messages);
+  return {
+    provider: 'gemini',
+    model,
+    run: async (signal) => {
+      try {
+        const response = await ai.models.generateContent({
+          model,
+          contents,
+          config: { systemInstruction, temperature: 0.8, abortSignal: signal },
+        });
+        return response.text ?? '';
+      } catch (e) {
+        const raw = e instanceof Error ? e.message : String(e);
+        throw new LlmError(redactSecret(raw, apiKey), extractHttpStatus(e));
+      }
+    },
+  };
+}
 
-    const data = (await res.json().catch(() => ({}))) as GroqResponse;
+/** Jedno podejście do Groq; `retry-after` przekazujemy do backoffu. */
+function groqAttempt(apiKey: string, model: string, messages: ChatMessage[], systemInstruction: string): LlmAttempt {
+  const body = JSON.stringify({
+    model,
+    messages: toGroqMessages(messages, systemInstruction),
+    temperature: 0.8,
+  });
+  return {
+    provider: 'groq',
+    model,
+    run: async (signal) => {
+      let res: Response;
+      try {
+        res = await fetch(GROQ_ENDPOINT, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body,
+          signal,
+        });
+      } catch (e) {
+        // Sieć / timeout — status 0, czyli przejściowy.
+        const raw = e instanceof Error ? e.message : String(e);
+        throw new LlmError(redactSecret(raw, apiKey), NETWORK_STATUS);
+      }
+      const data = (await res.json().catch(() => ({}))) as GroqResponse;
+      if (!res.ok) {
+        const raw = data?.error?.message ?? `Groq HTTP ${res.status} ${res.statusText}`;
+        throw new LlmError(redactSecret(raw, apiKey), res.status, parseRetryAfter(res.headers.get('retry-after')));
+      }
+      return data?.choices?.[0]?.message?.content ?? '';
+    },
+  };
+}
 
-    if (!res.ok) {
-      const rawMsg =
-        data?.error?.message ?? `Groq HTTP ${res.status} ${res.statusText}`;
-      const safe = redactSecret(rawMsg, apiKey);
-      logServerError('api/chat:groq', new Error(safe));
-      const mapped = mapAiStatusToHttp(res.status);
-      return { ok: false, status: mapped.status, message: mapped.message };
+/**
+ * Kolejka modeli: model użytkownika → tańszy model tego samego dostawcy →
+ * drugi dostawca, jeśli użytkownik ma do niego własny klucz. Serwerowy klucz
+ * Gemini (ALLOW_SERVER_GEMINI_KEY) tylko dla osób, które wybrały Gemini —
+ * nie staje się po cichu zapasem dla użytkowników Groq.
+ */
+function buildAttempts(profile: ServerProfile, messages: ChatMessage[], systemInstruction: string) {
+  const primary = profile.ai_provider === 'groq' ? 'groq' : 'gemini';
+  const allowServerKey = process.env.ALLOW_SERVER_GEMINI_KEY === 'true';
+  const geminiKey =
+    profile.gemini_api_key || (primary === 'gemini' && allowServerKey ? process.env.GEMINI_API_KEY : undefined);
+  const groqKey = profile.groq_api_key;
+
+  const gemini: LlmAttempt[] = [];
+  if (geminiKey) {
+    const model = profile.gemini_model || DEFAULT_GEMINI_MODEL;
+    for (const m of new Set([model, FALLBACK_GEMINI_MODEL])) {
+      gemini.push(geminiAttempt(geminiKey, m, messages, systemInstruction));
     }
-
-    const text = data?.choices?.[0]?.message?.content ?? '';
-    return { ok: true, text };
-  } catch (e) {
-    const raw = e instanceof Error ? e.message : String(e);
-    const safe = redactSecret(raw, apiKey);
-    logServerError('api/chat:groq', new Error(safe));
-    return { ok: false, status: 500, message: GENERIC_ERROR };
   }
+  const groq: LlmAttempt[] = groqKey
+    ? [groqAttempt(groqKey, profile.groq_model || DEFAULT_GROQ_MODEL, messages, systemInstruction)]
+    : [];
+
+  return primary === 'groq' ? { primary: groq, rest: gemini } : { primary: gemini, rest: groq };
+}
+
+/** Log bez kluczy i bez treści rozmowy — tylko model, status i decyzja. */
+function logFallback(event: FallbackLogEvent) {
+  if (event.type === 'answered' && event.fallbacks === 0) return;
+  console.warn('[api/chat] llm', JSON.stringify(event));
 }
 
 export async function POST(req: NextRequest) {
@@ -427,19 +441,20 @@ export async function POST(req: NextRequest) {
     const messages = parsed.data.messages as ChatMessage[];
     const skills = sanitizeSkills(parsed.data.skills);
 
-    const result =
-      profile.ai_provider === 'groq'
-        ? await callGroq(profile, messages, skills, language)
-        : await callGemini(profile, messages, skills, language);
-
-    if (!result.ok) {
-      return NextResponse.json(
-        { error: result.message },
-        { status: result.status }
-      );
+    const systemInstruction = buildSystemInstruction(skills, profile, language);
+    const { primary, rest } = buildAttempts(profile, messages, systemInstruction);
+    if (primary.length === 0) {
+      return NextResponse.json({ error: AI_MISSING_KEY }, { status: 400 });
     }
 
-    return NextResponse.json({ text: result.text });
+    try {
+      const result = await callWithFallback([...primary, ...rest], { log: logFallback });
+      return NextResponse.json({ text: result.text });
+    } catch (e) {
+      logServerError('api/chat:llm', e instanceof Error ? e : new Error(String(e)));
+      const mapped = mapAiStatusToHttp(statusOf(e));
+      return NextResponse.json({ error: mapped.message }, { status: mapped.status });
+    }
   } catch (e) {
     logServerError('api/chat:POST', e);
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
