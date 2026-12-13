@@ -6,6 +6,7 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Download,
   Flag,
   Heart,
   Loader2,
@@ -291,6 +292,28 @@ export function PostCard({
     }
   }
 
+  async function handleDownloadCard() {
+    setMenuOpen(false);
+    try {
+      // Import na żądanie — generator canvasu nie obciąża feedu.
+      const [{ createWorkCardImage }, { downloadBlob }] = await Promise.all([
+        import('@/lib/work-card-image'),
+        import('@/lib/artist-card-image'),
+      ]);
+      const { blob, fileName } = await createWorkCardImage({
+        imageDataUrl: post.image_data,
+        caption: post.caption,
+        authorName: post.author.display_name,
+        createdAt: post.created_at,
+        language,
+        reactions,
+      });
+      downloadBlob(blob, fileName);
+    } catch {
+      window.alert(t('card.error'));
+    }
+  }
+
   async function handleCurate() {
     setMenuOpen(false);
     const next = !curated;
@@ -386,6 +409,14 @@ export function PostCard({
                 {shareStatus === 'copied'
                   ? t('postCard.copied')
                   : t('postCard.copyLink')}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCard}
+                className="flex w-full items-center gap-2 border-t border-line/60 px-3 py-2.5 text-left text-xs text-ink transition hover:bg-surface-2"
+              >
+                <Download size={13} strokeWidth={1.75} />
+                {t('card.download')}
               </button>
               {variant === 'feed' && (
                 <Link

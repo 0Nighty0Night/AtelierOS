@@ -962,6 +962,8 @@ const en = {
   'postCard.openPost': 'Open post',
   'postCard.deletePost': 'Delete post',
   'postCard.confirmDelete': 'Delete this post? This cannot be undone.',
+  'card.download': 'Download card',
+  'card.error': 'Could not create the card.',
   'reaction.groupAria': 'Stamps',
   'reaction.spark': 'Delight',
   'reaction.leaf': 'Beauty',

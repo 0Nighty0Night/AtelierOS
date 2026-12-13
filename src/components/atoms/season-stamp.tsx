@@ -5,7 +5,7 @@
  * (tam pokazywana jako `(1.3v)` od `lg`, tutaj jako `01 · 1.3 · ROK`).
  * Patrz CLAUDE.md, sekcja „Wersja aplikacji w UI”.
  */
-const VERSION = '1.3';
+export const VERSION = '1.3';
 
 /**
  * Stopka redakcyjna na dole `<main>` — wypełnia puste pole między treścią

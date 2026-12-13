@@ -81,7 +81,7 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function roundRect(
+export function roundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -115,7 +115,7 @@ function fitText(
   return out ? `${out.trimEnd()}…` : '…';
 }
 
-function wrapText(
+export function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number,
@@ -157,7 +157,7 @@ function wrapText(
 }
 
 /** Rysuje tekst z ręcznym trackingiem (canvas nie ma letter-spacing w Safari). */
-function drawSpacedText(
+export function drawSpacedText(
   ctx: CanvasRenderingContext2D,
   text: string,
   centerX: number,
@@ -283,7 +283,7 @@ function drawCoverImage(
   ctx.drawImage(img, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
 }
 
-function loadImage(url: string | null | undefined): Promise<HTMLImageElement | null> {
+export function loadImage(url: string | null | undefined): Promise<HTMLImageElement | null> {
   if (!url) return Promise.resolve(null);
 
   return new Promise((resolve) => {

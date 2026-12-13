@@ -956,6 +956,8 @@ export const plDictionary: Dictionary = {
   'postCard.openPost': 'Otwórz post',
   'postCard.deletePost': 'Usuń post',
   'postCard.confirmDelete': 'Usunąć ten post? Tej operacji nie da się cofnąć.',
+  'card.download': 'Pobierz kartę',
+  'card.error': 'Nie udało się przygotować karty.',
   'reaction.groupAria': 'Pieczątki',
   'reaction.spark': 'Zachwyt',
   'reaction.leaf': 'Piękno',
