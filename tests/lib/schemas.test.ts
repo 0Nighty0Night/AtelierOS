@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   aiKeySchema,
   chatRequestSchema,
+  createPostBodySchema,
+  POST_CAPTION_MAX_CHARS,
   commentBodySchema,
   createMessageSchema,
   friendActionSchema,
@@ -392,5 +394,43 @@ describe('thoughtsQuerySchema', () => {
     expect(thoughtsQuerySchema.safeParse({ scope: 'all' }).success).toBe(
       false
     );
+  });
+});
+
+describe('createPostBodySchema', () => {
+  const image = 'data:image/png;base64,AAAA';
+
+  it('przyjmuje minimalny post i ustawia domyślne tablice', () => {
+    const r = createPostBodySchema.parse({ imageDataUrl: image });
+    expect(r.caption).toBe('');
+    expect(r.skillsBefore).toEqual([]);
+  });
+
+  it('odrzuca obraz innego typu niż image/*', () => {
+    expect(
+      createPostBodySchema.safeParse({
+        imageDataUrl: 'data:text/html;base64,AAAA',
+      }).success
+    ).toBe(false);
+  });
+
+  it('odrzuca podpis dłuższy niż limit', () => {
+    expect(
+      createPostBodySchema.safeParse({
+        imageDataUrl: image,
+        caption: 'x'.repeat(POST_CAPTION_MAX_CHARS + 1),
+      }).success
+    ).toBe(false);
+  });
+
+  it('przycina oceny mentora do skali 0–10', () => {
+    const r = createPostBodySchema.parse({
+      imageDataUrl: image,
+      mentorScores: [
+        { label: 'a', value: 85 },
+        { label: 'b', value: -3 },
+      ],
+    });
+    expect(r.mentorScores?.map((s) => s.value)).toEqual([10, 0]);
   });
 });

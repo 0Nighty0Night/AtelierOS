@@ -4,7 +4,10 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
-import { postsQuerySchema } from '@/lib/schemas';
+import { createPostBodySchema, postsQuerySchema } from '@/lib/schemas';
+import { checkRateLimit } from '@/lib/rate-limit';
+import { rateLimitResponse } from '@/lib/rate-limit-response';
+import { bannedResponseIfBanned } from '@/lib/ban-check';
 
 export const runtime = 'nodejs';
 
@@ -229,4 +232,62 @@ export async function GET(req: Request) {
   }
 
   return NextResponse.json({ posts: page, next_cursor });
+}
+
+/**
+ * `POST /api/posts` — publikacja pracy w feedzie (PR-S3).
+ *
+ * Zastępuje bezpośredni INSERT z klienta (`createPost`), który omijał
+ * rate-limit `posts` (20/h) i nie miał limitu rozmiaru obrazu ani podpisu.
+ * Kolejność jak w `/api/gallery`: ban-check → rate-limit → zod → insert;
+ * `user_id` zawsze z sesji, nigdy z body.
+ */
+export async function POST(req: Request) {
+  const supabase = await createServerSupabaseClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
+  }
+
+  const admin = createServiceClient();
+
+  const banned = await bannedResponseIfBanned(admin, user.id);
+  if (banned) return banned;
+
+  const limitResult = checkRateLimit('posts', user.id);
+  if (!limitResult.ok) {
+    return rateLimitResponse(limitResult);
+  }
+
+  const parsed = createPostBodySchema.safeParse(
+    await req.json().catch(() => null)
+  );
+  if (!parsed.success) {
+    return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
+  }
+
+  const body = parsed.data;
+  const { data: created, error } = await admin
+    .from('posts')
+    .insert({
+      user_id: user.id,
+      image_data: body.imageDataUrl,
+      caption: body.caption || null,
+      mentor_header: body.mentorHeader ?? null,
+      mentor_scores: body.mentorScores ?? null,
+      skills_before: body.skillsBefore,
+      skills_after: body.skillsAfter,
+    })
+    .select(POST_COLUMNS)
+    .single();
+
+  if (error || !created) {
+    logServerError('api/posts:POST', error);
+    return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+  }
+
+  return NextResponse.json({ post: created }, { status: 201 });
 }

@@ -220,3 +220,42 @@ export const createGalleryImageBodySchema = z.object({
 export type CreateGalleryImageInput = z.infer<
   typeof createGalleryImageBodySchema
 >;
+
+/* Posts (create) ---------------------------------------------------------- */
+
+/** Limit z pola w `/community/new` (`maxLength={500}`). */
+export const POST_CAPTION_MAX_CHARS = 500;
+
+/**
+ * Body `POST /api/posts` (PR-S3). `user_id` bierze endpoint z sesji.
+ * Obraz przechodzi przez tę samą bramkę co załącznik wiadomości
+ * (tylko `data:image/...;base64,`, limit długości), żeby do feedu nie trafił
+ * wielomegabajtowy wiersz ani `data:` innego typu.
+ */
+export const createPostBodySchema = z.object({
+  caption: z.string().trim().max(POST_CAPTION_MAX_CHARS).optional().default(''),
+  imageDataUrl: z
+    .string()
+    .max(MESSAGE_IMAGE_MAX_CHARS)
+    .refine(
+      (value) => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value),
+      'unsupported image payload'
+    ),
+  mentorHeader: z.string().max(2000).nullable().optional(),
+  mentorScores: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(100),
+        // Przycinamy zamiast odrzucać: stare recenzje w galerii mogą mieć
+        // wartości spoza skali (znany bug „0–100 zamiast 1–10”).
+        value: z.number().finite().transform((v) => Math.max(0, Math.min(10, v))),
+      })
+    )
+    .max(20)
+    .nullable()
+    .optional(),
+  skillsBefore: z.array(chatSkillSchema).max(50).optional().default([]),
+  skillsAfter: z.array(chatSkillSchema).max(50).optional().default([]),
+});
+
+export type CreatePostInput = z.infer<typeof createPostBodySchema>;

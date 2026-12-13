@@ -815,29 +815,27 @@ export async function createPost(input: {
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in.');
 
-  const trimmedCaption = (input.caption ?? '').trim();
-
-  const insert: Record<string, unknown> = {
-    user_id: user.id,
-    image_data: input.imageDataUrl,
-    caption: trimmedCaption ? trimmedCaption : null,
-    mentor_header: input.mentorHeader ?? null,
-    mentor_scores: input.mentorScores ?? null,
-    skills_before: Array.isArray(input.skillsBefore)
-      ? input.skillsBefore
-      : [],
-    skills_after: Array.isArray(input.skillsAfter) ? input.skillsAfter : [],
-  };
-
-  const { data, error } = await supabase
-    .from('posts')
-    .insert(insert)
-    .select(POST_FIELDS)
-    .single();
-
-  if (error || !data) {
-    throw new Error(error?.message ?? 'Could not publish the post.');
+  // Zapis przez API (PR-S3): serwer pilnuje limitu 20/h, bana i rozmiaru.
+  const res = await fetch('/api/posts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      caption: (input.caption ?? '').trim(),
+      imageDataUrl: input.imageDataUrl,
+      mentorHeader: input.mentorHeader ?? null,
+      mentorScores: input.mentorScores ?? null,
+      skillsBefore: Array.isArray(input.skillsBefore) ? input.skillsBefore : [],
+      skillsAfter: Array.isArray(input.skillsAfter) ? input.skillsAfter : [],
+    }),
+  });
+  const payload = (await res.json().catch(() => null)) as {
+    post?: unknown;
+    error?: string;
+  } | null;
+  if (!res.ok || !payload?.post) {
+    throw new Error(payload?.error ?? 'Could not publish the post.');
   }
+  const data = payload.post;
 
   const enriched = await enrichPosts(
     supabase,
