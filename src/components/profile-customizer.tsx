@@ -167,7 +167,12 @@ export function ProfileCustomizer({
         display_name: trimmedName || null,
         tagline: tagline.trim() || null,
         location: location.trim() || null,
-        website_url: website.trim() || null,
+        // „mojastrona.pl” → „https://mojastrona.pl” (bez schematu link byłby względny).
+        website_url: website.trim()
+          ? /^https?:\/\//i.test(website.trim())
+            ? website.trim()
+            : `https://${website.trim()}`
+          : null,
         instagram_handle: instagram.trim().replace(/^@/, '') || null,
         artstation_handle: artstation.trim().replace(/^@/, '') || null,
         mediums,

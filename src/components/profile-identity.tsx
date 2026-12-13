@@ -21,7 +21,11 @@ type IdentityProfile = ClientProfile | PublicProfile;
 
 function externalLinks(profile: IdentityProfile) {
   const out: { label: string; href: string }[] = [];
-  if (profile.website_url) out.push({ label: '↗', href: profile.website_url });
+  // Tylko http(s): pole ustawia sam użytkownik, a link widzą inni
+  // (javascript: / data: nie mogą trafić do href).
+  if (profile.website_url && /^https?:\/\//i.test(profile.website_url)) {
+    out.push({ label: '↗', href: profile.website_url });
+  }
   if (profile.instagram_handle) {
     out.push({
       label: 'Instagram',
