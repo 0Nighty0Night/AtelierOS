@@ -1,7 +1,5 @@
 'use client';
 
-import { createClient } from '@/lib/supabase/client';
-import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
@@ -65,6 +63,8 @@ export interface ArtistCardProps {
   works?: number | null;
   friends?: number | null;
   daysSinceStart?: number | null;
+  /** Ocena ludzi (Community) — pieczątka „nie AI” w podglądzie i w PNG. */
+  peer?: { total: number; raters: number; language?: 'pl' | 'en' } | null;
   /** Id palety kolorów karty; nieznane wartości degradują do domyślnej. */
   palette?: string | null;
   /** Funkcja tłumaczeń z warstwy i18n. */
@@ -125,6 +125,7 @@ export function ArtistCard({
   friends,
   daysSinceStart,
   palette,
+  peer,
   t,
 }: ArtistCardProps) {
   const paletteId = readArtistCardPalette(palette);
@@ -197,6 +198,12 @@ export function ArtistCard({
         <p className="text-center text-[10px] uppercase leading-tight tracking-[0.32em] text-[color:var(--card-gold)]/70">
           {t('artistCard.cardLabel')}
         </p>
+        {peer && peer.raters > 0 && (
+          <p className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]">
+            ✦ Atelier OS Community · {peer.total.toFixed(1)}/10 ·{' '}
+            {peer.language === 'en' ? 'rated by people, not AI' : 'ocena ludzi, nie AI'}
+          </p>
+        )}
 
         {/* Nagłówek: avatar + nick + ranga */}
         <header className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-2">
@@ -429,7 +436,6 @@ export function ArtistCardPanel({
   t,
   ...cardProps
 }: ArtistCardPanelProps) {
-  const { user } = useSession();
   const { language } = useI18n();
   const [status, setStatus] = useState<
     'idle' | 'copied' | 'downloading' | 'error'
@@ -525,21 +531,9 @@ export function ArtistCardPanel({
     setStatus('downloading');
     setErrorText(null);
     try {
-      // Ocena ludzi (Community) → pieczątka; brak ocen = karta bez niej.
-      let peer: { total: number; raters: number } | null = null;
-      if (user) {
-        const { data } = await createClient()
-          .from('community_author_scores')
-          .select('total_avg, ratings_received')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (data?.total_avg != null) {
-          peer = { total: Number(data.total_avg), raters: Number(data.ratings_received) };
-        }
-      }
       const blob = await createArtistCardImage({
         ...cardProps,
-        peer,
+        peer: cardProps.peer,
         language,
         name,
         rank: rankId,
@@ -553,7 +547,7 @@ export function ArtistCardPanel({
       console.error('[artist-card] png export failed:', error);
       flash('error', t('artistCard.downloadError'));
     }
-  }, [cardProps, flash, language, name, paletteId, rankId, safeSkills, t, user]);
+  }, [cardProps, flash, language, name, paletteId, rankId, safeSkills, t]);
 
   return (
     <section className="space-y-3">

@@ -11,6 +11,8 @@ import type { ClientProfile } from '@/lib/profile-client';
 import { loadMyHandle, loadMyPosts } from '@/lib/community-client';
 import { loadFriendsOverview } from '@/lib/social-client';
 import { getRank } from '@/lib/ranks';
+import { createClient } from '@/lib/supabase/client';
+import { RUBRIC } from '@/lib/community-works';
 
 /**
  * Strona karty artysty.
@@ -37,8 +39,9 @@ import { getRank } from '@/lib/ranks';
  * — brak danych degraduje się do „mniej chipów”, nie do błędu.
  */
 export default function ArtistCardPage() {
-  const { user, loading: sessionLoading } = useSession();
-  const { t } = useI18n();
+  const { user, loading: sessionLoading, workspaceMode } = useSession();
+  const { t, language } = useI18n();
+  const [peer, setPeer] = useState<{ total: number; raters: number; skills: { key: string; value: number }[] } | null>(null);
 
   const [profile, setProfile] = useState<ClientProfile | null>(null);
   const [handle, setHandle] = useState<string | null>(null);
@@ -96,6 +99,28 @@ export default function ArtistCardPage() {
     };
   }, [sessionLoading, user?.id]);
 
+  // Community: paski i pieczątka pochodzą z ocen ludzi (×10), nie z mentora.
+  useEffect(() => {
+    if (!user || workspaceMode !== 'community') return;
+    let cancelled = false;
+    createClient()
+      .from('community_author_scores')
+      .select('*')
+      .eq('user_id', user.id)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (cancelled || !data || data.total_avg == null) return;
+        setPeer({
+          total: Number(data.total_avg),
+          raters: Number(data.ratings_received),
+          skills: RUBRIC.map((key) => ({ key, value: Math.round(Number(data[`avg_${key}`] ?? 0) * 10) })),
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, workspaceMode]);
+
   // Pełny URL do udostępnienia liczymy dopiero po montażu — `window` nie
   // istnieje na serwerze, a wpisanie go w renderze skończyłoby się
   // hydration mismatch. Udostępniamy profil publiczny, nie samą kartę.
@@ -150,7 +175,7 @@ export default function ArtistCardPage() {
     );
   }
 
-  const skills = profile.skills ?? [];
+  const skills = peer?.skills ?? profile.skills ?? [];
   const avg = skills.length
     ? Math.round(skills.reduce((a, s) => a + s.value, 0) / skills.length)
     : 0;
@@ -187,7 +212,8 @@ export default function ArtistCardPage() {
         location={profile.location}
         mediums={profile.mediums}
         rank={rank.id}
-        skills={profile.skills}
+        skills={skills}
+        peer={peer ? { total: peer.total, raters: peer.raters, language } : null}
         streak={profile.streak_count}
         works={works}
         friends={friends}
