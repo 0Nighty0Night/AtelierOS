@@ -1183,7 +1183,7 @@ export function SocialHub() {
           <button
             type="button"
             onClick={openNotifications}
-            className="fixed right-3 top-16 z-[80] w-[17rem] rounded-2xl border border-line bg-surface p-3 text-left shadow-2xl transition hover:border-primary/40"
+            className="fixed right-3 top-16 z-[80] w-[17rem] rounded-2xl border border-line bg-surface p-3 text-left ink-shadow-lg transition hover:border-primary/40"
           >
             <div className="flex items-start gap-2.5">
               <span className="mt-0.5 text-primary">
@@ -1212,7 +1212,7 @@ export function SocialHub() {
               onClick={() => setNotifOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
-            <aside className="relative flex h-full w-full max-w-sm flex-col border-l border-line bg-canvas shadow-2xl">
+            <aside className="relative flex h-full w-full max-w-sm flex-col border-l border-line bg-canvas ink-shadow-lg">
               {/*
                 Nagłówek: hairline zamiast `border-b border-line` — kreska
                 wygasza się ku krawędziom (analogicznie do headera i dolnego
@@ -1435,7 +1435,7 @@ export function SocialHub() {
               onClick={() => setChatOpen(false)}
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
-            <aside className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-canvas shadow-2xl">
+            <aside className="relative flex h-full w-full max-w-md flex-col border-l border-line bg-canvas ink-shadow-lg">
               {/*
                 Nagłówek czatu — hairline zamiast `border-b border-line`,
                 ten sam wzorzec co w panelu powiadomień i nagłówkach
@@ -1590,7 +1590,7 @@ export function SocialHub() {
                                 {open && (
                                   <div
                                     onClick={(e) => e.stopPropagation()}
-                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface ink-shadow-lg"
                                   >
                                     {g.my_role === 'owner' && (
                                       <button
@@ -1680,7 +1680,7 @@ export function SocialHub() {
                                 {open && (
                                   <div
                                     onClick={(e) => e.stopPropagation()}
-                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
+                                    className="absolute right-0 top-full z-10 mt-1 w-40 overflow-hidden rounded-xl border border-line bg-surface ink-shadow-lg"
                                   >
                                     <button
                                       type="button"
@@ -2250,7 +2250,7 @@ export function SocialHub() {
               onClick={closeManageGroup}
               className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             />
-            <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
+            <div className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line bg-canvas p-4 ink-shadow-lg">
               <header className="mb-3 flex items-center justify-between">
                 <p className="font-serif text-lg text-ink">
                   {t('chat.group.editTitle')}
@@ -2478,7 +2478,7 @@ export function SocialHub() {
               onClick={closeNewGroupModal}
               className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             />
-            <div className="relative w-full max-w-sm rounded-2xl border border-line bg-canvas p-4 shadow-2xl">
+            <div className="relative w-full max-w-sm rounded-2xl border border-line bg-canvas p-4 ink-shadow-lg">
               <header className="mb-3 flex items-center justify-between">
                 <p className="font-serif text-lg text-ink">
                   {t('chat.group.new')}

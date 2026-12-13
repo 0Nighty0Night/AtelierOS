@@ -984,7 +984,7 @@ export default function AdminPage() {
           role="status"
           aria-live="polite"
           className={[
-            'fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border px-4 py-2 text-xs shadow-2xl backdrop-blur-xl',
+            'fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border px-4 py-2 text-xs ink-shadow-lg backdrop-blur-xl',
             toast.kind === 'ok'
               ? 'border-primary/40 bg-primary/15 text-ink'
               : 'border-accent/40 bg-accent/15 text-ink',

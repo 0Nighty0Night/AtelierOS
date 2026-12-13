@@ -75,7 +75,7 @@ export function PwaInstallButton() {
       type="button"
       onClick={handleClick}
       style={{ bottom: 'calc(6rem + env(safe-area-inset-bottom, 0px))' }}
-      className="fixed right-4 z-40 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink shadow-lg transition hover:bg-surface-2"
+      className="fixed right-4 z-40 rounded-full border border-line bg-surface px-4 py-2 text-sm font-medium text-ink ink-shadow transition hover:bg-surface-2"
     >
       Zainstaluj aplikację
     </button>

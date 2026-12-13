@@ -573,7 +573,7 @@ export function StudioRail() {
           onClick={() => setOpen(true)}
           aria-label={t('studioRail.open')}
           title={t('studioRail.open')}
-          className="safe-area-fab fixed left-3 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
+          className="safe-area-fab fixed left-3 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink ink-shadow backdrop-blur transition hover:bg-surface-2 xl:hidden"
         >
           <Feather size={16} strokeWidth={1.75} />
         </button>
@@ -592,7 +592,7 @@ export function StudioRail() {
             {/* `safe-area-drawer` dokłada padding-top / padding-bottom od
                 krawędzi bezpiecznej — bez tego nagłówek panelu wjeżdżałby
                 pod notch, a dolna krawędź listy pod pasek gestów. */}
-            <aside className="safe-area-drawer rail-in relative flex h-full w-full max-w-xs flex-col border-r border-line bg-canvas shadow-2xl">
+            <aside className="safe-area-drawer rail-in relative flex h-full w-full max-w-xs flex-col border-r border-line bg-canvas ink-shadow-lg">
               <StudioPanel
                 isAdmin={isAdmin}
                 timer={timer}

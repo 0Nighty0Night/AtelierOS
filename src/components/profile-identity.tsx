@@ -139,7 +139,7 @@ export function ProfileIdentity({
         {/* Avatar */}
         <div className="absolute -bottom-10 left-4 sm:left-6">
           <span
-            className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-canvas font-mono text-2xl text-white shadow-xl sm:h-24 sm:w-24"
+            className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border-4 border-canvas font-mono text-2xl text-white ink-shadow sm:h-24 sm:w-24"
             style={{
               background: profile.avatar_url
                 ? undefined

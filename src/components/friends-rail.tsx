@@ -404,7 +404,7 @@ export function FriendsRail() {
           onClick={() => setDrawerOpen(true)}
           aria-label={t('friendsRail.open')}
           title={t('friendsRail.open')}
-          className="safe-area-fab fixed right-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 text-xs text-ink shadow-xl backdrop-blur transition hover:bg-surface-2 xl:hidden"
+          className="safe-area-fab fixed right-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 text-xs text-ink ink-shadow backdrop-blur transition hover:bg-surface-2 xl:hidden"
         >
           <Users size={15} strokeWidth={1.75} />
           {friends.length > 0 && (
@@ -426,7 +426,7 @@ export function FriendsRail() {
               className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             />
             {/* `safe-area-drawer` — notch u góry, home indicator u dołu. */}
-            <aside className="safe-area-drawer relative flex h-full w-full max-w-xs flex-col border-l border-line bg-canvas shadow-2xl">
+            <aside className="safe-area-drawer relative flex h-full w-full max-w-xs flex-col border-l border-line bg-canvas ink-shadow-lg">
               <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
                 <div>
                   <p className="font-serif text-lg text-ink">
