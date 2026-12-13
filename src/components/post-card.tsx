@@ -302,6 +302,15 @@ export function PostCard({
         import('@/lib/work-card-image'),
         import('@/lib/artist-card-image'),
       ]);
+      // Ocena ludzi z krytyki → pieczątka Community; bez niej karta i tak powstaje.
+      let peer: { total: number; raters: number } | undefined;
+      if (post.community_work_id) {
+        const { fetchWork } = await import('@/lib/community-works-client');
+        const work = await fetchWork(post.community_work_id).catch(() => null);
+        if (work?.scores.total_avg != null) {
+          peer = { total: work.scores.total_avg, raters: work.scores.rater_count };
+        }
+      }
       const { blob, fileName } = await createWorkCardImage({
         imageDataUrl: post.image_data,
         caption: post.caption,
@@ -309,6 +318,7 @@ export function PostCard({
         createdAt: post.created_at,
         language,
         reactions,
+        peer,
       });
       downloadBlob(blob, fileName);
     } catch {
