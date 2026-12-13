@@ -219,7 +219,7 @@ export default function GalleryPage() {
 
                     {item.mentor_header ? (
                       <p className="line-clamp-2 text-xs italic leading-snug text-ink-muted">
-                        „{item.mentor_header}"
+                        „{item.mentor_header}”
                       </p>
                     ) : (
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70">

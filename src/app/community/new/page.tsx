@@ -90,7 +90,7 @@ export default function NewPostPage() {
             {picked.mentorHeader && (
               <div className="border-t border-line bg-surface-2/40 p-3">
                 <p className="text-xs italic text-ink">
-                  „{picked.mentorHeader}"
+                  „{picked.mentorHeader}”
                 </p>
               </div>
             )}

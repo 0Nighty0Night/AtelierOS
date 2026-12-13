@@ -561,7 +561,7 @@ export function PostCard({
             <div className="mt-2 rounded-2xl border border-line bg-surface-2/40 p-3">
               {post.mentor_header && (
                 <p className="text-sm italic leading-snug text-ink">
-                  „{post.mentor_header}"
+                  „{post.mentor_header}”
                 </p>
               )}
 

@@ -20,7 +20,7 @@ export function ReviewCard({ review }: { review: ReviewData }) {
 
       {review.header && (
         <p className="mt-1.5 text-sm italic leading-snug text-ink">
-          „{review.header}"
+          „{review.header}”
         </p>
       )}
 

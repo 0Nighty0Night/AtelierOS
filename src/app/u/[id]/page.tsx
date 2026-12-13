@@ -745,7 +745,7 @@ export default function PublicProfilePage() {
               </p>
               {pinnedPost.mentor_header && (
                 <p className="mt-0.5 truncate text-xs italic text-ink-muted">
-                  „{pinnedPost.mentor_header}"
+                  „{pinnedPost.mentor_header}”
                 </p>
               )}
             </div>

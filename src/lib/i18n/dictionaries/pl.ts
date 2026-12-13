@@ -392,7 +392,7 @@ export const plDictionary: Dictionary = {
   'chat.group.removeMemberError': 'Nie udało się usunąć członka.',
   'chat.group.delete': 'Usuń grupę',
   'chat.group.deleteConfirm':
-    'Usunąć grupę „{name}"? Członkowie, zaproszenia i wiadomości zostaną usunięte. Tej operacji nie da się cofnąć.',
+    'Usunąć grupę „{name}”? Członkowie, zaproszenia i wiadomości zostaną usunięte. Tej operacji nie da się cofnąć.',
   'chat.group.deleteError': 'Nie udało się usunąć grupy.',
 
   // ---- Stats ----
@@ -1104,13 +1104,13 @@ export const plDictionary: Dictionary = {
   'social.likeMessage': 'Polub wiadomość',
   'social.unlikeMessage': 'Usuń polubienie',
   'social.notifLike': '{who} polubił Twoją pracę.',
-  'social.notifComment': '{who} skomentował: „{preview}"',
+  'social.notifComment': '{who} skomentował: „{preview}”',
   'social.notifCommentNoPreview': '{who} skomentował Twoją pracę.',
   'social.notifFriendRequest': '{who} zaprasza Cię do znajomych.',
   'social.notifFriendAccept': '{who} zaakceptował Twoje zaproszenie.',
   'social.notifMessage': '{who}: {preview}',
   'social.notifMessageNoPreview': '{who} wysłał wiadomość.',
-  'social.notifGroupInvite': '{who} zaprasza Cię do grupy „{group}".',
+  'social.notifGroupInvite': '{who} zaprasza Cię do grupy „{group}”.',
   'social.notifDefault': 'Nowe powiadomienie.',
   'social.acceptGroupInvite': 'Dołącz do grupy',
   'social.declineGroupInvite': 'Odrzuć',

@@ -23,18 +23,6 @@ const nextConfig: NextConfig = {
     ).slice(0, 12),
   },
 
-  // ⚠️ WORKAROUND — CIEPLNIE ZALECANE USUNIĘCIE.
-  //
-  // Jeśli w repo wciąż leży katalog `src/app/manifest.json/` z `route.ts`
-  // (a prawdopodobnie leży), generator typów Next.js produkuje broken
-  // import '../../../src/app/manifest.json/route.js' i `next build`
-  // wywala `TS2307`. Prawidłowe rozwiązanie: `rm -rf src/app/manifest.json`
-  // i zdjęcie tej flagi. Dopóki flaga tu jest, type-check jest
-  // WYŁĄCZONY w buildzie — pamiętaj o tym.
-  typescript: {
-    ignoreBuildErrors: true,
-  },
-
   async headers() {
     return [
       {

@@ -197,11 +197,10 @@ export function RegisterServiceWorker() {
               `istniejące rejestracje SW (${existing.length}):`,
               existing.map((r) => ({
                 scope: r.scope,
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 scriptURL:
-                  (r as any).active?.scriptURL ??
-                  (r as any).installing?.scriptURL ??
-                  (r as any).waiting?.scriptURL,
+                  r.active?.scriptURL ??
+                  r.installing?.scriptURL ??
+                  r.waiting?.scriptURL,
               }))
             );
           }

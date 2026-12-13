@@ -319,6 +319,7 @@ export default function StatsPage() {
     ? Math.max(
         0,
         Math.floor(
+          // eslint-disable-next-line react-hooks/purity -- licznik dni; dokładność do dnia, rerender nic nie psuje
           (Date.now() - new Date(profile.created_at).getTime()) /
             (1000 * 60 * 60 * 24)
         )
@@ -902,7 +903,7 @@ export default function StatsPage() {
               </p>
               {lastPost.mentor_header && (
                 <p className="mt-0.5 truncate text-xs italic text-ink-muted">
-                  „{lastPost.mentor_header}"
+                  „{lastPost.mentor_header}”
                 </p>
               )}
             </div>

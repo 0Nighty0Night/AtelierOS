@@ -160,6 +160,7 @@ export default function ArtistCardPage() {
     ? Math.max(
         0,
         Math.floor(
+          // eslint-disable-next-line react-hooks/purity -- licznik dni; dokładność do dnia, rerender nic nie psuje
           (Date.now() - new Date(profile.created_at).getTime()) /
             (1000 * 60 * 60 * 24)
         )

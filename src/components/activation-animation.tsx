@@ -16,7 +16,9 @@ export function ActivationAnimation({
   // zwracamy `null`, więc hydracja nie wybucha.
   const [mounted, setMounted] = useState(false);
   const completeRef = useRef(onComplete);
-  completeRef.current = onComplete;
+  useEffect(() => {
+    completeRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     setMounted(true);

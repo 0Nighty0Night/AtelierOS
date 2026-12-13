@@ -15,7 +15,9 @@ export function DeactivationAnimation({
   // przed wywołaniem `createPortal(…, document.body)` na serwerze.
   const [mounted, setMounted] = useState(false);
   const completeRef = useRef(onComplete);
-  completeRef.current = onComplete;
+  useEffect(() => {
+    completeRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     setMounted(true);
