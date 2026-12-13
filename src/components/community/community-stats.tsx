@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus } from 'lucide-react';
+import { Award, Plus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
@@ -99,6 +99,10 @@ export function CommunityStats() {
           </Link>
           <Link href="/critique" className="inline-flex items-center rounded-full border border-line px-4 py-2 text-sm text-ink transition hover:border-primary/40">
             {t('communityStats.goRate')}
+          </Link>
+          <Link href="/artist-card" className="inline-flex items-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-4 py-2 text-sm text-ink transition hover:bg-primary/15">
+            <Award size={14} strokeWidth={1.75} />
+            {t('nav.artistCard')}
           </Link>
         </div>
       </header>
