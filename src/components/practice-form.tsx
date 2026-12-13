@@ -15,11 +15,9 @@ import {
   type PracticeDraft,
   type PracticeErrorCode,
   type PracticeInsert,
-} from '@/lib/practice';
-import {
-  insertPracticeSession,
   type PracticeSession,
-} from '@/lib/practice-client';
+} from '@/lib/practice';
+import { insertPracticeSession } from '@/lib/practice-client';
 
 /**
  * Modal „Nowy wpis" dla dziennika praktyki. Renderowany przez

@@ -961,6 +961,14 @@ const en = {
   'postCard.openPost': 'Open post',
   'postCard.deletePost': 'Delete post',
   'postCard.confirmDelete': 'Delete this post? This cannot be undone.',
+  'postCard.reportWork': 'Report work',
+  'postCard.reportConfirm': 'Report this work to a moderator?',
+  'postCard.reportSent': 'Report sent',
+  'postCard.reportError': 'Could not send the report.',
+  'postCard.curate': 'Feature work',
+  'postCard.uncurate': 'Unfeature',
+  'postCard.curateSuccess': 'Work featured',
+  'postCard.curateError': 'Could not feature the work.',
   'postCard.showReview': 'Show mentor review',
   'postCard.hideReview': 'Hide mentor review',
   'postCard.viewComments': 'View comments ({n})',
@@ -1020,6 +1028,9 @@ const en = {
   'feed.onlyFollowing': 'Only followed',
   'feed.empty': 'Nothing here yet.',
   'feed.emptyCta': 'Find artists in the Community',
+  'feed.curated': 'Featured',
+  'feed.curatedSubtitle':
+    'Works picked by the editors — a starting point before the feed.',
 
   // ---- Skills (id-driven from SkillKey) ----
   'skill.anatomy': 'Anatomy & proportions',
@@ -1229,6 +1240,14 @@ const en = {
   'admin.editorialFallbackHint':
     'Until you fill this in, the app uses the built-in strings from the translations.',
   'admin.editorialBodyRequired': 'The body cannot be empty.',
+
+  // ---- Admin / wyróżnione prace (PR-O1) ----
+  'admin.curatedTitle': 'Featured works',
+  'admin.curatedDesc':
+    'Works shown in the "Featured" strip above the Community feed. Feature a post from the ⋯ menu in the feed; unfeature it here.',
+  'admin.curatedEmpty': 'No featured works.',
+  'admin.curatedSuccess': 'Work featured',
+  'admin.uncurateSuccess': 'Feature removed',
 
   // ---- Badges ----
   'badge.admin': 'Admin',
