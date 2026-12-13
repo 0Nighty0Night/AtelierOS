@@ -181,11 +181,22 @@ Zasady art-direction, do trzymania przy każdej przyszłej zmianie palety:
 
 - Unit/integracja: `vitest` (`bun run test` / `bun run test:watch`).
   Testy współdzielą środowisko z `@testing-library/react` + `jsdom`.
+  Zbierane z `tests/**` **i** `src/**/*.test.ts(x)` (do 2026-12 tylko
+  z `tests/**` — 6 plików w `src/lib` nigdy się nie wykonywało).
+- Lint: `bun run lint` (`eslint .`, `eslint.config.mjs`, eslint-config-next 16).
+  `next lint` nie istnieje w Next 16. `react-hooks/set-state-in-effect`
+  jest ostrzeżeniem (wzorzec „wczytaj przy montowaniu” w ~50 miejscach).
+- `next build` sprawdza typy (bez `ignoreBuildErrors`) — błąd TS blokuje build.
 - E2E: `playwright` (`bun run test:e2e`). Szczególnie przydatne przy
   zmianach w `layout.tsx` / `nav.tsx`, gdzie różnice w `xl:px-64`
   i safe-area łatwo przeoczyć na pojedynczym widoku.
 
 ## Zmienne środowiskowe (SMTP / Brevo)
+
+`NEXT_PUBLIC_APP_URL=https://atelieros.dev` jest **wymagane w produkcji**:
+`getOrigin()` buduje z niego linki w mailach (reset hasła, potwierdzenie).
+Bez niego origin pochodzi z nagłówków klienta (`X-Forwarded-Host`), które
+da się podrobić → password reset poisoning. Tylko `http(s)://`.
 
 SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
@@ -193,137 +204,75 @@ SMTP_USER=<login SMTP z panelu Brevo>
 SMTP_PASS=<klucz SMTP z panelu Brevo>
 MAIL_FROM="Atelier OS <no-reply@twoja-zweryfikowana-domena.pl>"
 
-## Stan projektu — snapshot (aktualizacja po commitach 2d3d25c i 3cede74)
+## Bezpieczeństwo danych (Supabase)
 
-Sekcja informacyjna, żeby po przerwie wiedzieć, gdzie jesteśmy. **Nie
-traktuj jej jako wytycznej** — wytyczne są w sekcjach wyżej. Jeśli
-ta sekcja rozjedzie się z kodem, prawdą jest kod.
+- **Zapis treści społecznościowych idzie wyłącznie przez route handlery**
+  (service_role + `bannedResponseIfBanned` + `checkRateLimit` + zod).
+  Klient (rola `authenticated`) NIE ma INSERT/UPDATE na: `posts` (poza
+  `caption`), `gallery_items` (poza `name`, `mentor_*`), `post_comments`,
+  `post_likes`, `thoughts`, `friendships`, `messages`. Nowa tabela
+  z treścią widoczną dla innych → ten sam wzorzec, nie direct insert.
+- `profiles`: trigger `trg_protect_privileged_columns` blokuje zmianę
+  `is_admin` / `is_banned` / `banned_*` przez klienta. SELECT dla klienta
+  jest **per kolumna** (bez `email`, `*_api_key_encrypted`, `banned_reason`,
+  `banned_by`). **Nowa kolumna w `profiles` wymaga**
+  `grant select (kolumna) on public.profiles to authenticated;`.
+- Polityka UPDATE „own” bez listy kolumn = dziura. Ograniczaj kolumny
+  przez `revoke update` + `grant update (kolumny)`.
+- Po migracji dotykającej RLS sprawdź ją jako rola `authenticated`
+  (`set local role authenticated` + `request.jwt.claims` w transakcji
+  z `rollback`).
+- Guard istnienia funkcji: `to_regprocedure('public.fn()')`, nie
+  `to_regproc('public.fn()')` (z nawiasami zawsze zwraca NULL — przez to
+  trigger banów na `follows` przez długi czas nie istniał).
 
-**Plan modułu Społeczność v1.1** żyje w
-`docs/atelier-os-community-plan.md`. Sektory 1–8 są gotowe
-(wizja, architektura, model danych, komponenty, i18n, stany brzegowe,
-bezpieczeństwo, roadmapa). Roadmapa rozbija implementację na 13 PR-ów
-w 5 falach + release.
+## Stan projektu — snapshot (2026-12-13, po audycie i commitach do 7e04891)
 
-**Zrobione (Wave 0 — bezpieczeństwo, blokuje produkcję):**
+Sekcja informacyjna. **Nie traktuj jej jako wytycznej**; jeśli rozjedzie
+się z kodem lub bazą, prawdą jest kod i baza. Poprzedni snapshot podawał
+PR-S1, PR-S2 i 0024/0025 jako zrobione, choć nie były — weryfikuj
+w kodzie/bazie przed uznaniem czegoś za gotowe.
 
-- **PR-S1** — `ban-check` w `/api/posts/[id]/like` i `/api/friends`
-  (`bannedResponseIfBanned` przed rate-limitem, wzór z
-  `/api/posts/[id]/comments`).
-- **PR-S7** — `ban-check` w `POST /api/messages`.
-- **PR-S5** — `supabase/migrations/0025_follows_ban.sql`: trigger
-  `enforce_not_banned` na `follows` INSERT + RLS z `is_current_user_banned()`
-  na `follows` INSERT + rozszerzenie triggera `posts` / `post_comments`
-  z `before insert` na `before insert or update`.
-- **PR-S2** — sprawy zgłoszeń treści: migracja `0024_reports.sql`
-  (tabela `reports`, RLS: reporter + admin, trigger ban-check),
-  3 endpointy (`POST /api/reports`, `GET /api/admin/reports`,
-  `POST /api/admin/reports/[id]/resolve`), moduł `reports-client.ts`,
-  pozycja „Zgłoś" w menu `post-card.tsx`, sekcja „Zgłoszenia"
-  w `/admin`, 13 nowych kluczy i18n.
+Plan modułu Społeczność: `docs/atelier-os-community-plan.md`. Notatki
+robocze (szkice, stan maili, routing): `docs/notes/`.
 
-**Zrobione (Wave 2 — wizualne, częściowo):**
+**Zrobione:**
 
-- **PR-V2** — `src/lib/score-color.ts` (interpolacja `color-mix`
-  między `--c-accent` a `--c-primary`, zamiast 4 twardych heksów),
-  `src/components/score-bars.tsx` (wydzielona pętla pasków ocen —
-  jeden atom dla `PostCard` i `ReviewCard`), fix i18n w `PostCard`
-  (przez `skillKeyFromLabel`: polskie etykiety AI tłumaczone na EN),
-  `disabled:opacity-50` → `40` w sercu `PostCard`.
+- Wave 0/1 (bezpieczeństwo): PR-S1 (ban-check w lajkach postów
+  i wiadomości oraz `/api/friends`), PR-S2 (zgłoszenia: `0027_reports.sql`,
+  `POST /api/reports`, sekcja „Zgłoszenia” w `/admin`,
+  `/api/admin/dismiss-reports`), PR-S3 (`POST /api/posts`), PR-S4
+  (`POST /api/gallery`), PR-S5 (`0025`), PR-S7.
+- Audyt 2026-12-13: `0026` (eskalacja `is_admin`, wyciek e-maili),
+  `0028` (posty/galeria tylko przez API), `0031` (dołączanie do cudzych
+  grup, samoakceptacja znajomych, wiadomości z pominięciem API), `0032`
+  (komentarze/lajki/myśli tylko przez API), `getOrigin()` z
+  `NEXT_PUBLIC_APP_URL`, linki profilu tylko `http(s)`.
+- Wave 2: PR-V1, PR-V2, PR-V3.
+- PR-O1 „Wybrane” (`0029_curated.sql`, `/api/admin/curate`,
+  `CuratedStrip` nad feedem, sekcja w `/admin`).
+- Backlog #32: motyw „Auto” (dzień Atelier / noc Midnight Ink).
+- Higiena: build z type-checkiem, działający lint, jeden manifest PWA
+  (`public/manifest-app.json`).
 
-**Commity, które to domknęły:**
+**Do zrobienia:**
 
-- `2d3d25c` — „fix: blokuj wiadomości, obserwację i edycję zbanowanym"
-  (PR-S7 + PR-S5).
-- `3cede74` — „feat: dodaj zgłoszenia w PostCard i wspólny ScoreBars
-  z motywem" (PR-S2 + PR-V2).
-
-**Stan ban bypass w Społeczności: 0 luk.** Banco-check pokrywa
-`like`, `friends`, `messages`, `thoughts`, `comments`. Trigger + RLS
-pokrywają `posts`, `post_comments`, `messages`, `thoughts`,
-`gallery_items`, `chat_group_messages`, `follows`. Trigger działa
-teraz też na `UPDATE` (`posts`, `post_comments`). Pozostałe
-`post_likes` i `friendships` są chronione tylko w warstwie API
-(PR-S1 — już wdrożone).
-
-**Do zrobienia — Wave 1 (refaktor bezpieczeństwa):**
-
-- **PR-S3** — `POST /api/posts` (rate-limit `posts` 20/h + walidacja
-  długości `caption`; dziś `createPost` to direct insert z klienta,
-  więc ten limit jest zdefiniowany, ale nieużywany).
-- **PR-S4** — `POST /api/gallery` (rate-limit `gallery` 30/h;
-  `saveGalleryImage` też direct insert, brak ochrony storage/quota).
-- **PR-S6** (opcjonalnie, niski priorytet) — paginacja komentarzy;
-  dziś `GET /api/posts/[id]/comments` ma `.limit(200)` bez kursora.
-
-**Do zrobienia — pozostała Wave 2:**
-
-- **PR-V1** — `shadow-2xl` → `.ink-shadow` / `.ink-shadow-lg`
-  (2 miejsca: dropdown wyszukiwarki w `community/page.tsx`, menu
-  w `post-card.tsx`), `border-t border-line/60` → `.hairline`
-  w sekcji komentarzy `PostCard`.
-- **PR-V3** — wyciągnięcie `PostCardsSkeleton` z `loading-skeleton.tsx`
-  do `src/components/post-cards-skeleton.tsx` i użycie w
-  `PageSkeleton variant="feed"` oraz w `community/page.tsx` (usuwa
-  flash przy wejściu na `/community`); `PostCard` (placeholder obrazu)
-  `animate-pulse` → `.skeleton rounded-none`.
-
-**Do zrobienia — Wave 3 (deduplikacja):**
-
-- **PR-R1** — `src/lib/clipboard.ts` (`copyTextToClipboard`,
-  `fallbackCopy` przeniesione z `post-card.tsx`), użyte też
-  w `community/page.tsx` (`copyHandle`) i `u/[id]/page.tsx`
-  (`copyLink`).
-- **PR-R2** — `src/components/atoms/avatar.tsx` (5 miejsc: `PostCard`
-  ×2, community search, `friends-rail.tsx` jako `RailAvatar`,
-  `social-hub.tsx` jako `Avatar`). `ProfileIdentity` i `GroupAvatar`
-  zostają osobne (inny fallback / struktura).
-
-**Do zrobienia — Wave 4 (polish) i Wave 5 (opcjonalne):**
-
-- **PR-D1** — `variant="studio"` w `PageSkeleton` dla `/u/[id]`
-  (obecnie `variant="profile"`, który nie ma stat cards
-  i sekcji umiejętności — skeleton „przeskakuje").
-- **PR-D2** — `postCard.commentError` (klucz i18n + obsługa w
-  `submitComment()`); spinner w `/p/[id]` zamiast samego tekstu.
-- **PR-O1** — curated: `0023_curated.sql` (`posts.curated_at`,
-  `posts.curated_by` + indeks częściowy) + sekcja „Wybrane" nad
-  feedem w `community/page.tsx` + klucz `feed.curated` + akcja
-  „Podbij" w `/admin`.
-- **PR-O2** — `src/components/community/empty-state.tsx`
-  (`CommunityEmptyState`), użyte w 2 miejscach w `community/page.tsx`
-  (Obserwowani + Pusta tablica).
-- **PR-O3** — `StatBar` bez `box-shadow` (glow jest sygnaturą
-  generatorów UI — `status-badge.tsx` celowo go nie ma).
-
-**PR-REL — release:** podbicie `VERSION` w `nav.tsx` **i**
-`season-stamp.tsx` z `1.3` na `1.4` (musi się zgadzać w obu plikach);
-`package.json` `version` z `0.1.0` na `0.2.0`. Robimy to **po**
-Wave 0–2, przed publicznym release. Wave 3–5 → `v1.4.1` (bez
-podbicia `VERSION` w UI).
+- PR-S6 (opcjonalnie) — paginacja komentarzy (`.limit(200)` bez kursora).
+- Wave 3: PR-R1 (`src/lib/clipboard.ts`), PR-R2 (atom `<Avatar>`).
+- Wave 4/5: PR-D1 (`variant="studio"` skeletonu dla `/u/[id]`), PR-D2
+  (`postCard.commentError`, spinner w `/p/[id]`), PR-O2
+  (`CommunityEmptyState`), PR-O3 (`StatBar` bez `box-shadow`).
+- PR-REL: `VERSION` `1.3` → `1.4` w `nav.tsx` (`'1.3v'`) **i**
+  `season-stamp.tsx` (`'1.3'`), `package.json` `0.1.0` → `0.2.0`.
+  Warunki z Wave 0–2 są spełnione.
+- Panel Supabase: włączyć „Leaked password protection” (Auth → Password
+  security) — nie da się przez API.
 
 **Migracje — stan faktyczny:**
 
-- Zaaplikowane: `…` do `0022` (follows), `0024_reports.sql`
-  (PR-S2), `0025_follows_ban.sql` (PR-S5).
-- **Następna wolna: `0026`.** Planowana w v1.2 jako
-  `0026_mentor_scores_key.sql` (backfill `mentor_scores` o `key`;
-  w v1.1 niepotrzebne — fix przez `skillKeyFromLabel` działa bez
-  migracji). PR-O1 w v1.2 dostaje `0023_curated.sql` — **uwaga: numer
-  wolny w numeracji, ale nieużywany w v1.1**, więc przy implementacji
-  curated trzeba podnieść do `0026` / `0027`, żeby nie kolidowało
-  z kolejnością rzeczywistą.
-
-**Kryteria „gotowe do produkcji":**
-
-1. Wave 0 (PR-S1, PR-S2, PR-S5, PR-S7) — ✅ zmergowane.
-2. Wave 1 (PR-S3, PR-S4) — ⏳ do zrobienia.
-3. Wave 2 (PR-V1, PR-V2, PR-V3) — częściowo (PR-V2 ✅).
-4. `VERSION = '1.4'` w `nav.tsx` i `season-stamp.tsx`.
-5. `package.json` `version` = `0.2.0`.
-
-**Następny krok, gdy wracamy do implementacji:** wybierz jeden z
-PR-S3 / PR-S4 / PR-V1 / PR-V3 / PR-R1. Rekomendacja z roadmapy:
-najpierw PR-S3 (zamyka brak rate-limitu na postach), potem PR-V1
-(2 linie, ciche `<shadow-2xl>` do usunięcia), PR-V3 (flash przy
-wejściu na `/community`).
+- Od `0025` aplikowane przez Supabase MCP `apply_migration` — zapisane
+  w `supabase_migrations.schema_migrations` (0025–0029, 0031, 0032).
+  Wcześniejsze szły ręcznie przez SQL Editor (brak zapisu w bazie).
+- Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
+  `drawing_sessions` — historyczne, nie przenumerowujemy.
+- **Następna wolna: `0033`.**
