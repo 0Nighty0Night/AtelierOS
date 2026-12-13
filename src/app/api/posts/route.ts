@@ -12,7 +12,7 @@ import { bannedResponseIfBanned } from '@/lib/ban-check';
 export const runtime = 'nodejs';
 
 const POST_COLUMNS =
-  'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at';
+  'id, user_id, caption, image_data, skills_before, skills_after, mentor_header, mentor_scores, created_at, curated_at';
 
 interface AuthorRow {
   display_name: string | null;

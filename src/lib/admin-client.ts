@@ -54,11 +54,19 @@ export interface AdminReportedPost {
   last_at: string;
 }
 
+/** Post wyróżniony w pasku „Wybrane" nad feedem. */
+export interface AdminCuratedPost {
+  id: string;
+  caption: string | null;
+  curated_at: string;
+}
+
 export interface AdminOverview {
   banned: AdminOverviewBanned[];
   stats: AdminOverviewStats;
   search: AdminSearchResult[];
   reports: AdminReportedPost[];
+  curated: AdminCuratedPost[];
 }
 
 /**
@@ -127,6 +135,13 @@ export function adminDeletePost(
   postId: string
 ): Promise<AdminActionResult> {
   return postJson('/api/admin/delete-post', { postId });
+}
+
+export function setPostCurated(
+  postId: string,
+  curated: boolean
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/curate', { postId, curated });
 }
 
 export function dismissReports(

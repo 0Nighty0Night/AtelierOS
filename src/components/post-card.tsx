@@ -13,6 +13,7 @@ import {
   MoreHorizontal,
   Send,
   Share2,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { PostRecord, deletePost, timeAgo } from '@/lib/community-client';
@@ -23,6 +24,7 @@ import {
   togglePostLike,
 } from '@/lib/social-client';
 import { submitReport } from '@/lib/reports-client';
+import { setPostCurated } from '@/lib/admin-client';
 import { useSession } from '@/components/session-provider';
 import { AdminBadge, BannedBadge } from '@/components/admin-badge';
 import { ScoreBars } from '@/components/score-bars';
@@ -96,7 +98,7 @@ export function PostCard({
   onDeleted?: (id: string) => void;
 }) {
   const { t, language } = useI18n();
-  const { user } = useSession();
+  const { user, isAdmin } = useSession();
 
   const [liked, setLiked] = useState(post.liked_by_me ?? false);
   const [likeCount, setLikeCount] = useState(post.like_count ?? 0);
@@ -119,6 +121,7 @@ export function PostCard({
   );
   const [reviewOpen, setReviewOpen] = useState(variant === 'detail');
   const [heartPop, setHeartPop] = useState(false);
+  const [curated, setCurated] = useState(!!post.curated_at);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -262,6 +265,17 @@ export function PostCard({
     }
   }
 
+  async function handleCurate() {
+    setMenuOpen(false);
+    const next = !curated;
+    setCurated(next);
+    const result = await setPostCurated(post.id, next);
+    if (!result.ok) {
+      setCurated(!next);
+      window.alert(t('postCard.curateError'));
+    }
+  }
+
   async function handleDelete() {
     if (!confirm(t('postCard.confirmDelete'))) return;
     setMenuOpen(false);
@@ -317,6 +331,9 @@ export function PostCard({
             </div>
             <p className="font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
               {timeAgo(post.created_at, language)}
+              {curated && (
+                <span className="text-primary"> · {t('feed.curated')}</span>
+              )}
             </p>
           </div>
         </Link>
@@ -362,6 +379,16 @@ export function PostCard({
                 >
                   <Flag size={13} strokeWidth={1.75} />
                   {t('postCard.reportWork')}
+                </button>
+              )}
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={handleCurate}
+                  className="flex w-full items-center gap-2 border-t border-line/60 px-3 py-2.5 text-left text-xs text-ink transition hover:bg-surface-2"
+                >
+                  <Sparkles size={13} strokeWidth={1.75} />
+                  {curated ? t('postCard.uncurate') : t('postCard.curate')}
                 </button>
               )}
               {isOwner && (

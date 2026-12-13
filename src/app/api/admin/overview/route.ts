@@ -123,6 +123,17 @@ export async function GET(req: NextRequest) {
     }
     const reports = [...reportsByPost.values()];
 
+    const curatedRes = await admin
+      .from(POSTS_TABLE)
+      .select('id, caption, curated_at')
+      .not('curated_at', 'is', null)
+      .order('curated_at', { ascending: false })
+      .limit(50);
+
+    if (curatedRes.error) {
+      logServerError('api/admin/overview:curated', curatedRes.error);
+    }
+
     // Wyszukiwarka: tylko `display_name` (kolumna istnieje od 0001,
     // więc działa w każdej migracyjnej konfiguracji).
     let search: unknown[] = [];
@@ -159,6 +170,7 @@ export async function GET(req: NextRequest) {
       },
       search,
       reports,
+      curated: curatedRes.data ?? [],
     });
   } catch (e) {
     logServerError('api/admin/overview:GET', e);

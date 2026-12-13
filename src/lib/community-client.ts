@@ -42,6 +42,8 @@ export interface PostRecord {
   author: PostAuthor;
   skills_before?: Skill[] | null;
   skills_after?: Skill[] | null;
+  /** Ustawione, gdy admin podbił post do „Wybranych” (0029_curated.sql). */
+  curated_at?: string | null;
 }
 
 export interface SkillDelta {
@@ -129,12 +131,13 @@ interface RawPost {
   mentor_scores: MentorScore[] | null;
   skills_before?: Skill[] | null;
   skills_after?: Skill[] | null;
+  curated_at?: string | null;
 }
 
 /** Pola `posts` potrzebne w każdym widoku (feed / profil / stats). */
 const POST_FIELDS =
   'id, user_id, caption, image_data, created_at, ' +
-  'mentor_header, mentor_scores, skills_before, skills_after';
+  'mentor_header, mentor_scores, skills_before, skills_after, curated_at';
 
 /**
  * Pełny `select` profilu publicznego. Jeśli któraś migracja nie została
@@ -557,6 +560,33 @@ export async function loadFeed(
  * Własne ID konta (migracja 0012). Brak sesji / brak migracji / offline
  * → `null`; chip z ID po prostu się nie renderuje.
  */
+/**
+ * Posty podbite przez redakcję (pasek „Wybrane” nad feedem), od najświeżej
+ * podbitych. Błąd = pusta lista: pasek to dodatek, feed ma działać bez niego.
+ */
+export async function loadCuratedPosts(limit = 6): Promise<PostRecord[]> {
+  try {
+    const supabase = createClient();
+    const [{ data: auth }, { data, error }] = await Promise.all([
+      supabase.auth.getUser(),
+      supabase
+        .from('posts')
+        .select(POST_FIELDS)
+        .not('curated_at', 'is', null)
+        .order('curated_at', { ascending: false })
+        .limit(limit),
+    ]);
+    if (error || !data) return [];
+    return enrichPosts(
+      supabase,
+      auth.user?.id ?? null,
+      data as unknown as RawPost[]
+    );
+  } catch {
+    return [];
+  }
+}
+
 export async function loadMyHandle(): Promise<string | null> {
   try {
     const supabase = createClient();

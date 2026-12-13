@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PostCard } from '@/components/post-card';
 import { PostCardsSkeleton } from '@/components/post-cards-skeleton';
+import { CuratedStrip } from '@/components/curated-strip';
 import { useSession } from '@/components/session-provider';
 import {
   FeedSort,
@@ -347,6 +348,8 @@ export default function CommunityPage() {
           )}
         </div>
       )}
+
+      {sort !== 'following' && <CuratedStrip />}
 
       {feedError ? (
         <div className="rounded-3xl border border-accent/40 bg-accent/10 p-5 text-sm leading-relaxed text-ink">

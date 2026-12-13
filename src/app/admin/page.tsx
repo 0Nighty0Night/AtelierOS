@@ -11,6 +11,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trophy,
   UserCheck,
   Users,
@@ -22,11 +23,13 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   AdminOverviewBanned,
   AdminOverviewStats,
+  AdminCuratedPost,
   AdminReportedPost,
   AdminSearchResult,
   adminDeletePost,
   banUser,
   dismissReports,
+  setPostCurated,
   loadAdminOverview,
   setUserAdmin,
   unbanUser,
@@ -70,6 +73,7 @@ export default function AdminPage() {
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [banned, setBanned] = useState<AdminOverviewBanned[]>([]);
   const [reports, setReports] = useState<AdminReportedPost[]>([]);
+  const [curated, setCurated] = useState<AdminCuratedPost[]>([]);
   const [search, setSearch] = useState<AdminSearchResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -107,6 +111,7 @@ export default function AdminPage() {
     setStats(data.stats ?? null);
     setBanned(data.banned ?? []);
     setReports(data.reports ?? []);
+    setCurated(data.curated ?? []);
     if (q.length >= 2) setSearch(data.search ?? []);
     return true;
   }, [query]);
@@ -126,6 +131,7 @@ export default function AdminPage() {
         setStats(data.stats ?? null);
         setBanned(data.banned ?? []);
         setReports(data.reports ?? []);
+        setCurated(data.curated ?? []);
       }
       setLoading(false);
     });
@@ -236,6 +242,18 @@ export default function AdminPage() {
         kind: 'ok',
         text: t(action === 'delete' ? 'admin.reportDeleted' : 'admin.reportDismissed'),
       });
+      await reload();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
+    }
+  }
+
+  async function doUncurate(postId: string): Promise<void> {
+    setBusy(`curate:${postId}`);
+    const res = await setPostCurated(postId, false);
+    setBusy(null);
+    if (res.ok) {
+      setToast({ kind: 'ok', text: t('admin.uncurateSuccess') });
       await reload();
     } else {
       setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
@@ -757,6 +775,53 @@ export default function AdminPage() {
                       {t('admin.deletePost')}
                     </button>
                   </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- Wybrane prace (PR-O1) ---- */}
+      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Sparkles size={16} className="text-primary" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('admin.curatedTitle')}
+          </h2>
+        </div>
+        <p className="text-xs leading-relaxed text-ink-muted">
+          {t('admin.curatedDesc')}
+        </p>
+
+        {curated.length === 0 ? (
+          <p className="text-xs text-ink-muted">{t('admin.curatedEmpty')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {curated.map((c) => {
+              const isBusy = busy === `curate:${c.id}`;
+              return (
+                <li
+                  key={c.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface/70 p-3"
+                >
+                  <Link href={`/p/${c.id}`} className="group min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink group-hover:text-primary">
+                      {c.caption || t('admin.reportNoCaption')}
+                    </span>
+                    <span className="block font-mono text-[11px] text-ink-muted">
+                      {formatDate(c.curated_at)}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => doUncurate(c.id)}
+                    disabled={isBusy}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-[11px] text-ink-muted transition hover:text-ink disabled:opacity-40"
+                  >
+                    {isBusy && <Loader2 size={11} className="animate-spin" />}
+                    {t('postCard.uncurate')}
+                  </button>
                 </li>
               );
             })}
