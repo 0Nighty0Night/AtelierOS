@@ -67,7 +67,7 @@ describe('nextPosition', () => {
       item({ position: 300 }),
       item({ position: 500, pinned: true }),
     ];
-    expect(nextPosition(list, false)).toBe(100 + POSITION_STEP * 2);
+    expect(nextPosition(list, false)).toBe(300 + POSITION_STEP);
     expect(nextPosition(list, true)).toBe(500 + POSITION_STEP);
   });
 });

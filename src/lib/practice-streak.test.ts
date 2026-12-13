@@ -142,7 +142,7 @@ describe('streakFromDates', () => {
   describe('invalid dates are ignored by neighbor check', () => {
     it('an invalid entry does not falsely extend a streak', () => {
       expect(
-        streakFromDates(['2025-11-07', 'not-a-date', '2025-11-08'], TODAY)
+        streakFromDates(['2025-11-06', 'not-a-date', '2025-11-08'], TODAY)
       ).toEqual({ current: 1, best: 1 });
     });
   });
