@@ -1247,6 +1247,13 @@ export const plDictionary: Dictionary = {
   'admin.curatedEmpty': 'Brak wyróżnionych prac.',
   'admin.curatedSuccess': 'Praca podbita',
   'admin.uncurateSuccess': 'Wyróżnienie zdjęte',
+  'admin.reportsTitle': 'Zgłoszenia',
+  'admin.reportsEmpty': 'Brak otwartych zgłoszeń.',
+  'admin.reportsCount': 'Zgłoszenia: {n}',
+  'admin.reportNoCaption': 'Post bez podpisu',
+  'admin.reportDismiss': 'Odrzuć',
+  'admin.reportDismissed': 'Zgłoszenia odrzucone',
+  'admin.reportDeleted': 'Post usunięty, zgłoszenia zamknięte',
 
   // ---- Badges ----
   'badge.admin': 'Admin',

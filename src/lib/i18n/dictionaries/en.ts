@@ -1248,6 +1248,13 @@ const en = {
   'admin.curatedEmpty': 'No featured works.',
   'admin.curatedSuccess': 'Work featured',
   'admin.uncurateSuccess': 'Feature removed',
+  'admin.reportsTitle': 'Reports',
+  'admin.reportsEmpty': 'No open reports.',
+  'admin.reportsCount': 'Reports: {n}',
+  'admin.reportNoCaption': 'Post without a caption',
+  'admin.reportDismiss': 'Dismiss',
+  'admin.reportDismissed': 'Reports dismissed',
+  'admin.reportDeleted': 'Post deleted, reports closed',
 
   // ---- Badges ----
   'badge.admin': 'Admin',

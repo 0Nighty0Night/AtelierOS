@@ -80,6 +80,49 @@ export async function GET(req: NextRequest) {
       logServerError('api/admin/overview:challenges', challengesCount.error);
     }
 
+    // Otwarte zgłoszenia (PR-S2), zgrupowane po poście — admin decyduje
+    // raz per post (usuń post albo odrzuć wszystkie zgłoszenia naraz).
+    const reportsRes = await admin
+      .from('reports')
+      .select('post_id, reason, created_at, post:posts(caption, user_id)')
+      .eq('status', 'open')
+      .order('created_at', { ascending: false })
+      .limit(200);
+
+    if (reportsRes.error) {
+      logServerError('api/admin/overview:reports', reportsRes.error);
+    }
+
+    const reportsByPost = new Map<
+      string,
+      {
+        post_id: string;
+        caption: string | null;
+        author_id: string | null;
+        count: number;
+        reasons: string[];
+        last_at: string;
+      }
+    >();
+    for (const r of reportsRes.data ?? []) {
+      const post = (Array.isArray(r.post) ? r.post[0] : r.post) as {
+        caption: string | null;
+        user_id: string;
+      } | null;
+      const entry = reportsByPost.get(r.post_id) ?? {
+        post_id: r.post_id as string,
+        caption: post?.caption ?? null,
+        author_id: post?.user_id ?? null,
+        count: 0,
+        reasons: [],
+        last_at: r.created_at as string,
+      };
+      entry.count += 1;
+      if (r.reason && entry.reasons.length < 3) entry.reasons.push(r.reason);
+      reportsByPost.set(r.post_id, entry);
+    }
+    const reports = [...reportsByPost.values()];
+
     // Wyszukiwarka: tylko `display_name` (kolumna istnieje od 0001,
     // więc działa w każdej migracyjnej konfiguracji).
     let search: unknown[] = [];
@@ -115,6 +158,7 @@ export async function GET(req: NextRequest) {
         activeChallenges: challengesCount.count ?? 0,
       },
       search,
+      reports,
     });
   } catch (e) {
     logServerError('api/admin/overview:GET', e);

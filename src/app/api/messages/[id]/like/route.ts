@@ -11,6 +11,7 @@ import {
 import { uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
+import { bannedResponseIfBanned } from '@/lib/ban-check';
 
 export const runtime = 'nodejs';
 
@@ -41,6 +42,10 @@ export async function POST(
   if (!user) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
+
+  // Zbanowany nie lajkuje / nie zaprasza — przed rate-limitem, jak w comments.
+  const banned = await bannedResponseIfBanned(createServiceClient(), user.id);
+  if (banned) return banned;
 
   const limitResult = checkRateLimit('likes', user.id);
   if (!limitResult.ok) {

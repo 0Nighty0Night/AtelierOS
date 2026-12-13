@@ -40,6 +40,7 @@ interface RateLimitsMap {
   thoughts: RateLimitRule;
   aiKeys: RateLimitRule;
   likes: RateLimitRule;
+  reports: RateLimitRule;
   /** `POST /api/auth/register` — keyed per IP. */
   authRegister: RateLimitRule;
   /** `POST /api/auth/resend-confirmation` — keyed per IP. */
@@ -90,6 +91,8 @@ export const RATE_LIMITS: RateLimitsMap = {
    * and only exists to stop scripted hammering.
    */
   likes: { policies: [{ windowMs: HOUR, max: 120 }] },
+  /** Zgłoszenia treści — jedno na post na osobę, więc 20/h to dużo. */
+  reports: { policies: [{ windowMs: HOUR, max: 20 }] },
   /** Account creation sends mail — the most expensive public action. */
   authRegister: { policies: [{ windowMs: AUTH_WINDOW, max: 5 }] },
   /** Resending a confirmation mail; one is normally enough. */

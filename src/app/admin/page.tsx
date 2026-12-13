@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   Ban,
   Feather,
+  Flag,
   Image as ImageIcon,
   Loader2,
   RefreshCw,
@@ -21,8 +22,11 @@ import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   AdminOverviewBanned,
   AdminOverviewStats,
+  AdminReportedPost,
   AdminSearchResult,
+  adminDeletePost,
   banUser,
+  dismissReports,
   loadAdminOverview,
   setUserAdmin,
   unbanUser,
@@ -65,6 +69,7 @@ export default function AdminPage() {
 
   const [stats, setStats] = useState<AdminOverviewStats | null>(null);
   const [banned, setBanned] = useState<AdminOverviewBanned[]>([]);
+  const [reports, setReports] = useState<AdminReportedPost[]>([]);
   const [search, setSearch] = useState<AdminSearchResult[]>([]);
   const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
@@ -101,6 +106,7 @@ export default function AdminPage() {
     if (!data) return false;
     setStats(data.stats ?? null);
     setBanned(data.banned ?? []);
+    setReports(data.reports ?? []);
     if (q.length >= 2) setSearch(data.search ?? []);
     return true;
   }, [query]);
@@ -119,6 +125,7 @@ export default function AdminPage() {
       if (data) {
         setStats(data.stats ?? null);
         setBanned(data.banned ?? []);
+        setReports(data.reports ?? []);
       }
       setLoading(false);
     });
@@ -205,6 +212,30 @@ export default function AdminPage() {
       setBanTarget(null);
       setBanReason('');
       setToast({ kind: 'ok', text: t('admin.banSuccess') });
+      await reload();
+    } else {
+      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
+    }
+  }
+
+  async function doReportAction(
+    postId: string,
+    action: 'delete' | 'dismiss'
+  ): Promise<void> {
+    if (action === 'delete' && !window.confirm(t('admin.deletePostConfirm'))) {
+      return;
+    }
+    setBusy(`report:${postId}`);
+    const res =
+      action === 'delete'
+        ? await adminDeletePost(postId)
+        : await dismissReports(postId);
+    setBusy(null);
+    if (res.ok) {
+      setToast({
+        kind: 'ok',
+        text: t(action === 'delete' ? 'admin.reportDeleted' : 'admin.reportDismissed'),
+      });
       await reload();
     } else {
       setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
@@ -669,6 +700,63 @@ export default function AdminPage() {
                       </button>
                     </div>
                   )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      {/* ---- Zgłoszenia treści (PR-S2) ---- */}
+      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+        <div className="flex items-center gap-2">
+          <Flag size={16} className="text-accent" strokeWidth={1.75} />
+          <h2 className="font-serif text-2xl text-ink">
+            {t('admin.reportsTitle')}
+          </h2>
+        </div>
+
+        {reports.length === 0 ? (
+          <p className="text-xs text-ink-muted">{t('admin.reportsEmpty')}</p>
+        ) : (
+          <ul className="space-y-2">
+            {reports.map((r) => {
+              const isBusy = busy === `report:${r.post_id}`;
+              return (
+                <li
+                  key={r.post_id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-line bg-surface/70 p-3"
+                >
+                  <Link href={`/p/${r.post_id}`} className="group min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink group-hover:text-primary">
+                      {r.caption || t('admin.reportNoCaption')}
+                    </span>
+                    <span className="block truncate font-mono text-[11px] text-ink-muted">
+                      {t('admin.reportsCount', { n: r.count })}
+                      {formatDate(r.last_at) && <span> · {formatDate(r.last_at)}</span>}
+                      {r.reasons.length > 0 && <span> · {r.reasons.join(' / ')}</span>}
+                    </span>
+                  </Link>
+
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => doReportAction(r.post_id, 'dismiss')}
+                      disabled={isBusy}
+                      className="rounded-full border border-line px-3 py-1.5 text-[11px] text-ink-muted transition hover:text-ink disabled:opacity-40"
+                    >
+                      {t('admin.reportDismiss')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => doReportAction(r.post_id, 'delete')}
+                      disabled={isBusy}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
+                    >
+                      {isBusy && <Loader2 size={11} className="animate-spin" />}
+                      {t('admin.deletePost')}
+                    </button>
+                  </div>
                 </li>
               );
             })}

@@ -44,10 +44,21 @@ export interface AdminSearchResult {
   is_banned: boolean;
 }
 
+/** Otwarte zgłoszenia jednego posta (zgrupowane po stronie serwera). */
+export interface AdminReportedPost {
+  post_id: string;
+  caption: string | null;
+  author_id: string | null;
+  count: number;
+  reasons: string[];
+  last_at: string;
+}
+
 export interface AdminOverview {
   banned: AdminOverviewBanned[];
   stats: AdminOverviewStats;
   search: AdminSearchResult[];
+  reports: AdminReportedPost[];
 }
 
 /**
@@ -116,6 +127,12 @@ export function adminDeletePost(
   postId: string
 ): Promise<AdminActionResult> {
   return postJson('/api/admin/delete-post', { postId });
+}
+
+export function dismissReports(
+  postId: string
+): Promise<AdminActionResult> {
+  return postJson('/api/admin/dismiss-reports', { postId });
 }
 
 export function deleteUserPosts(
