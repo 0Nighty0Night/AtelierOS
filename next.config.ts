@@ -49,9 +49,9 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Ikonki PNG generowane przez ImageResponse — IMMUTABLE, nie
-        // zmieniają się między deployami. Długi public cache.
-        source: '/icons/png/:path*',
+        // Ikony mają wersjonowane nazwy (`atelier-*`) — nowa wersja = nowa
+        // nazwa pliku, więc immutable jest bezpieczne.
+        source: '/icons/:path*',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
         ],
@@ -60,11 +60,6 @@ const nextConfig: NextConfig = {
         // Offline-fallback: krótki cache, żeby poprawki HTML dochodziły szybko.
         source: '/offline.html',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }],
-      },
-      {
-        // Ikony PWA (statyczne SVG): mogą leżeć w cache długo, mają stałe nazwy.
-        source: '/icons/icon.svg',
-        headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
     ];
   },

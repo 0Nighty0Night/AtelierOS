@@ -9,13 +9,13 @@
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v6';
+const VERSION = 'v7';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
 const OFFLINE_URL = '/offline.html';
 
-const PRECACHE_URLS = [OFFLINE_URL, '/icons/icon.svg'];
+const PRECACHE_URLS = [OFFLINE_URL, '/icons/atelier.svg'];
 
 /* ------------------------------ INSTALL ------------------------------ */
 
@@ -93,7 +93,7 @@ self.addEventListener('fetch', (event) => {
   // jego `Cache-Control: no-store` (route handler) albo statyczny plik
   // z `public/` działają tylko wtedy, gdy SW sam go nie buforuje.
   //
-  // Ikony PNG (`/icons/png/…`) generowane przez ImageResponse też
+  // Ikony PNG (`/icons/atelier-…`) też
   // puszczamy do sieci — ich cache obsługuje HTTP (nagłówek `immutable`).
   if (
     url.pathname.startsWith('/api/') ||
@@ -104,7 +104,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/manifest-pwa.json' ||
     url.pathname === '/manifest.json' ||
     url.pathname === '/manifest.webmanifest' ||
-    url.pathname.startsWith('/icons/png/')
+    url.pathname.startsWith('/icons/atelier-')
   ) {
     return;
   }

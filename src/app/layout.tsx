@@ -121,11 +121,11 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [
-        { url: '/icons/png/192', sizes: '192x192', type: 'image/png' },
-        { url: '/icons/png/512', sizes: '512x512', type: 'image/png' },
-        { url: '/icons/icon.svg', sizes: 'any', type: 'image/svg+xml' },
+        { url: '/icons/atelier.svg', sizes: 'any', type: 'image/svg+xml' },
+        { url: '/icons/atelier-192.png', sizes: '192x192', type: 'image/png' },
+        { url: '/icons/atelier-512.png', sizes: '512x512', type: 'image/png' },
       ],
-      apple: [{ url: '/icons/png/192', sizes: '192x192', type: 'image/png' }],
+      apple: [{ url: '/icons/atelier-apple-180.png', sizes: '180x180', type: 'image/png' }],
     },
     formatDetection: { telephone: false, email: false, address: false },
     openGraph: {
