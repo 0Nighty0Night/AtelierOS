@@ -252,6 +252,14 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 - PR-O1 „Wybrane” (`0029_curated.sql`, `/api/admin/curate`,
   `CuratedStrip` nad feedem, sekcja w `/admin`).
 - Backlog #32: motyw „Auto” (dzień Atelier / noc Midnight Ink).
+- Backlog #12: pieczątki ✦ ❦ ✍ (`0033_post_reactions.sql`,
+  `/api/posts/[id]/react`, `src/lib/reactions.ts`) — obok serduszka.
+- Backlog #21: karta pracy PNG („Pobierz kartę” w menu ⋯,
+  `src/lib/work-card-image.ts`).
+- Backlog #41: „Przygotuj zdjęcie” — obrót / kadr 1:1, 4:5 przy
+  załącznikach w czacie (`ImageEditor`, `src/lib/crop.ts`).
+- Pasek boczny: Ustawienia jako ostatni moduł (09); praktyka 06,
+  wyzwania 07, referencje 08.
 - Higiena: build z type-checkiem, działający lint, jeden manifest PWA
   (`public/manifest-app.json`).
 
@@ -271,8 +279,8 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 **Migracje — stan faktyczny:**
 
 - Od `0025` aplikowane przez Supabase MCP `apply_migration` — zapisane
-  w `supabase_migrations.schema_migrations` (0025–0029, 0031, 0032).
+  w `supabase_migrations.schema_migrations` (0025–0029, 0031–0033).
   Wcześniejsze szły ręcznie przez SQL Editor (brak zapisu w bazie).
 - Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
   `drawing_sessions` — historyczne, nie przenumerowujemy.
-- **Następna wolna: `0033`.**
+- **Następna wolna: `0034`.**
