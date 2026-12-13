@@ -106,7 +106,7 @@ export async function POST(req: Request) {
 
   const { data: item } = await admin
     .from('gallery_items')
-    .select('id')
+    .select('id, data_url')
     .eq('id', galleryItemId)
     .eq('user_id', user.id)
     .maybeSingle();
@@ -133,5 +133,16 @@ export async function POST(req: Request) {
     logServerError('api/community/works:POST', error);
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
+
+  // Praca z krytyki trafia też do feedu Społeczności jako zwykły post z linkiem „Oceń”.
+  // Błąd tu nie cofa pracy — zostaje w krytyce, tylko bez posta.
+  const { error: postError } = await admin.from('posts').insert({
+    user_id: user.id,
+    image_data: item.data_url,
+    caption: caption || null,
+    community_work_id: created.id,
+  });
+  if (postError) logServerError('api/community/works:POST:post', postError);
+
   return NextResponse.json({ id: created.id });
 }
