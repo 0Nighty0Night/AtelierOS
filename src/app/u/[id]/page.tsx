@@ -26,6 +26,7 @@ import { createClient } from '@/lib/supabase/client';
 import { CommunityAuthorScores } from '@/components/community/author-scores';
 import { useI18n } from '@/lib/i18n/context';
 import { ProfileIdentity } from '@/components/profile-identity';
+import { AtelierMark } from '@/components/atoms/atelier-mark';
 import { ThoughtCard } from '@/components/thought-card';
 import { StatBar } from '@/components/stat-bar';
 import {
@@ -501,6 +502,7 @@ export default function PublicProfilePage() {
         handle={profile.handle}
         headerRight={headerActions}
       />
+      <AtelierMark mode={ownerMode} />
 
       {toast && (
         <div

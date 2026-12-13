@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { StatBar } from '@/components/stat-bar';
 import { ProfileIdentity } from '@/components/profile-identity';
+import { AtelierMark } from '@/components/atoms/atelier-mark';
 import { ProfileCustomizer } from '@/components/profile-customizer';
 import { ThoughtEditor } from '@/components/thought-editor';
 import { getRank } from '@/lib/ranks';
@@ -285,6 +286,7 @@ export default function ProfilePage() {
           </div>
         }
       />
+      <AtelierMark mode={workspaceMode} />
 
       <ThoughtEditor />
 

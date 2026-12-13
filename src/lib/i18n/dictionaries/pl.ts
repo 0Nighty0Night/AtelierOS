@@ -1295,6 +1295,8 @@ export const plDictionary: Dictionary = {
   'workspace.saving': "Otwieram…",
   'workspace.error': "Nie udało się zapisać wyboru. Spróbuj ponownie.",
   'workspace.oneTime': "Wybierasz raz. Zmianę później załatwisz przez kontakt z zespołem Atelier OS.",
+  'profile.atelierMentor': 'atelier Mentor',
+  'profile.atelierCommunity': 'atelier Community',
   'status.community': "Wspólnota",
   'nav.critique': "Krytyka",
   'critique.module': "Moduł · 03",
