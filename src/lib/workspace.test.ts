@@ -15,6 +15,9 @@ describe('workspaceRedirect', () => {
   it('Community nie wejdzie do mentora, krytyka jest wspólna', () => {
     expect(workspaceRedirect('/chat', 'community')).toBe('/critique');
     expect(workspaceRedirect('/critique/abc', 'mentor')).toBeNull();
+    expect(workspaceRedirect('/critique/new', 'mentor')).toBe('/stats');
+    expect(visibleIn('/critique', 'mentor')).toBe(false);
+    expect(visibleIn('/critique/new', 'mentor')).toBe(false);
   });
 
   it('wspólne trasy i podobne prefiksy zostają', () => {

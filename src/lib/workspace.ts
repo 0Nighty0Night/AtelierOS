@@ -13,6 +13,13 @@ export const ONBOARDING_ATELIER_PATH = '/onboarding/atelier';
 const ONLY_IN: Record<WorkspaceMode, readonly string[]> = {
   mentor: ['/chat'],
   // Krytyka jest wspólna: Mentor też ogląda i ocenia prace Community.
+  // Zgłaszanie prac do oceny ludzi — tylko Community; Mentor oddaje prace mentorowi.
+  community: ['/critique/new'],
+};
+
+/** Pozycje nawigacji ukryte w wariancie (trasa nadal działa — Mentor ocenia prace z feedu). */
+const HIDDEN_IN_NAV: Record<WorkspaceMode, readonly string[]> = {
+  mentor: ['/critique'],
   community: [],
 };
 
@@ -46,5 +53,5 @@ export function workspaceRedirect(
 
 /** Czy pozycja nawigacji jest widoczna w danym wariancie. */
 export function visibleIn(href: string, mode: WorkspaceMode): boolean {
-  return workspaceRedirect(href, mode) === null;
+  return !HIDDEN_IN_NAV[mode].includes(href) && workspaceRedirect(href, mode) === null;
 }

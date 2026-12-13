@@ -8,6 +8,7 @@ import {
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { getWorkspaceMode } from '@/lib/workspace-server';
 import { escapeLikePattern } from '@/lib/like-escape';
 import {
   WORK_COLUMNS,
@@ -88,6 +89,11 @@ export async function POST(req: Request) {
   const admin = createServiceClient();
   const banned = await bannedResponseIfBanned(admin, user.id);
   if (banned) return banned;
+
+  // Mentor ocenia prace Community, ale własnych do oceny ludzi nie zgłasza.
+  if ((await getWorkspaceMode(admin, user.id)) !== 'community') {
+    return NextResponse.json({ error: 'Zgłaszanie prac do krytyki jest dostępne w atelier Community.' }, { status: 403 });
+  }
 
   const limit = checkRateLimit('communityWorks', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
