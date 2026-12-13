@@ -35,7 +35,7 @@ const VERSION = '1.3v';
  */
 export function Nav() {
   const path = usePathname();
-  const { user, signOut, isAdmin } = useSession();
+  const { user, signOut, isAdmin, workspaceMode } = useSession();
   const { t } = useI18n();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
 
@@ -115,6 +115,12 @@ export function Nav() {
                 <span className="ml-1 hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70 lg:inline">
                   ({VERSION})
                 </span>
+                {/* Plan §12.1: sufiks wariantu tylko od `lg` — budżet 360 px bez zmian. */}
+                {workspaceMode === 'community' && (
+                  <span className="hidden font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70 lg:inline">
+                    · COM
+                  </span>
+                )}
               </Link>
 
               <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">

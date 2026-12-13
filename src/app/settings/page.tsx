@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { useSession } from '@/components/session-provider';
+import { AtelierInfo, CritiquePreferences } from '@/components/community/critique-preferences';
 import {
   AUTO_DAY_THEME_ID,
   AUTO_NIGHT_THEME_ID,
@@ -81,7 +82,8 @@ const GROQ_MODELS = [
 export default function SettingsPage() {
   const { theme, themeId, themes, custom, setTheme, updateCustom } = useTheme();
   const { t } = useI18n();
-  const { isAdmin } = useSession();
+  const { isAdmin, workspaceMode } = useSession();
+  const community = workspaceMode === 'community';
 
   const [provider, setProvider] = useState<Provider>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
@@ -409,6 +411,8 @@ export default function SettingsPage() {
         </section>
       )}
 
+      <AtelierInfo />
+
       <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <Coffee size={16} className="text-primary" strokeWidth={1.75} />
@@ -431,6 +435,10 @@ export default function SettingsPage() {
         <p className="text-xs text-ink-muted">{t('language.hint')}</p>
       </section>
 
+      {/* Plan §10.2: w Community sekcji AI nie ma w drzewie Reacta (nie CSS). */}
+      {community ? (
+        <CritiquePreferences />
+      ) : (
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
@@ -668,7 +676,9 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+      )}
 
+      {!community && (
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">
           <Pencil size={16} className="text-primary" strokeWidth={1.75} />
@@ -727,6 +737,7 @@ export default function SettingsPage() {
           </>
         )}
       </section>
+      )}
 
       <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="flex items-center gap-2">

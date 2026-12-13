@@ -1,0 +1,49 @@
+/**
+ * Wariant konta (plan: docs/atelier-os-community-plan.md, Sektory 11–12).
+ * Czysta logika współdzielona przez AuthGate, nawigację i API.
+ */
+
+export type WorkspaceMode = 'mentor' | 'community';
+
+export const WORKSPACE_MODES: readonly WorkspaceMode[] = ['mentor', 'community'];
+
+export const ONBOARDING_ATELIER_PATH = '/onboarding/atelier';
+
+/** Trasy, które istnieją tylko w jednym wariancie. */
+const ONLY_IN: Record<WorkspaceMode, readonly string[]> = {
+  mentor: ['/chat'],
+  community: ['/critique'],
+};
+
+export function isWorkspaceMode(value: unknown): value is WorkspaceMode {
+  return value === 'mentor' || value === 'community';
+}
+
+function under(pathname: string, prefix: string): boolean {
+  return pathname === prefix || pathname.startsWith(`${prefix}/`);
+}
+
+/** Pierwszy ekran po wyborze / po wejściu na trasę drugiego wariantu. */
+export function workspaceHome(mode: WorkspaceMode): string {
+  return mode === 'community' ? '/critique' : '/stats';
+}
+
+/**
+ * Dokąd przekierować zalogowanego użytkownika, albo `null` — zostaje.
+ * `mode === null` → jeszcze nie wybrał atelier.
+ */
+export function workspaceRedirect(
+  pathname: string,
+  mode: WorkspaceMode | null
+): string | null {
+  const onOnboarding = under(pathname, ONBOARDING_ATELIER_PATH);
+  if (mode === null) return onOnboarding ? null : ONBOARDING_ATELIER_PATH;
+  if (onOnboarding) return workspaceHome(mode);
+  const other: WorkspaceMode = mode === 'mentor' ? 'community' : 'mentor';
+  return ONLY_IN[other].some((p) => under(pathname, p)) ? workspaceHome(mode) : null;
+}
+
+/** Czy pozycja nawigacji jest widoczna w danym wariancie. */
+export function visibleIn(href: string, mode: WorkspaceMode): boolean {
+  return workspaceRedirect(href, mode) === null;
+}

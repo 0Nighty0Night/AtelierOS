@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
+import { workspaceRedirect } from '@/lib/workspace';
 
 // UWAGA: ta lista MUSI być zsynchronizowana z `isPublic` w
 // src/lib/supabase/middleware.ts. Jeśli dodajesz tu nową ścieżkę, dodaj
@@ -31,7 +32,7 @@ const PUBLIC_PREFIXES = [
 const PUBLIC_EXACT = ['/'];
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useSession();
+  const { user, loading, workspaceMode } = useSession();
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
@@ -49,8 +50,18 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     router.replace(`/login?next=${encodeURIComponent(next)}`);
   }, [user, loading, isPublic, pathname, router]);
 
+  // Wariant konta (plan §11.3): ekran wyboru atelier i trasy tylko jednego
+  // wariantu. Ochrona po stronie klienta — middleware nie zna wariantu.
+  const redirectTo =
+    !isPublic && user && workspaceMode !== undefined && pathname
+      ? workspaceRedirect(pathname, workspaceMode)
+      : null;
+  useEffect(() => {
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
+
   if (isPublic) return <>{children}</>;
-  if (loading) {
+  if (loading || (user && workspaceMode === undefined) || redirectTo) {
     return (
       <div className="flex h-[60vh] items-center justify-center text-sm text-ink-muted">
         {t('authGate.loading')}

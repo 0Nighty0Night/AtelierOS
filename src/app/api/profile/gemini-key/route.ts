@@ -11,6 +11,7 @@ import {
 } from '@/lib/api-errors';
 import { aiKeySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { forbiddenIfCommunity } from '@/lib/workspace-server';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 
 export const runtime = 'nodejs';
@@ -75,6 +76,10 @@ export async function POST(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'Nie zalogowany' }, { status: 401 });
   }
+
+  // Wariant Community nie korzysta z AI (plan §10.1, §13).
+  const notForCommunity = await forbiddenIfCommunity(createServiceClient(), user.id);
+  if (notForCommunity) return notForCommunity;
 
   const limitResult = checkRateLimit('aiKeys', user.id);
   if (!limitResult.ok) {

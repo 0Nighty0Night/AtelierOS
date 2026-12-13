@@ -1,6 +1,7 @@
 'use client';
 
 import { useStatus } from '@/components/status-provider';
+import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { STATUS_COLORS } from '@/lib/status';
 import type { MentorStatus } from '@/lib/status';
@@ -14,9 +15,12 @@ const STATUS_LABEL_KEY: Record<MentorStatus, TranslationKey> = {
 
 export function StatusBadge() {
   const { status, hydrated } = useStatus();
+  const { workspaceMode } = useSession();
   const { t } = useI18n();
-  const color = STATUS_COLORS[status];
-  const label = t(STATUS_LABEL_KEY[status]);
+  // Community nie ma mentora — badge mówi o wspólnocie (plan §12.1).
+  const community = workspaceMode === 'community';
+  const color = community ? 'var(--c-primary)' : STATUS_COLORS[status];
+  const label = community ? t('status.community') : t(STATUS_LABEL_KEY[status]);
 
   return (
     /*
@@ -45,7 +49,7 @@ export function StatusBadge() {
           // najczęstszych sygnatur interfejsów generowanych automatycznie.
           // Pulsowanie zostaje: subtelnie sygnalizuje aktywność w trybie
           // online, a w standby/offline kropka jest statyczna i matowa.
-          animation: status === 'online' ? 'statusPulse 2s infinite' : 'none',
+          animation: !community && status === 'online' ? 'statusPulse 2s infinite' : 'none',
         }}
       />
       <span className="hidden font-mono text-[9px] uppercase tracking-[0.24em] text-ink-muted sm:inline">
@@ -55,7 +59,7 @@ export function StatusBadge() {
         className="whitespace-nowrap font-mono text-[9px] uppercase tracking-[0.14em] sm:text-[10px] sm:tracking-[0.22em]"
         style={{ color }}
       >
-        {hydrated ? label : '…'}
+        {community || hydrated ? label : '…'}
       </span>
       <span
         aria-hidden

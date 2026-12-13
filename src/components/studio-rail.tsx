@@ -9,6 +9,7 @@ import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { logDrawingSession } from '@/lib/sessions-client';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { visibleIn } from '@/lib/workspace';
 
 /**
  * Lewy panel „Pracownia" — GŁÓWNE centrum nawigacji aplikacji.
@@ -107,6 +108,8 @@ const MODULES: ReadonlyArray<{
   { href: '/stats', labelKey: 'nav.stats' },
   { href: '/community', labelKey: 'nav.community' },
   { href: '/chat', labelKey: 'nav.chat' },
+  // Wariant Community: krytyka rówieśnicza w miejscu mentora (ten sam numer 03).
+  { href: '/critique', labelKey: 'nav.critique' },
   { href: '/gallery', labelKey: 'nav.gallery' },
   { href: '/profile', labelKey: 'nav.profile' },
   // #5 z BACKLOG.md — dziennik praktyki.
@@ -129,6 +132,7 @@ const QUICK_ACTIONS: ReadonlyArray<{
   labelKey: TranslationKey;
 }> = [
   { href: '/chat', labelKey: 'stats.actionTask' },
+  { href: '/critique/new', labelKey: 'critique.share' },
   { href: '/community/new', labelKey: 'stats.actionAddWork' },
   { href: '/gallery', labelKey: 'stats.actionGallery' },
 ];
@@ -168,6 +172,10 @@ function StudioPanel({
 }) {
   const { t, language } = useI18n();
   const path = usePathname();
+  const mode = useSession().workspaceMode ?? 'mentor';
+  // Pozycje tylko jednego wariantu (plan §12.2) — numeracja liczy się po filtrze.
+  const modules = MODULES.filter((m) => visibleIn(m.href, mode));
+  const quickActions = QUICK_ACTIONS.filter((a) => visibleIn(a.href, mode));
   const [today, setToday] = useState<Date | null>(null);
 
   // Data liczona po stronie klienta — `new Date()` w SSR zamroziłoby dzień
@@ -237,7 +245,7 @@ function StudioPanel({
         </span>
         <nav aria-label={t('studioRail.modulesTitle')}>
           <ul className="mt-1.5 space-y-1">
-            {MODULES.map((m, index) => {
+            {modules.map((m, index) => {
               const active = path?.startsWith(m.href);
               // Numerał z pozycji w tablicy, nie z danych — patrz komentarz
               // przy `MODULES` (likwiduje dziurę „06 → 08").
@@ -314,7 +322,7 @@ function StudioPanel({
           {t('stats.quickActions')}
         </span>
         <ul className="mt-1.5 space-y-1">
-          {QUICK_ACTIONS.map((a) => (
+          {quickActions.map((a) => (
             <li key={a.href}>
               <Link
                 href={a.href}
@@ -439,13 +447,15 @@ function StudioPanel({
 
         {/* --- Nota mentora ---------------------------------------------- */}
         <div className="mt-4">
-          <span className="plate-label">{t('home.mentorEyebrow')}</span>
+          <span className="plate-label">
+            {t(mode === 'community' ? 'critique.manifestEyebrow' : 'home.mentorEyebrow')}
+          </span>
           <blockquote className="mt-2 border-l-2 border-primary/40 pl-2.5">
             <p className="font-serif text-[15px] italic leading-snug text-ink/90">
-              {t('home.mentorQuote')}
+              {t(mode === 'community' ? 'critique.manifestQuote' : 'home.mentorQuote')}
             </p>
             <footer className="mt-1.5 font-mono text-[10px] uppercase tracking-[0.16em] text-ink-muted/80">
-              {t('home.mentorAttribution')}
+              {t(mode === 'community' ? 'critique.manifestAttribution' : 'home.mentorAttribution')}
             </footer>
           </blockquote>
         </div>

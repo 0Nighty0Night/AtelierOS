@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
+import { isWorkspaceMode, type WorkspaceMode } from '@/lib/workspace';
 
 const PENDING_KEY = 'atelier-os:pending-gemini-key';
 
@@ -18,6 +19,8 @@ interface SessionContextValue {
   loading: boolean;
   isAdmin: boolean;
   isBanned: boolean;
+  /** `undefined` — jeszcze się wczytuje; `null` — nie wybrał atelier. */
+  workspaceMode: WorkspaceMode | null | undefined;
   signOut: () => Promise<void>;
   refreshModeration: () => Promise<void>;
 }
@@ -29,6 +32,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isBanned, setIsBanned] = useState(false);
+  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode | null | undefined>(undefined);
 
   /**
    * Czyta flagi moderacji z profilu. Odporne na brak migracji 0014:
@@ -39,25 +43,32 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     if (!uid) {
       setIsAdmin(false);
       setIsBanned(false);
+      setWorkspaceMode(undefined);
       return;
     }
     try {
       const supabase = createClient();
       const { data, error } = await supabase
         .from('profiles')
-        .select('is_admin, is_banned')
+        .select('is_admin, is_banned, workspace_mode')
         .eq('id', uid)
         .maybeSingle();
-      if (error || !data) {
+      if (error) {
+        // Błąd odczytu (sieć, stara baza) — zachowujemy się jak przed
+        // podziałem na warianty, zamiast wyrzucać na ekran wyboru.
         setIsAdmin(false);
         setIsBanned(false);
+        setWorkspaceMode('mentor');
         return;
       }
-      setIsAdmin(data.is_admin === true);
-      setIsBanned(data.is_banned === true);
+      setIsAdmin(data?.is_admin === true);
+      setIsBanned(data?.is_banned === true);
+      // Brak wiersza = nowe konto, które jeszcze nie wybrało atelier.
+      setWorkspaceMode(isWorkspaceMode(data?.workspace_mode) ? data.workspace_mode : null);
     } catch {
       setIsAdmin(false);
       setIsBanned(false);
+      setWorkspaceMode('mentor');
     }
   }, []);
 
@@ -119,8 +130,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [loadModerationFlags, user?.id]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ user, loading, isAdmin, isBanned, signOut, refreshModeration }),
-    [user, loading, isAdmin, isBanned, signOut, refreshModeration]
+    () => ({ user, loading, isAdmin, isBanned, workspaceMode, signOut, refreshModeration }),
+    [user, loading, isAdmin, isBanned, workspaceMode, signOut, refreshModeration]
   );
 
   return (

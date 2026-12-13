@@ -2,7 +2,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT } from '@/lib/defaults';
 import { ChatMessage, Skill } from '@/lib/types';
-import { createServerSupabaseClient } from '@/lib/supabase/server';
+import {
+  createServerSupabaseClient,
+  createServiceClient,
+} from '@/lib/supabase/server';
 import {
   loadServerProfile,
   drawingPromptFor,
@@ -19,6 +22,7 @@ import {
 } from '@/lib/api-errors';
 import { chatRequestSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { forbiddenIfCommunity } from '@/lib/workspace-server';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { getServerLanguage } from '@/lib/i18n/server';
 import type { Language } from '@/lib/i18n/types';
@@ -396,6 +400,10 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
     }
+
+    // Wariant Community nie korzysta z AI (plan §10.1, §13).
+    const notForCommunity = await forbiddenIfCommunity(createServiceClient(), user.id);
+    if (notForCommunity) return notForCommunity;
 
     const limitResult = checkRateLimit('chat', user.id);
     if (!limitResult.ok) {

@@ -11,10 +11,13 @@ import {
 import { createPost, getLastPostSkills } from '@/lib/community-client';
 import { loadSkillsFromDb } from '@/lib/profile-client';
 import { useI18n } from '@/lib/i18n/context';
+import { useSession } from '@/components/session-provider';
 
 export default function NewPostPage() {
   const router = useRouter();
   const { t } = useI18n();
+  // Plan §16.4: w Community post nie niesie danych mentora.
+  const community = useSession().workspaceMode === 'community';
   const [picked, setPicked] = useState<GallerySelection | null>(null);
   const [caption, setCaption] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -36,8 +39,8 @@ export default function NewPostPage() {
       await createPost({
         caption: caption.trim(),
         imageDataUrl: picked.dataUrl,
-        mentorHeader: picked.mentorHeader,
-        mentorScores: picked.mentorScores,
+        mentorHeader: community ? null : picked.mentorHeader,
+        mentorScores: community ? null : picked.mentorScores,
         skillsBefore: before,
         skillsAfter: after,
       });
