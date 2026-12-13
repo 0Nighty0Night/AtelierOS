@@ -28,6 +28,24 @@ export const DEFAULT_THEME_ID = 'atelier';
 export const CUSTOM_THEME_ID = 'custom';
 
 /*
+ * Motyw „auto" (backlog #32): w dzień papier, wieczorem atrament. Noc to
+ * istniejący „Midnight Ink" (atrament żelazowy + ochra) — dokładnie
+ * „nocna kreślarnia z sepią", więc nie dublujemy prawie identycznej palety.
+ * Granice godzin są tu jedynym źródłem prawdy (używa ich też `themeScript`).
+ */
+export const AUTO_THEME_ID = 'auto';
+export const AUTO_DAY_THEME_ID = 'atelier';
+export const AUTO_NIGHT_THEME_ID = 'midnight';
+export const AUTO_DAY_START_HOUR = 6;
+export const AUTO_NIGHT_START_HOUR = 20;
+
+export function resolveAutoThemeId(hour: number): string {
+  return hour >= AUTO_DAY_START_HOUR && hour < AUTO_NIGHT_START_HOUR
+    ? AUTO_DAY_THEME_ID
+    : AUTO_NIGHT_THEME_ID;
+}
+
+/*
  * Palety motywów — świadomie „malarskie", nie „systemowe".
  *
  * Założenia art-direction (do trzymania przy każdej przyszłej zmianie):
@@ -187,6 +205,7 @@ export function saveCustomTheme(c: CustomThemeStored): void {
 
 export function getTheme(id: string | null | undefined): ThemePreset {
   if (id === CUSTOM_THEME_ID) return customToPreset(loadCustomTheme());
+  if (id === AUTO_THEME_ID) id = resolveAutoThemeId(new Date().getHours());
   return THEMES.find((t) => t.id === id) ?? THEMES[0];
 }
 

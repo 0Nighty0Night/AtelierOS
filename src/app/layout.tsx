@@ -13,6 +13,11 @@ import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
 import {
+  AUTO_DAY_START_HOUR,
+  AUTO_DAY_THEME_ID,
+  AUTO_NIGHT_START_HOUR,
+  AUTO_NIGHT_THEME_ID,
+  AUTO_THEME_ID,
   CUSTOM_THEME_ID,
   CUSTOM_TOKENS_KEY,
   DEFAULT_THEME_ID,
@@ -33,7 +38,7 @@ const cormorant = Cormorant_Garamond({
 
 const themeScript = `(function(){try{var T=${JSON.stringify(
   THEME_TOKENS
-)};var s=localStorage.getItem('${THEME_STORAGE_KEY}');var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
+)};var s=localStorage.getItem('${THEME_STORAGE_KEY}');if(s==='${AUTO_THEME_ID}'){var h=new Date().getHours();s=(h>=${AUTO_DAY_START_HOUR}&&h<${AUTO_NIGHT_START_HOUR})?'${AUTO_DAY_THEME_ID}':'${AUTO_NIGHT_THEME_ID}';}var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
 
 /**
  * Bazowy URL aplikacji — potrzebny, żeby OG/Twitter mogły rozwiązać

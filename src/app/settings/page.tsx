@@ -18,7 +18,25 @@ import {
 } from 'lucide-react';
 import { useTheme } from '@/components/theme-provider';
 import { useSession } from '@/components/session-provider';
-import { CUSTOM_THEME_ID, ThemeMode } from '@/lib/themes';
+import {
+  AUTO_DAY_THEME_ID,
+  AUTO_NIGHT_THEME_ID,
+  AUTO_THEME_ID,
+  CUSTOM_THEME_ID,
+  THEMES,
+  ThemeMode,
+  ThemePreset,
+} from '@/lib/themes';
+
+// Karta „Auto” w siatce motywów: kolory z motywu dziennego i nocnego.
+const AUTO_PRESET: ThemePreset = {
+  id: AUTO_THEME_ID,
+  name: 'Auto',
+  description: '',
+  mode: 'light',
+  primary: THEMES.find((t) => t.id === AUTO_DAY_THEME_ID)!.primary,
+  accent: THEMES.find((t) => t.id === AUTO_NIGHT_THEME_ID)!.primary,
+};
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { LanguageSwitcher } from '@/components/language-switcher';
@@ -61,7 +79,7 @@ const GROQ_MODELS = [
 ];
 
 export default function SettingsPage() {
-  const { theme, themes, custom, setTheme, updateCustom } = useTheme();
+  const { theme, themeId, themes, custom, setTheme, updateCustom } = useTheme();
   const { t } = useI18n();
   const { isAdmin } = useSession();
 
@@ -718,12 +736,14 @@ export default function SettingsPage() {
         <p className="text-sm text-ink-muted">{t('settings.themeDesc')}</p>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          {themes.map((th) => {
-            const active = th.id === theme.id;
-            const modeLabel =
-              th.mode === 'dark'
-                ? t('settings.themeModeDark')
-                : t('settings.themeModeLight');
+          {[AUTO_PRESET, ...themes].map((th) => {
+            const isAuto = th.id === AUTO_THEME_ID;
+            const active = th.id === themeId;
+            const modeLabel = isAuto
+              ? t('settings.themeModeAuto')
+              : th.mode === 'dark'
+              ? t('settings.themeModeDark')
+              : t('settings.themeModeLight');
             const name = t(`theme.${th.id}.name` as TranslationKey);
             const description = t(
               `theme.${th.id}.description` as TranslationKey
@@ -776,7 +796,11 @@ export default function SettingsPage() {
                   <span
                     className="h-6 w-6 rounded-full ring-1 ring-black/10"
                     style={{
-                      background: th.mode === 'dark' ? '#0d0c0b' : '#f4efe5',
+                      background: isAuto
+                        ? 'linear-gradient(135deg, #f4efe5 50%, #0d0c0b 50%)'
+                        : th.mode === 'dark'
+                        ? '#0d0c0b'
+                        : '#f4efe5',
                     }}
                   />
                 </div>

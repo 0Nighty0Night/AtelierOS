@@ -249,6 +249,7 @@ export const plDictionary: Dictionary = {
     'Motyw steruje jasnością interfejsu, kolorem wiodącym (tint tła i tekstu) oraz gradientem pasków i akcentów. Zapisuje się na Twoim koncie.',
   'settings.themeModeDark': 'ciemny',
   'settings.themeModeLight': 'jasny',
+  'settings.themeModeAuto': 'dzień / noc',
   'settings.customTheme': 'Własny motyw',
   'settings.customThemeActive': 'aktywny',
   'settings.primaryColor': 'Kolor główny',
@@ -1058,6 +1059,8 @@ export const plDictionary: Dictionary = {
   // `src/lib/themes.ts`. Komentarze art-direction w tamtym pliku to
   // źródło prawdy — zmiana palety bez zmiany tych stringów to cichy
   // regres UX (opis reklamuje kolor, którego już nie ma w pickerze).
+  'theme.auto.name': 'Auto',
+  'theme.auto.description': 'w dzień papier, po 20:00 atrament',
   'theme.atelier.name': 'Atelier',
   'theme.atelier.description': 'sepia i rdza na ciepłym papierze',
   'theme.midnight.name': 'Midnight Ink',

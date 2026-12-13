@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import {
+  AUTO_THEME_ID,
   CUSTOM_THEME_ID,
   CustomThemeStored,
   DEFAULT_CUSTOM_THEME,
@@ -19,13 +20,17 @@ import {
   applyTheme,
   customToPreset,
   loadCustomTheme,
+  resolveAutoThemeId,
   saveCustomTheme,
 } from '@/lib/themes';
 import { useSession } from '@/components/session-provider';
 import { createClient } from '@/lib/supabase/client';
 
 interface ThemeContextValue {
+  /** Motyw faktycznie nałożony na stronę (dla „auto" — dzienny albo nocny). */
   theme: ThemePreset;
+  /** To, co wybrał użytkownik: id presetu, `custom` albo `auto`. */
+  themeId: string;
   themes: ThemePreset[];
   custom: CustomThemeStored;
   setTheme: (id: string) => void;
@@ -38,6 +43,19 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const { user } = useSession();
   const [themeId, setThemeId] = useState<string>(DEFAULT_THEME_ID);
   const [custom, setCustom] = useState<CustomThemeStored>(DEFAULT_CUSTOM_THEME);
+  // Pora dnia dla motywu „auto”; odświeżana co minutę, żeby o 6:00 i 20:00
+  // motyw zmienił się bez przeładowania strony.
+  const [autoThemeId, setAutoThemeId] = useState(() =>
+    resolveAutoThemeId(new Date().getHours())
+  );
+
+  useEffect(() => {
+    if (themeId !== AUTO_THEME_ID) return;
+    const tick = () => setAutoThemeId(resolveAutoThemeId(new Date().getHours()));
+    tick();
+    const timer = setInterval(tick, 60_000);
+    return () => clearInterval(timer);
+  }, [themeId]);
 
   useEffect(() => {
     const stored = localStorage.getItem(THEME_STORAGE_KEY);
@@ -69,8 +87,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   const theme = useMemo<ThemePreset>(() => {
     if (themeId === CUSTOM_THEME_ID) return customToPreset(custom);
-    return THEMES.find((t) => t.id === themeId) ?? THEMES[0];
-  }, [themeId, custom]);
+    const id = themeId === AUTO_THEME_ID ? autoThemeId : themeId;
+    return THEMES.find((t) => t.id === id) ?? THEMES[0];
+  }, [themeId, custom, autoThemeId]);
 
   useEffect(() => {
     applyTheme(theme);
@@ -113,8 +132,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   );
 
   const value = useMemo<ThemeContextValue>(
-    () => ({ theme, themes: THEMES, custom, setTheme, updateCustom }),
-    [theme, custom, setTheme, updateCustom]
+    () => ({ theme, themeId, themes: THEMES, custom, setTheme, updateCustom }),
+    [theme, themeId, custom, setTheme, updateCustom]
   );
 
   return (
