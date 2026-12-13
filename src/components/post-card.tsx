@@ -22,9 +22,17 @@ import {
   addPostComment,
   loadPostComments,
   togglePostLike,
+  togglePostReaction,
 } from '@/lib/social-client';
 import { submitReport } from '@/lib/reports-client';
 import { setPostCurated } from '@/lib/admin-client';
+import {
+  REACTION_GLYPHS,
+  REACTION_KINDS,
+  ReactionKind,
+  emptyReactions,
+  toggleReaction,
+} from '@/lib/reactions';
 import { useSession } from '@/components/session-provider';
 import { AdminBadge, BannedBadge } from '@/components/admin-badge';
 import { ScoreBars } from '@/components/score-bars';
@@ -122,6 +130,11 @@ export function PostCard({
   const [reviewOpen, setReviewOpen] = useState(variant === 'detail');
   const [heartPop, setHeartPop] = useState(false);
   const [curated, setCurated] = useState(!!post.curated_at);
+  const [reactions, setReactions] = useState(
+    () => post.reactions ?? emptyReactions()
+  );
+  // Która pieczątka właśnie „przybija” (animacja .stamp-press).
+  const [stamping, setStamping] = useState<ReactionKind | null>(null);
 
   const menuRef = useRef<HTMLDivElement>(null);
   const shareTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -191,6 +204,19 @@ export function PostCard({
       setLikeCount(result.count);
     }
     setLikeBusy(false);
+  }
+
+  async function handleReaction(kind: ReactionKind) {
+    if (!user) return;
+    const adding = !reactions.mine.includes(kind);
+    setReactions((prev) => toggleReaction(prev, kind));
+    if (adding) {
+      setStamping(kind);
+      setTimeout(() => setStamping(null), 450);
+    }
+    const result = await togglePostReaction(post.id, kind);
+    // Serwer zwraca pełny stan; przy błędzie cofamy optymistyczną zmianę.
+    setReactions((prev) => result ?? toggleReaction(prev, kind));
   }
 
   function handleDoubleTapImage() {
@@ -520,6 +546,45 @@ export function PostCard({
                 : t('common.errorLabel')}
             </span>
           )}
+
+          <div
+            role="group"
+            aria-label={t('reaction.groupAria')}
+            className="ml-auto flex items-center gap-0.5"
+          >
+            {REACTION_KINDS.map((kind) => {
+              const active = reactions.mine.includes(kind);
+              const count = reactions.counts[kind];
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => handleReaction(kind)}
+                  disabled={!user}
+                  aria-pressed={active}
+                  aria-label={t(`reaction.${kind}`)}
+                  title={t(`reaction.${kind}`)}
+                  className={[
+                    'inline-flex h-9 min-w-9 items-center justify-center gap-1 rounded-full px-1.5 transition disabled:opacity-40',
+                    active ? 'text-primary' : 'text-ink-muted hover:text-primary',
+                  ].join(' ')}
+                >
+                  <span
+                    aria-hidden
+                    className={[
+                      'font-serif text-[19px] leading-none',
+                      stamping === kind ? 'stamp-press' : '',
+                    ].join(' ')}
+                  >
+                    {REACTION_GLYPHS[kind]}
+                  </span>
+                  {count > 0 && (
+                    <span className="font-mono text-[11px] text-ink">{count}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {reportStatus !== 'idle' && (

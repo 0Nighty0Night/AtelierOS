@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReactionKind, ReactionState } from '@/lib/reactions';
 import { createClient } from '@/lib/supabase/client';
 
 export type NotificationType =
@@ -927,6 +928,27 @@ export async function togglePostLike(
       liked: !!data.liked,
       count: typeof data.count === 'number' ? data.count : 0,
     };
+  } catch {
+    return null;
+  }
+}
+
+/** Przełącza pieczątkę (backlog #12); `null` = błąd, klient robi rollback. */
+export async function togglePostReaction(
+  postId: string,
+  kind: ReactionKind
+): Promise<ReactionState | null> {
+  try {
+    const res = await fetch(
+      `/api/posts/${encodeURIComponent(postId)}/react`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind }),
+      }
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as ReactionState;
   } catch {
     return null;
   }

@@ -1,5 +1,10 @@
 'use client';
 
+import {
+  ReactionState,
+  emptyReactions,
+  groupReactions,
+} from '@/lib/reactions';
 import { createClient } from '@/lib/supabase/client';
 import { followingIdFilter } from '@/lib/follows';
 import type { Skill } from '@/lib/types';
@@ -44,6 +49,8 @@ export interface PostRecord {
   skills_after?: Skill[] | null;
   /** Ustawione, gdy admin podbił post do „Wybranych” (0029_curated.sql). */
   curated_at?: string | null;
+  /** Pieczątki ✦ ❦ ✍ (backlog #12). Brak = liczniki zerowe. */
+  reactions?: ReactionState;
 }
 
 export interface SkillDelta {
@@ -306,6 +313,17 @@ async function enrichPosts(
     // Brak tabeli `post_likes`: liczniki na 0, brak polubień.
   }
 
+  let reactionMap = new Map<string, ReactionState>();
+  try {
+    const { data } = await supabase
+      .from('post_reactions')
+      .select('post_id, user_id, kind')
+      .in('post_id', postIds);
+    reactionMap = groupReactions(data ?? [], myId);
+  } catch {
+    // Brak tabeli `post_reactions` (przed 0033): pieczątki na zero.
+  }
+
   const commentMap = new Map<string, number>();
   try {
     const { data } = await supabase
@@ -324,6 +342,7 @@ async function enrichPosts(
     like_count: likeMap.get(p.id) ?? 0,
     comment_count: commentMap.get(p.id) ?? 0,
     liked_by_me: likedByMe.has(p.id),
+    reactions: reactionMap.get(p.id) ?? emptyReactions(),
     author:
       authorMap.get(p.user_id) ?? {
         id: p.user_id,
