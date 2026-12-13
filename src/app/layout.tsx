@@ -10,6 +10,7 @@ import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { PwaInstallButton } from '@/components/pwa-install-button';
 import { SeasonStamp } from '@/components/atoms/season-stamp';
+import { AiFreeNote } from '@/components/community/ai-free-note';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
 import {
@@ -256,6 +257,7 @@ export default async function RootLayout({
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AuthGate>{children}</AuthGate>
                     <SeasonStamp />
+                    <AiFreeNote />
                   </main>
                 </div>
               </StatusProvider>

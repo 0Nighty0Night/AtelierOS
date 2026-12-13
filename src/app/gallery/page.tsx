@@ -35,7 +35,9 @@ function scoreColor(v: number): string {
 }
 
 export default function GalleryPage() {
-  const { user, loading: sessionLoading } = useSession();
+  const { user, loading: sessionLoading, workspaceMode } = useSession();
+  // Plan §10.1: w Community galeria nie wspomina mentora.
+  const community = workspaceMode === 'community';
   const { t, language } = useI18n();
 
   const [items, setItems] = useState<GalleryItem[]>([]);
@@ -83,7 +85,7 @@ export default function GalleryPage() {
 
   async function removeItem(id: string) {
     if (deletingId) return;
-    if (!confirm(t('common.confirm'))) return;
+    if (!confirm(t(community ? 'gallery.confirmDeleteCommunity' : 'common.confirm'))) return;
     setDeletingId(id);
 
     const supabase = createClient();
@@ -121,7 +123,7 @@ export default function GalleryPage() {
           <SketchUnderline>{t('gallery.title')}</SketchUnderline>
         </h1>
         <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          {t('gallery.subtitle')}
+          {t(community ? 'gallery.subtitleCommunity' : 'gallery.subtitle')}
         </p>
       </header>
 
@@ -135,9 +137,11 @@ export default function GalleryPage() {
               ? t('gallery.itemsCountOne')
               : t('gallery.itemsCountMany', { n: items.length })}
           </p>
-          <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/80">
-            {t('gallery.reviewCount', { n: reviewedCount })}
-          </p>
+          {!community && (
+            <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted/80">
+              {t('gallery.reviewCount', { n: reviewedCount })}
+            </p>
+          )}
         </div>
       )}
 
@@ -151,7 +155,7 @@ export default function GalleryPage() {
             {t('gallery.emptyTitle')}
           </p>
           <p className="mt-1 text-sm text-ink-muted">
-            {t('gallery.emptyDesc')}
+            {t(community ? 'gallery.emptyDescCommunity' : 'gallery.emptyDesc')}
           </p>
           <Link
             href="/chat"
@@ -221,7 +225,7 @@ export default function GalleryPage() {
                       <p className="line-clamp-2 text-xs italic leading-snug text-ink-muted">
                         „{item.mentor_header}”
                       </p>
-                    ) : (
+                    ) : community ? null : (
                       <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70">
                         {t('gallery.noReview')}
                       </p>

@@ -664,3 +664,15 @@ z Sektorem 15 #2 (krytyka w ocenie), #8 (praca „tylko do obejrzenia” =
 `closed` od publikacji), #9 (manifest na stronie głównej) i #10 (stopka
 „bez modeli językowych”). Wave 3–4 (Journal, kręgi, głosowanie, PDF,
 kurator) — osobne zadania.
+
+### 21.5. Stan (2026-12-13)
+
+Zrobione: PR-W1–W10 (migracje `0034`–`0036` na produkcji), Sektor 15
+#2, #8, #9, #10. Dodatkowo: w Community galeria, profil i karty postów
+nie pokazują mentora; reset pasków mentora ukryty; ostrzeżenie, że
+usunięcie zdjęcia z galerii usuwa pracę z krytyki razem z ocenami.
+
+Nie zrobione: Wave 3–4, playwright dla obu ścieżek onboardingu (§16.5),
+moderacja prac z krytyki w `/admin` (zgłoszenia, usuwanie),
+powiadomienia o nowej ocenie, cookie wariantu w middleware (§20.2).
+

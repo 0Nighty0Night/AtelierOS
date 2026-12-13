@@ -107,7 +107,7 @@ export function PostCard({
   onDeleted?: (id: string) => void;
 }) {
   const { t, language } = useI18n();
-  const { user, isAdmin } = useSession();
+  const { user, isAdmin, workspaceMode } = useSession();
 
   const [liked, setLiked] = useState(post.liked_by_me ?? false);
   const [likeCount, setLikeCount] = useState(post.like_count ?? 0);
@@ -142,9 +142,11 @@ export function PostCard({
   const reportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const isOwner = user?.id === post.user_id;
+  // Plan §10.1: w Community nie pokazujemy recenzji mentora — także cudzych.
   const hasReview =
-    !!post.mentor_header ||
-    (Array.isArray(post.mentor_scores) && post.mentor_scores.length > 0);
+    workspaceMode !== 'community' &&
+    (!!post.mentor_header ||
+    (Array.isArray(post.mentor_scores) && post.mentor_scores.length > 0));
 
   const caption = post.caption ?? '';
   const captionIsLong = caption.length > 140;

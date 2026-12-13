@@ -226,6 +226,26 @@ MAIL_FROM="Atelier OS <no-reply@twoja-zweryfikowana-domena.pl>"
   `to_regproc('public.fn()')` (z nawiasami zawsze zwraca NULL — przez to
   trigger banów na `follows` przez długi czas nie istniał).
 
+## Dwa warianty konta: Mentor i Community
+
+Plan: `docs/atelier-os-community-plan.md`, Część II (Sektory 9–21).
+
+- `profiles.workspace_mode` (`'mentor' | 'community' | NULL`). NULL =
+  nie wybrał → `AuthGate` prowadzi na `/onboarding/atelier`. Klient nie
+  ustawi ani nie zmieni wariantu (trigger `trg_protect_workspace_mode`);
+  robi to tylko `POST /api/onboarding/workspace`, raz.
+- Wariant czytaj z `useSession().workspaceMode` (`undefined` = wczytuje się).
+  Trasy tylko jednego wariantu i filtr modułów: `src/lib/workspace.ts`
+  (`workspaceRedirect`, `visibleIn`) — nowa trasa wyłącznie dla jednego
+  wariantu trafia do `ONLY_IN`.
+- **Zero AI w Community:** żaden widok nie pokazuje mentora ani jego
+  recenzji, sekcje AI w `/settings` nie istnieją w drzewie (nie CSS),
+  `/api/chat` i zapis klucza AI zwracają 403 (`forbiddenIfCommunity`).
+  Nowy ekran z mentorem = sprawdź, co widzi Community.
+- Krytyka (`/critique`): `community_works` (FK do galerii),
+  `community_ratings` (6 × `SkillKey`, 1–10, limit 25 w triggerze),
+  średnie tylko z widoków `community_*_scores` — nie licz ich w JS.
+
 ## Stan projektu — snapshot (2026-12-13, po audycie i commitach do 7e04891)
 
 Sekcja informacyjna. **Nie traktuj jej jako wytycznej**; jeśli rozjedzie
@@ -260,11 +280,19 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
   załącznikach w czacie (`ImageEditor`, `src/lib/crop.ts`).
 - Pasek boczny: Ustawienia jako ostatni moduł (09); praktyka 06,
   wyzwania 07, referencje 08.
+- Część II planu, Wave 0–2 (PR-W1–W10): wariant konta, „Wybierz swoje
+  atelier”, nawigacja/ustawienia/403 dla Community, krytyka rówieśnicza
+  (`0034`–`0036`), statystyki Community, Wybrane tygodnia; z Sektora 15:
+  krytyka „mocne strony / do przemyślenia”, „tylko do obejrzenia”,
+  sekcja „Dwa atelier” na stronie głównej, stopka bez modeli językowych.
 - Higiena: build z type-checkiem, działający lint, jeden manifest PWA
   (`public/manifest-app.json`).
 
 **Do zrobienia:**
 
+- Część II, Wave 3–4: Studio Journal, kręgi, głosowanie w wyzwaniach,
+  wątki krytyki poza oceną, portfolio PDF, kurator tygodnia; zgłaszanie
+  i usuwanie prac z krytyki w `/admin`; self-service zmiany atelier (v2.1).
 - PR-S6 (opcjonalnie) — paginacja komentarzy (`.limit(200)` bez kursora).
 - Wave 3: PR-R1 (`src/lib/clipboard.ts`), PR-R2 (atom `<Avatar>`).
 - Wave 4/5: PR-D1 (`variant="studio"` skeletonu dla `/u/[id]`), PR-D2
@@ -279,8 +307,8 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 **Migracje — stan faktyczny:**
 
 - Od `0025` aplikowane przez Supabase MCP `apply_migration` — zapisane
-  w `supabase_migrations.schema_migrations` (0025–0029, 0031–0033).
+  w `supabase_migrations.schema_migrations` (0025–0029, 0031–0036).
   Wcześniejsze szły ręcznie przez SQL Editor (brak zapisu w bazie).
 - Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
   `drawing_sessions` — historyczne, nie przenumerowujemy.
-- **Następna wolna: `0034`.**
+- **Następna wolna: `0037`.**

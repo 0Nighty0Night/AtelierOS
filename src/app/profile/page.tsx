@@ -28,6 +28,7 @@ import {
   updateProfileFieldsInDb,
 } from '@/lib/profile-client';
 import { useSession } from '@/components/session-provider';
+import { CommunityAuthorScores } from '@/components/community/author-scores';
 import { DEFAULT_SKILLS } from '@/lib/defaults';
 import { Skill } from '@/lib/types';
 import { emitProfileUpdated } from '@/lib/profile-avatar';
@@ -53,7 +54,8 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
 };
 
 export default function ProfilePage() {
-  const { user, loading: sessionLoading } = useSession();
+  const { user, loading: sessionLoading, workspaceMode } = useSession();
+  const community = workspaceMode === 'community';
   const { t, language } = useI18n();
 
   const [profile, setProfile] = useState<ClientProfile | null>(null);
@@ -398,23 +400,28 @@ export default function ProfilePage() {
         </section>
       )}
 
-      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="mb-6 flex items-baseline justify-between">
-          <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
-          <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
-            {t('profile.mentorLive')}
-          </span>
-        </div>
-        <div className="space-y-6">
-          {skills.map((s) => (
-            <StatBar
-              key={s.key}
-              label={t(`skill.${s.key}` as TranslationKey)}
-              value={s.value}
-            />
-          ))}
-        </div>
-      </section>
+      {/* Community: średnie z ludzkich ocen zamiast pasków mentora. */}
+      {community ? (
+        user && <CommunityAuthorScores userId={user.id} />
+      ) : (
+        <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+          <div className="mb-6 flex items-baseline justify-between">
+            <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
+            <span className="font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+              {t('profile.mentorLive')}
+            </span>
+          </div>
+          <div className="space-y-6">
+            {skills.map((s) => (
+              <StatBar
+                key={s.key}
+                label={t(`skill.${s.key}` as TranslationKey)}
+                value={s.value}
+              />
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between gap-2">

@@ -35,6 +35,7 @@ import {
 } from '@/lib/streak';
 import { Skill, SkillKey } from '@/lib/types';
 import { useSession } from '@/components/session-provider';
+import { CommunityStats } from '@/components/community/community-stats';
 import { createClient } from '@/lib/supabase/client';
 import {
   computeDeltas,
@@ -119,7 +120,13 @@ interface FriendsThoughtEntry {
 
 /* ---------- Page -------------------------------------------------------- */
 
+/** Plan PR-W9: ten sam moduł 01, inna treść w wariancie Community. */
 export default function StatsPage() {
+  const { workspaceMode } = useSession();
+  return workspaceMode === 'community' ? <CommunityStats /> : <MentorStats />;
+}
+
+function MentorStats() {
   const router = useRouter();
   const { user } = useSession();
   const { t } = useI18n();

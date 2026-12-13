@@ -22,6 +22,8 @@ import {
   X,
 } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
+import { createClient } from '@/lib/supabase/client';
+import { CommunityAuthorScores } from '@/components/community/author-scores';
 import { useI18n } from '@/lib/i18n/context';
 import { ProfileIdentity } from '@/components/profile-identity';
 import { ThoughtCard } from '@/components/thought-card';
@@ -71,9 +73,19 @@ const STREAK_LABEL_KEY: Record<StreakStatus, TranslationKey> = {
 
 export default function PublicProfilePage() {
   const params = useParams<{ id: string }>();
-  const { user, isAdmin } = useSession();
+  const { user, isAdmin, workspaceMode } = useSession();
   const { t, language } = useI18n();
   const userId = params?.id;
+  const [ownerMode, setOwnerMode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!userId) return;
+    createClient()
+      .from('profiles')
+      .select('workspace_mode')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data }) => setOwnerMode(data?.workspace_mode ?? null));
+  }, [userId]);
 
   const [data, setData] = useState<{
     profile: PublicProfile;
@@ -703,6 +715,10 @@ export default function PublicProfilePage() {
         </section>
       )}
 
+      {userId && <CommunityAuthorScores userId={userId} />}
+
+      {/* Paski mentora tylko dla profili wariantu Mentor — w Community byłyby zerami. */}
+      {ownerMode !== 'community' && (
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between">
           <h2 className="font-serif text-2xl text-ink">{t('stats.skills')}</h2>
@@ -720,6 +736,7 @@ export default function PublicProfilePage() {
           ))}
         </div>
       </section>
+      )}
 
       {pinnedPost && (
         <section className="space-y-3">
@@ -743,7 +760,7 @@ export default function PublicProfilePage() {
               <p className="mt-1 truncate text-sm text-ink">
                 {pinnedPost.caption || t('profile.noCaption')}
               </p>
-              {pinnedPost.mentor_header && (
+              {pinnedPost.mentor_header && workspaceMode !== 'community' && (
                 <p className="mt-0.5 truncate text-xs italic text-ink-muted">
                   „{pinnedPost.mentor_header}”
                 </p>

@@ -390,6 +390,30 @@ export default function Home() {
       <hr className="hairline" />
 
       {/* =====================================================================
+       * DWA ATELIER (plan §15 #9) — jasno, że można tu być bez AI.
+       * =================================================================== */}
+      <section className="space-y-6">
+        <div className="space-y-2 text-center">
+          <p className="eyebrow justify-center">{t('home.ateliersEyebrow')}</p>
+          <h2 className="display-serif text-3xl text-ink sm:text-4xl">{t('home.ateliersTitle')}</h2>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          {(['mentor', 'community'] as const).map((mode) => (
+            <div key={mode} className="card-atelier paper-section space-y-3 border border-line bg-surface/70 p-6">
+              <p className="font-mono text-[10px] uppercase tracking-[0.28em] text-ink-muted">
+                Atelier OS · {t(`workspace.${mode}.tag`)}
+              </p>
+              <h3 className="font-serif text-2xl text-ink">{t(`workspace.${mode}.name`)}</h3>
+              <p className="text-sm leading-relaxed text-ink-muted">{t(`workspace.${mode}.desc`)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-center font-serif text-lg italic text-ink">{t('home.ateliersNote')}</p>
+      </section>
+
+      <hr className="hairline" />
+
+      {/* =====================================================================
        * TABLICA OGŁOSZEŃ — 3 krótkie wpisy, każdy realnie prowadzi do
        * właściwego miejsca. Editorial rhythm: tytuł + body + „time ago”.
        * =================================================================== */}

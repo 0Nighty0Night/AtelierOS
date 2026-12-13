@@ -294,7 +294,7 @@ export default function SettingsPage() {
   }
 
   async function clearGallery() {
-    if (!confirm(t('settings.confirmClearGallery'))) return;
+    if (!confirm(t(community ? 'settings.confirmClearGalleryCommunity' : 'settings.confirmClearGallery'))) return;
     setResetBusy('gallery');
     try {
       const supabase = createClient();
@@ -919,6 +919,8 @@ export default function SettingsPage() {
         <p className="text-sm text-ink-muted">{t('settings.resetDesc')}</p>
 
         <div className="space-y-2">
+          {/* Paski mentora — w Community nie istnieją. */}
+          {!community && (
           <button
             onClick={resetProgress}
             disabled={resetBusy === 'progress'}
@@ -940,6 +942,7 @@ export default function SettingsPage() {
               </p>
             </div>
           </button>
+          )}
 
           <button
             onClick={resetStreak}
@@ -980,7 +983,7 @@ export default function SettingsPage() {
                   : t('settings.clearGallery')}
               </p>
               <p className="mt-0.5 text-xs text-ink-muted">
-                {t('settings.clearGalleryDesc')}
+                {t(community ? 'settings.clearGalleryDescCommunity' : 'settings.clearGalleryDesc')}
               </p>
             </div>
           </button>
