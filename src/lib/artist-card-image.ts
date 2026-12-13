@@ -30,6 +30,7 @@ import {
   cleanArtistCardMediums,
   readArtistCardSkills,
 } from './artist-card';
+import { drawPeerStamp, type PeerScore } from './peer-stamp';
 import {
   ARTIST_CARD_PALETTES,
   readArtistCardPalette,
@@ -57,6 +58,9 @@ export interface ArtistCardImageInput {
   daysSinceStart?: number | null;
   /** Id palety kolorów (Atelier/Midnight/…). Nieznane wartości → domyślna. */
   palette?: string | null;
+  /** Średnia ocen ludzi z krytyki Community — rysuje pieczątkę „nie AI”. */
+  peer?: PeerScore | null;
+  language?: 'pl' | 'en';
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
 
@@ -384,6 +388,14 @@ export async function createArtistCardImage(
     134,
     6
   );
+
+  if (input.peer && input.peer.raters > 0) {
+    drawPeerStamp(ctx, input.peer, input.language ?? 'pl', W - 150, 250, 100, {
+      serif: 'Georgia, serif',
+      mono: 'ui-monospace, monospace',
+    });
+    ctx.textBaseline = 'alphabetic';
+  }
 
   // ---- avatar ----
   const avatarR = 60;

@@ -14,6 +14,7 @@ import {
   roundRect,
   wrapText,
 } from '@/lib/artist-card-image';
+import { drawPeerStamp, peerStampText, type PeerScore } from '@/lib/peer-stamp';
 import { REACTION_GLYPHS, REACTION_KINDS, type ReactionState } from '@/lib/reactions';
 
 export const WORK_CARD_WIDTH = 1080;
@@ -107,11 +108,8 @@ function drawContain(
   ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
 }
 
-export interface PeerScore {
-  /** Średnia z 6 wymiarów, skala 1–10 (widok `community_work_scores`). */
-  total: number;
-  raters: number;
-}
+export { peerStampText };
+export type { PeerScore };
 
 export interface WorkCardImageInput extends WorkCardMetaInput {
   imageDataUrl: string;
@@ -120,86 +118,6 @@ export interface WorkCardImageInput extends WorkCardMetaInput {
   peer?: PeerScore;
 }
 
-/** Teksty pieczątki Community — czyste, testowane w vitest. */
-export function peerStampText(peer: PeerScore, language: 'pl' | 'en') {
-  const pl = language === 'pl';
-  const score = peer.total.toFixed(1);
-  return {
-    top: 'ATELIER OS · COMMUNITY',
-    bottom: pl ? 'OCENA LUDZI · NIE AI' : 'RATED BY PEOPLE · NOT AI',
-    score: pl ? score.replace('.', ',') : score,
-    raters: `${pl ? 'OCEN' : 'RATINGS'}: ${peer.raters}`,
-  };
-}
-
-/** Tekst po łuku okręgu: górny czytany zgodnie ze wskazówkami, dolny — przeciwnie. */
-function arcText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  cx: number,
-  cy: number,
-  r: number,
-  top: boolean,
-  spacing: number
-): void {
-  const chars = [...text];
-  const widths = chars.map((c) => ctx.measureText(c).width + spacing);
-  const span = widths.reduce((a, b) => a + b, 0) / r;
-  let a = top ? -Math.PI / 2 - span / 2 : Math.PI / 2 + span / 2;
-  chars.forEach((c, i) => {
-    const step = widths[i] / r;
-    const mid = top ? a + step / 2 : a - step / 2;
-    ctx.save();
-    ctx.translate(cx + r * Math.cos(mid), cy + r * Math.sin(mid));
-    ctx.rotate(top ? mid + Math.PI / 2 : mid - Math.PI / 2);
-    ctx.fillText(c, 0, 0);
-    ctx.restore();
-    a = top ? a + step : a - step;
-  });
-}
-
-/** Okrągła pieczątka „Atelier OS Community” — dowód, że wynik dali ludzie. */
-function drawPeerStamp(
-  ctx: CanvasRenderingContext2D,
-  peer: PeerScore,
-  language: 'pl' | 'en',
-  cx: number,
-  cy: number,
-  fonts: { serif: string; mono: string }
-): void {
-  const text = peerStampText(peer, language);
-  const R = 132;
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-0.14);
-  ctx.beginPath();
-  ctx.arc(0, 0, R, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(251, 248, 241, 0.94)';
-  ctx.fill();
-  ctx.strokeStyle = PRIMARY;
-  ctx.lineWidth = 5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, R - 14, 0, Math.PI * 2);
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, 0, R - 50, 0, Math.PI * 2);
-  ctx.stroke();
-
-  ctx.fillStyle = PRIMARY;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.font = `600 17px ${fonts.mono}`;
-  arcText(ctx, text.top, 0, 0, R - 32, true, 3);
-  arcText(ctx, text.bottom, 0, 0, R - 32, false, 3);
-
-  ctx.font = `600 64px ${fonts.serif}`;
-  ctx.fillText(text.score, 0, -8);
-  ctx.font = `500 15px ${fonts.mono}`;
-  ctx.fillText(`/ 10 · ${text.raters}`, 0, 38);
-  ctx.restore();
-}
 
 export async function createWorkCardImage(
   input: WorkCardImageInput
@@ -260,7 +178,7 @@ export async function createWorkCardImage(
   if (img) drawContain(ctx, img, X + 24, frameY + 24, innerW - 48, frameH - 48);
   // Pieczątka zachodzi na róg passe-partout, jak przybita ręcznie.
   if (input.peer && input.peer.raters > 0) {
-    drawPeerStamp(ctx, input.peer, input.language, X + innerW - 96, frameY + frameH - 70, {
+    drawPeerStamp(ctx, input.peer, input.language, X + innerW - 96, frameY + frameH - 70, 132, {
       serif,
       mono,
     });

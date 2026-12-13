@@ -1,5 +1,8 @@
 'use client';
 
+import { createClient } from '@/lib/supabase/client';
+import { useSession } from '@/components/session-provider';
+import { useI18n } from '@/lib/i18n/context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -426,6 +429,8 @@ export function ArtistCardPanel({
   t,
   ...cardProps
 }: ArtistCardPanelProps) {
+  const { user } = useSession();
+  const { language } = useI18n();
   const [status, setStatus] = useState<
     'idle' | 'copied' | 'downloading' | 'error'
   >('idle');
@@ -520,8 +525,22 @@ export function ArtistCardPanel({
     setStatus('downloading');
     setErrorText(null);
     try {
+      // Ocena ludzi (Community) → pieczątka; brak ocen = karta bez niej.
+      let peer: { total: number; raters: number } | null = null;
+      if (user) {
+        const { data } = await createClient()
+          .from('community_author_scores')
+          .select('total_avg, ratings_received')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (data?.total_avg != null) {
+          peer = { total: Number(data.total_avg), raters: Number(data.ratings_received) };
+        }
+      }
       const blob = await createArtistCardImage({
         ...cardProps,
+        peer,
+        language,
         name,
         rank: rankId,
         skills: safeSkills,
@@ -534,7 +553,7 @@ export function ArtistCardPanel({
       console.error('[artist-card] png export failed:', error);
       flash('error', t('artistCard.downloadError'));
     }
-  }, [cardProps, flash, name, paletteId, rankId, safeSkills, t]);
+  }, [cardProps, flash, language, name, paletteId, rankId, safeSkills, t, user]);
 
   return (
     <section className="space-y-3">
