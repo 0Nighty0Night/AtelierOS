@@ -66,7 +66,7 @@ export function CommunityWorkCard({ work, rank }: { work: CommunityWork; rank?: 
   const name = work.author.display_name ?? t('critique.anonymous');
   return (
     <Link
-      href={`/critique/${work.id}`}
+      href={work.post_id ? `/p/${work.post_id}` : `/critique/${work.id}`}
       className="card-atelier group flex flex-col overflow-hidden border border-line bg-surface/70 transition hover:border-primary/40 hover:ink-shadow"
     >
       <div className="relative aspect-[4/5] bg-canvas">

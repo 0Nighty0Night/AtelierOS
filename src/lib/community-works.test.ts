@@ -11,7 +11,7 @@ const work = (patch: Partial<CommunityWork> = {}): CommunityWork => ({
   id: 'w', user_id: 'author', caption: '', medium: null, status: 'open',
   created_at: '2026-12-01T00:00:00Z', image: null,
   author: { id: 'author', display_name: 'A', avatar_url: null },
-  scores, rated_by_me: false, ...patch,
+  scores, rated_by_me: false, post_id: null, ...patch,
 });
 
 describe('scoreEntries', () => {

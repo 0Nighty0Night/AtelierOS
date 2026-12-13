@@ -42,6 +42,8 @@ export interface CommunityWork {
   scores: CommunityScores & { rater_count: number };
   /** Czy oglądający już ocenił tę pracę. */
   rated_by_me: boolean;
+  /** Post w Społeczności dla tej pracy — tam są lajki, komentarze i link „Oceń”. */
+  post_id: string | null;
 }
 
 export interface CommunityCritique {

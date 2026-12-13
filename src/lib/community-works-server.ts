@@ -63,11 +63,12 @@ export async function hydrateWorks(
   if (rows.length === 0) return [];
   const ids = rows.map((r) => r.id);
 
-  const [images, authors, scores, mine] = await Promise.all([
+  const [images, authors, scores, mine, posts] = await Promise.all([
     admin.from('gallery_items').select('id, data_url').in('id', rows.map((r) => r.gallery_item_id)),
     loadAuthors(admin, rows.map((r) => r.user_id)),
     admin.from('community_work_scores').select(SCORE_COLUMNS).in('work_id', ids),
     admin.from('community_ratings').select('work_id').eq('rater_id', viewerId).in('work_id', ids),
+    admin.from('posts').select('id, community_work_id').in('community_work_id', ids),
   ]);
 
   const imageById = new Map((images.data ?? []).map((g) => [g.id, g.data_url as string]));
@@ -75,6 +76,7 @@ export async function hydrateWorks(
     (scores.data ?? []).map((s) => [s.work_id as string, s as CommunityScores & { rater_count: number }])
   );
   const rated = new Set((mine.data ?? []).map((r) => r.work_id as string));
+  const postByWork = new Map((posts.data ?? []).map((p) => [p.community_work_id as string, p.id as string]));
 
   return rows.flatMap((r) => {
     const author = authors.get(r.user_id);
@@ -95,6 +97,7 @@ export async function hydrateWorks(
           avg_color: null, avg_light: null, avg_detail: null, total_avg: null,
         },
         rated_by_me: rated.has(r.id),
+        post_id: postByWork.get(r.id) ?? null,
       },
     ];
   });
