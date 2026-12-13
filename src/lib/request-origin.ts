@@ -1,10 +1,21 @@
 /**
- * Next.js builds `request.url` from the hostname the server was started with
- * (usually "localhost"), not from the Host header. Behind a LAN address, a
- * tunnel or a reverse proxy that would redirect users to localhost, so we
- * rebuild the origin from the headers the browser/proxy actually sent.
+ * Origin aplikacji do linków w mailach (potwierdzenie konta, reset hasła)
+ * i przekierowań po callbacku auth.
+ *
+ * Najpierw `NEXT_PUBLIC_APP_URL`: nagłówki `Host` / `X-Forwarded-Host` wysyła
+ * klient, więc origin zbudowany z nich da się podrobić. Bez tego atakujący
+ * prosi o reset hasła ofiary z `X-Forwarded-Host: evil.example` i ofiara
+ * dostaje prawdziwego maila z linkiem (i tokenem) do cudzej domeny
+ * („password reset poisoning").
+ *
+ * Fallback z nagłówków zostaje dla dev / LAN / tunelu bez skonfigurowanego
+ * adresu: Next buduje `request.url` z hosta startowego (zwykle „localhost"),
+ * co przekierowałoby użytkownika na localhost.
  */
 export function getOrigin(request: Request): string {
+  const configured = configuredOrigin();
+  if (configured) return configured;
+
   const url = new URL(request.url);
   const first = (value: string | null) => value?.split(',')[0]?.trim() || null;
   const host =
@@ -15,6 +26,20 @@ export function getOrigin(request: Request): string {
     first(request.headers.get('x-forwarded-proto')) ??
     url.protocol.replace(':', '');
   return `${proto}://${host}`;
+}
+
+/** `NEXT_PUBLIC_APP_URL` jako origin, o ile to poprawny adres http(s). */
+function configuredOrigin(): string | null {
+  const raw = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:'
+      ? url.origin
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Only allow same-site paths, never absolute URLs (prevents open redirects). */
