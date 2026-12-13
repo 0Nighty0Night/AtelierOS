@@ -41,6 +41,8 @@ interface RateLimitsMap {
   aiKeys: RateLimitRule;
   likes: RateLimitRule;
   reports: RateLimitRule;
+  communityWorks: RateLimitRule;
+  communityRate: RateLimitRule;
   /** `POST /api/auth/register` — keyed per IP. */
   authRegister: RateLimitRule;
   /** `POST /api/auth/resend-confirmation` — keyed per IP. */
@@ -91,6 +93,10 @@ export const RATE_LIMITS: RateLimitsMap = {
    * and only exists to stop scripted hammering.
    */
   likes: { policies: [{ windowMs: HOUR, max: 120 }] },
+  /** Udostępnienie pracy do krytyki (plan §16.2). */
+  communityWorks: { policies: [{ windowMs: HOUR, max: 20 }] },
+  /** Ocena pracy — 6 liczb + krytyka; 25/h jak w planie §14.3. */
+  communityRate: { policies: [{ windowMs: HOUR, max: 25 }] },
   /** Zgłoszenia treści — jedno na post na osobę, więc 20/h to dużo. */
   reports: { policies: [{ windowMs: HOUR, max: 20 }] },
   /** Account creation sends mail — the most expensive public action. */

@@ -259,3 +259,52 @@ export const createPostBodySchema = z.object({
 });
 
 export type CreatePostInput = z.infer<typeof createPostBodySchema>;
+
+/* Community — krytyka rówieśnicza (plan §14, §16.2) ----------------------- */
+
+export const COMMUNITY_CAPTION_MAX_CHARS = 2000;
+export const COMMUNITY_CRITIQUE_MAX_CHARS = 500;
+export const COMMUNITY_MEDIUM_MAX_CHARS = 40;
+
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((v) => (v ? v : null));
+
+/** Body `POST /api/community/works`. Obraz = zdjęcie z galerii autora. */
+export const createCommunityWorkBodySchema = z.object({
+  galleryItemId: uuidSchema,
+  caption: z.string().trim().max(COMMUNITY_CAPTION_MAX_CHARS).default(''),
+  medium: optionalText(COMMUNITY_MEDIUM_MAX_CHARS),
+  open: z.boolean().default(true),
+});
+
+const score = z.number().int().min(1).max(10);
+
+/** Body `POST /api/community/works/[id]/rate` — 6 × `SkillKey`, 1–10. */
+export const rateCommunityWorkBodySchema = z.object({
+  anatomy: score,
+  pose: score,
+  line: score,
+  color: score,
+  light: score,
+  detail: score,
+  strengths: optionalText(COMMUNITY_CRITIQUE_MAX_CHARS),
+  toConsider: optionalText(COMMUNITY_CRITIQUE_MAX_CHARS),
+});
+
+export const communityWorkStatusBodySchema = z.object({
+  status: z.enum(['open', 'closed']),
+});
+
+/** Query `GET /api/community/works`. `sort=week` → Wybrane tygodnia (top 5). */
+export const communityWorksQuerySchema = z.object({
+  before: z.string().datetime({ offset: true }).optional(),
+  medium: z.string().trim().max(COMMUNITY_MEDIUM_MAX_CHARS).optional(),
+  user_id: uuidSchema.optional(),
+  sort: z.enum(['new', 'week']).default('new'),
+  limit: z.coerce.number().int().min(1).max(30).default(20),
+});

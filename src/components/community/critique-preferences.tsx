@@ -5,11 +5,20 @@ import { Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
+import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
-/** Podpowiedzi medium (pole jest wolnym tekstem — ludzie malują czym chcą). */
+/**
+ * Podpowiedzi medium. Zapisujemy identyfikator (filtr działa niezależnie od
+ * języka), a pokazujemy tłumaczenie; własny wpis zostaje, jak go wpisano.
+ */
 export const MEDIUM_SUGGESTIONS = [
-  'digital', 'ołówek', 'tusz', 'akwarela', 'gwasz', 'akryl', 'olej', 'pastel', 'węgiel', 'rzeźba',
-];
+  'digital', 'pencil', 'ink', 'watercolor', 'gouache', 'acrylic', 'oil', 'pastel', 'charcoal', 'sculpture',
+] as const;
+
+export function mediumLabel(t: (k: TranslationKey) => string, value: string): string {
+  const id = value.trim().toLowerCase();
+  return (MEDIUM_SUGGESTIONS as readonly string[]).includes(id) ? t(`medium.${id}` as TranslationKey) : value;
+}
 
 /**
  * Ustawienia wariantu Community (plan §13): domyślna dostępność nowej pracy
@@ -88,7 +97,7 @@ export function CritiquePreferences() {
         />
         <datalist id="medium-suggestions">
           {MEDIUM_SUGGESTIONS.map((m) => (
-            <option key={m} value={m} />
+            <option key={m} value={m} label={t(`medium.${m}`)} />
           ))}
         </datalist>
       </div>
