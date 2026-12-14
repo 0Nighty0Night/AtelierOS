@@ -272,6 +272,7 @@ export const plDictionary: Dictionary = {
   'push.enabled': "Powiadomienia włączone — wyłącz",
   'push.denied': "Powiadomienia są zablokowane w ustawieniach przeglądarki.",
   'push.hint': "Dostaniesz sygnał, gdy ktoś skomentuje lub zareaguje na Twoją pracę. Na iPhonie najpierw zainstaluj aplikację na ekranie głównym.",
+  'common.scrollTop': 'Na górę',
   'settings.theme': 'Motyw',
   'settings.themeDesc':
     'Motyw steruje jasnością interfejsu, kolorem wiodącym (tint tła i tekstu) oraz gradientem pasków i akcentów. Zapisuje się na Twoim koncie.',

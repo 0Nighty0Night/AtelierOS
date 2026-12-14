@@ -276,6 +276,7 @@ const en = {
   'push.enabled': "Notifications on — turn off",
   'push.denied': "Notifications are blocked in your browser settings.",
   'push.hint': "Get a ping when someone comments or reacts to your work. On iPhone, install the app to the home screen first.",
+  'common.scrollTop': 'Back to top',
   'settings.theme': 'Theme',
   'settings.cursorPencil': 'Pencil cursor',
   'settings.cursorPencilHint': 'Replaces the mouse pointer with a pencil. Off by default; not used on touch screens.',
