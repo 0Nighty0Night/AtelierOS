@@ -2,10 +2,10 @@
 
 /**
  * Wersja UI — MUSI być spójna z `VERSION` w `src/components/nav.tsx`
- * (tam pokazywana jako `(1.3v)` od `lg`, tutaj jako `01 · 1.3 · ROK`).
+ * (tam pokazywana jako `(1.0v)` od `lg`, tutaj jako `01 · 1.0 · ROK`).
  * Patrz CLAUDE.md, sekcja „Wersja aplikacji w UI”.
  */
-export const VERSION = '1.3';
+export const VERSION = '1.0';
 
 /**
  * Stopka redakcyjna na dole `<main>` — wypełnia puste pole między treścią

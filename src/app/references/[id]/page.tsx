@@ -5,6 +5,7 @@ import type { FormEvent } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft, ExternalLink, Loader2, Pin, Trash2 } from 'lucide-react';
+import { fileToDataUrl } from '@/lib/photo-upload';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
@@ -46,6 +47,7 @@ export default function ReferenceBoardPage() {
 
   const [formOpen, setFormOpen] = useState(false);
   const [imageUrl, setImageUrl] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
   const [sourceUrl, setSourceUrl] = useState('');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -118,7 +120,7 @@ export default function ReferenceBoardPage() {
     event.preventDefault();
     if (!user || !boardId || saving) return;
 
-    const image = validateImageUrl(imageUrl);
+    const image = photo ? { ok: true as const, url: photo } : validateImageUrl(imageUrl);
     if (!image.ok) {
       setFormError(t('references.errorImageUrl'));
       return;
@@ -157,6 +159,7 @@ export default function ReferenceBoardPage() {
     }
 
     setImageUrl('');
+    setPhoto(null);
     setSourceUrl('');
     setNote('');
     setFormOpen(false);
@@ -271,10 +274,37 @@ export default function ReferenceBoardPage() {
               inputMode="url"
               className="w-full rounded-xl border border-line/60 bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-accent/60"
             />
-            <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted/70">
-              {t('references.uploadTodo')}
-            </span>
           </label>
+          <div className="space-y-1">
+            <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-ink-muted/70">
+              {t('photo.orUpload')}
+            </span>
+            {photo ? (
+              <div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt="" className="max-h-32 rounded-xl border border-line object-contain" />
+                <button type="button" onClick={() => setPhoto(null)} className="mt-1 text-xs text-ink-muted underline">
+                  {t('photo.remove')}
+                </button>
+              </div>
+            ) : (
+              <input
+                type="file"
+                accept="image/*"
+                className="block text-xs text-ink-muted"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    setPhoto(await fileToDataUrl(file));
+                  } catch {
+                    setFormError(t('photo.error'));
+                  }
+                }}
+              />
+            )}
+          </div>
 
           <label className="block space-y-1">
             <span className="eyebrow">{t('references.fields.sourceUrl')}</span>

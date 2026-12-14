@@ -17,6 +17,7 @@ import {
   type PracticeInsert,
   type PracticeSession,
 } from '@/lib/practice';
+import { fileToDataUrl } from '@/lib/photo-upload';
 import { insertPracticeSession } from '@/lib/practice-client';
 
 /**
@@ -58,6 +59,7 @@ export function PracticeForm({ open, onClose, onSaved }: PracticeFormProps) {
   const [skillIds, setSkillIds] = useState<SkillKey[]>([]);
   const [mood, setMood] = useState<number | null>(null);
   const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [errorKey, setErrorKey] = useState<PracticeErrorCode | null>(null);
@@ -129,6 +131,7 @@ export function PracticeForm({ open, onClose, onSaved }: PracticeFormProps) {
         skill_ids: draft.skill_ids,
         note: draft.note.length > 0 ? draft.note : null,
         mood: draft.mood,
+        image_data: photo,
       };
       const saved = await insertPracticeSession(insert);
       onSaved(saved);
@@ -287,6 +290,41 @@ export function PracticeForm({ open, onClose, onSaved }: PracticeFormProps) {
                 </button>
               )}
             </div>
+          </div>
+
+          <div className="space-y-2">
+            {photo ? (
+              <div className="relative w-fit">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo} alt="" className="max-h-40 rounded-xl border border-line object-contain" />
+                <button
+                  type="button"
+                  onClick={() => setPhoto(null)}
+                  className="mt-1 text-xs text-ink-muted underline"
+                >
+                  {t('photo.remove')}
+                </button>
+              </div>
+            ) : (
+              <label className="inline-flex cursor-pointer items-center rounded-full border border-line px-3 py-1.5 text-xs text-ink-muted hover:text-ink">
+                {t('photo.add')}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="sr-only"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (!file) return;
+                    try {
+                      setPhoto(await fileToDataUrl(file));
+                    } catch {
+                      setSubmitError(t('photo.error'));
+                    }
+                  }}
+                />
+              </label>
+            )}
           </div>
 
           <label className="block">

@@ -24,6 +24,7 @@ export interface PracticeSession {
   skill_ids: SkillKey[];
   note: string | null;
   mood: number | null; // 1–5, opcjonalny
+  image_data?: string | null;
   created_at: string;
 }
 
@@ -47,6 +48,7 @@ export interface PracticeInsert {
   skill_ids: SkillKey[];
   note: string | null;
   mood: number | null;
+  image_data?: string | null;
 }
 
 export type PracticeErrorCode = 'date' | 'minutes' | 'skills' | 'note' | 'mood';

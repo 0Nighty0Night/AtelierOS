@@ -298,7 +298,7 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 - Wave 4/5: PR-D1 (`variant="studio"` skeletonu dla `/u/[id]`), PR-D2
   (`postCard.commentError`, spinner w `/p/[id]`), PR-O2
   (`CommunityEmptyState`), PR-O3 (`StatBar` bez `box-shadow`).
-- PR-REL: `VERSION` `1.3` → `1.4` w `nav.tsx` (`'1.3v'`) **i**
+- PR-REL: `VERSION` `1.3` → `1.0` (wydanie 1.0 zrobione) w `nav.tsx` (`'1.3v'`) **i**
   `season-stamp.tsx` (`'1.3'`), `package.json` `0.1.0` → `0.2.0`.
   Warunki z Wave 0–2 są spełnione.
 - Panel Supabase: włączyć „Leaked password protection” (Auth → Password
@@ -312,4 +312,4 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 - Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
   `drawing_sessions` — historyczne, nie przenumerowujemy.
 - `0037`: `posts.community_work_id` — post Community tworzy pracę do krytyki.
-- **Następna wolna: `0038`.**
+- **Następna wolna: `0039` (0038: zdjęcie w praktyce).**

@@ -15,11 +15,11 @@ import {
 } from '@/lib/profile-avatar';
 
 /**
- * Wersja UI widoczna obok logo (`(1.3v)` od `lg`). Musi być spójna
+ * Wersja UI widoczna obok logo (`(1.0v)` od `lg`). Musi być spójna
  * z `VERSION` w `src/components/atoms/season-stamp.tsx` — patrz CLAUDE.md
  * („Wersja aplikacji w UI”).
  */
-const VERSION = '1.3v';
+const VERSION = '1.0v';
 
 /**
  * Górny pasek aplikacji.
@@ -88,7 +88,7 @@ export function Nav() {
           <div className="w-full xl:px-72">
             {/*
               Układ headera na telefonie (jeden rząd, bez zawijania):
-                • logo — `text-xl`, bez wersji `(1.3v)` (ta od `lg`),
+                • logo — `text-xl`, bez wersji `(1.0v)` (ta od `lg`),
                 • `StatusBadge` — wariant compact: bez prefiksu „STATUS:"
                   (szczegóły w status-badge.tsx),
                 • `SocialHub` — dwa mniejsze przyciski (h-7/w-7),

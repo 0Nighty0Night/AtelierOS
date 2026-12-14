@@ -46,6 +46,7 @@ interface PracticeRow {
   skill_ids: string[] | null;
   note: string | null;
   mood: number | null;
+  image_data: string | null;
   created_at: string;
 }
 
@@ -58,6 +59,7 @@ export function mapPracticeRow(row: PracticeRow): PracticeSession {
     skill_ids: sanitizeSkillIds(row.skill_ids),
     note: row.note,
     mood: row.mood,
+    image_data: row.image_data,
     created_at: row.created_at,
   };
 }
@@ -71,7 +73,7 @@ export async function loadPracticeSessions(): Promise<PracticeSession[]> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from('practice_sessions')
-    .select('id, date, minutes, skill_ids, note, mood, created_at')
+    .select('id, date, minutes, skill_ids, note, mood, image_data, created_at')
     .order('date', { ascending: false })
     .order('created_at', { ascending: false });
 
@@ -103,8 +105,9 @@ export async function insertPracticeSession(
       skill_ids: insert.skill_ids,
       note: insert.note,
       mood: insert.mood,
+      image_data: insert.image_data ?? null,
     })
-    .select('id, date, minutes, skill_ids, note, mood, created_at')
+    .select('id, date, minutes, skill_ids, note, mood, image_data, created_at')
     .single();
 
   if (error) throw error;

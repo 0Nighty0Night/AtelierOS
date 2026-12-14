@@ -333,6 +333,10 @@ function PracticeEntry({ entry, onDelete, deleting }: PracticeEntryProps) {
             )}
           </div>
         )}
+        {entry.image_data && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={entry.image_data} alt="" className="mt-2 max-h-48 rounded-xl border border-line object-contain" />
+        )}
         <p className="mt-1 break-words text-sm text-ink">
           {entry.note ? (
             entry.note

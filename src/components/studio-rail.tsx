@@ -118,6 +118,7 @@ const MODULES: ReadonlyArray<{
   { href: '/challenges', labelKey: 'nav.challenges' },
   // #10 z BACKLOG.md — referencje / mood board.
   { href: '/references', labelKey: 'nav.references' },
+  { href: '/guide', labelKey: 'nav.guide' },
   // Ustawienia zawsze na końcu listy modułów.
   { href: '/settings', labelKey: 'nav.settings' },
 ];
