@@ -71,14 +71,14 @@ export const GUIDE: Record<
         ['Stats', 'Your dashboard: six skill bars (anatomy, pose, line, colour, light, detail), rank, daily streak and shortcuts. The mentor updates the bars after reviewing a work.']
       ),
       e(
-        '/chat',
-        ['Czat z mentorem', 'Tu rozmawiasz z mentorem AI: poproś o zadanie na dziś, wyślij pracę do oceny (załącznik ze zdjęciem; „Przygotuj zdjęcie” pozwala obrócić i przyciąć kadr) albo zapytaj o technikę. Wymaga klucza Gemini z Ustawień.'],
-        ['Mentor chat', 'Talk to the AI mentor: ask for today’s task, send a work for review (photo attachment; “Prepare photo” lets you rotate and crop) or ask about technique. Needs the Gemini key from Settings.']
-      ),
-      e(
         '/community',
         ['Społeczność', 'Wspólny feed. Dodajesz post ze zdjęciem, inni dają serduszko, pieczątki (✦ ❦ ✍) i komentarze. Możesz poprosić mentora o recenzję własnego posta. Na górze są prace „Wybrane”. W menu ⋯ przy poście pobierzesz kartę pracy PNG. Prace Community możesz też oceniać w skali 1–10.'],
         ['Community', 'The shared feed. Post a photo; others leave hearts, stamps (✦ ❦ ✍) and comments. You can ask the mentor to review your own post. “Featured” works sit on top. The ⋯ menu on a post downloads a work card PNG. You can also rate Community works 1–10.']
+      ),
+      e(
+        '/chat',
+        ['Czat z mentorem', 'Tu rozmawiasz z mentorem AI: poproś o zadanie na dziś, wyślij pracę do oceny (załącznik ze zdjęciem; „Przygotuj zdjęcie” pozwala obrócić i przyciąć kadr) albo zapytaj o technikę. Wymaga klucza Gemini z Ustawień.'],
+        ['Mentor chat', 'Talk to the AI mentor: ask for today’s task, send a work for review (photo attachment; “Prepare photo” lets you rotate and crop) or ask about technique. Needs the Gemini key from Settings.']
       ),
       e(
         '/gallery',

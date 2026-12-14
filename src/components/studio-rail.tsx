@@ -101,7 +101,7 @@ const MIN_LOG_SECONDS = 60;
  * `practice.module`, …) — zmiana kolejności tutaj bez zmiany stringów
  * w `dictionaries/en.ts` / `pl.ts` rozjedzie pasek z nagłówkami stron.
  */
-const MODULES: ReadonlyArray<{
+export const MODULES: ReadonlyArray<{
   href: string;
   labelKey: TranslationKey;
 }> = [
