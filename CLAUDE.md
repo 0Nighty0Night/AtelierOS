@@ -110,7 +110,7 @@ kolorowej appki. Trzy filary:
 **Typografia — `font-feature-settings` ustawione globalnie w `globals.css`:**
 
 - `body`: `liga`, `kern`, `calt` (ligatury + kerning),
-- `.font-serif` (Cormorant): `liga`, `dlig`, `onum` (cyfry „książkowe"),
+- `.font-serif` (Cormorant): `liga`, `dlig`, `lnum` (cyfry równe — oldstyle „0” wyglądało jak litera O),
 - `.font-mono`: `tnum`, `lnum` (tabular — etykiety, ID, timestampy
   muszą się wyrównywać w pionie).
 

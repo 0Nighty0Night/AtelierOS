@@ -16,6 +16,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import { PageHeader } from '@/components/atoms/page-header';
 import { PushToggle } from '@/components/push-toggle';
 import { PencilCursorToggle } from '@/components/pencil-cursor';
 import { useTheme } from '@/components/theme-provider';
@@ -375,17 +376,7 @@ export default function SettingsPage() {
 
   return (
     <div className="space-y-10">
-      <header className="space-y-3">
-        <p className="font-mono text-[11px] uppercase tracking-[0.3em] text-ink-muted">
-          {t('settings.module')}
-        </p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          {t('settings.title')}
-        </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          {t('settings.subtitle')}
-        </p>
-      </header>
+      <PageHeader eyebrow={t('settings.module')} title={t('settings.title')} subtitle={t('settings.subtitle')} />
 
       {isAdmin && (
         <section className="flex flex-col items-start justify-between gap-4 rounded-3xl border border-primary/40 bg-primary/[0.06] p-6 backdrop-blur-sm sm:flex-row sm:items-center sm:p-8">

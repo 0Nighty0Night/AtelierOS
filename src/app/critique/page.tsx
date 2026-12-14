@@ -4,8 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Loader2, Plus } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 import { CommunityWorkCard } from '@/components/community/work-card';
 import { MEDIUM_SUGGESTIONS } from '@/components/community/critique-preferences';
 import { fetchWorks } from '@/lib/community-works-client';
@@ -56,22 +56,20 @@ export default function CritiquePage() {
 
   return (
     <div className="space-y-10">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-2">
-          <p className="eyebrow">{t('critique.module')}</p>
-          <h1 className="display-serif text-4xl text-ink sm:text-5xl">
-            <SketchUnderline>{t('critique.title')}</SketchUnderline>
-          </h1>
-          <p className="max-w-xl text-sm text-ink-muted">{t('critique.subtitle')}</p>
-        </div>
-        <Link
-          href="/critique/new"
-          className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
-        >
-          <Plus size={14} strokeWidth={2.25} />
-          {t('critique.share')}
-        </Link>
-      </header>
+      <PageHeader
+        eyebrow={t('critique.module')}
+        title={t('critique.title')}
+        subtitle={t('critique.subtitle')}
+        actions={
+      <Link
+        href="/critique/new"
+        className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
+      >
+        <Plus size={14} strokeWidth={2.25} />
+        {t('critique.share')}
+      </Link>
+        }
+      />
 
       {picks.length > 0 && (
         <section className="space-y-4">

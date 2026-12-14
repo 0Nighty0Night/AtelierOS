@@ -13,8 +13,8 @@ import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { MentorScore, timeAgo } from '@/lib/community-client';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 interface GalleryItem {
   id: string;
@@ -131,15 +131,11 @@ export default function GalleryPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <p className="eyebrow">{t('gallery.module')}</p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          <SketchUnderline>{t('gallery.title')}</SketchUnderline>
-        </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          {t(community ? 'gallery.subtitleCommunity' : 'gallery.subtitle')}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={t('gallery.module')}
+        title={t('gallery.title')}
+        subtitle={t(community ? 'gallery.subtitleCommunity' : 'gallery.subtitle')}
+      />
 
       {/* --- Redakcyjny pasek statystyk: ile prac, ile z opinią mentora.
           Pojawia się tylko gdy coś jest na ścianie, żeby nie dublować

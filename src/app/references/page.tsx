@@ -7,8 +7,8 @@ import { FolderOpen, Loader2, Plus, Trash2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 import {
   TITLE_MAX_LENGTH,
   sortBoards,
@@ -151,15 +151,11 @@ export default function ReferencesPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <p className="eyebrow">{t('references.module')}</p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          <SketchUnderline>{t('references.title')}</SketchUnderline>
-        </h1>
-        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          {t('references.subtitle')}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={t('references.module')}
+        title={t('references.title')}
+        subtitle={t('references.subtitle')}
+      />
 
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2 border-y border-line/40 py-3">
         <p className="plate-label">

@@ -7,8 +7,8 @@ import { useI18n } from '@/lib/i18n/context';
 import type { ChallengeSummary } from '@/lib/challenges';
 import { listChallenges } from '@/lib/challenges-client';
 import { ChallengeCard } from '@/components/challenges/challenge-card';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 /**
  * Lista aktywnych wyzwań (backlog #9).
@@ -74,15 +74,11 @@ export default function ChallengesPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <p className="eyebrow">{t('challenge.module')}</p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          <SketchUnderline>{t('challenge.title')}</SketchUnderline>
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
-          {t('challenge.subtitle')}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={t('challenge.module')}
+        title={t('challenge.title')}
+        subtitle={t('challenge.subtitle')}
+      />
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">

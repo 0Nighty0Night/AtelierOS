@@ -22,8 +22,8 @@ import { PracticeForm } from '@/components/practice-form';
 import { StreakLines } from '@/components/streak-lines';
 import { BacklogPanel } from '@/components/backlog-panel';
 import { OFFLINE_SYNCED_EVENT } from '@/lib/offline-queue';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 /**
  * Dziennik praktyki — moduł `08`.
@@ -158,15 +158,11 @@ export default function PracticePage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <p className="eyebrow">{t('practice.module')}</p>
-        <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-          <SketchUnderline>{t('practice.title')}</SketchUnderline>
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-ink-muted">
-          {t('practice.subtitle')}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow={t('practice.module')}
+        title={t('practice.title')}
+        subtitle={t('practice.subtitle')}
+      />
 
       {error && (
         <div className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-xs leading-relaxed text-ink">

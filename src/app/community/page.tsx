@@ -28,8 +28,8 @@ import {
 } from '@/lib/community-client';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { PageHeader } from '@/components/atoms/page-header';
 import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 /**
  * Tryby sortowania feedu. `'following'` (backlog #11) jest filtrem
@@ -190,13 +190,30 @@ export default function CommunityPage() {
 
   return (
     <div className="space-y-8">
-      <header className="space-y-3">
-        <p className="eyebrow">{t('community.module')}</p>
-        <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-end">
-          <h1 className="font-serif text-4xl font-medium tracking-tight text-ink sm:text-5xl">
-            <SketchUnderline>{t('community.title')}</SketchUnderline>
-          </h1>
-          <div className="flex flex-wrap items-center gap-2">
+      <PageHeader
+        eyebrow={t('community.module')}
+        title={t('community.title')}
+        subtitle={t('community.subtitle')}
+        actions={
+          <>
+            <button
+              onClick={() => setSearchOpen((v) => !v)}
+              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
+            >
+              <Search size={14} strokeWidth={1.75} />
+              {t('common.search')}
+            </button>
+            <Link
+              href="/community/new"
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
+            >
+              <Plus size={14} strokeWidth={2.5} />
+              {t('community.addWork')}
+            </Link>
+          </>
+        }
+        meta={
+          <div>
             {myHandle && (
               <button
                 type="button"
@@ -219,26 +236,9 @@ export default function CommunityPage() {
                 </span>
               </button>
             )}
-            <button
-              onClick={() => setSearchOpen((v) => !v)}
-              className="inline-flex items-center gap-2 rounded-full border border-line bg-surface-2/60 px-4 py-2 text-sm text-ink transition hover:bg-surface-2"
-            >
-              <Search size={14} strokeWidth={1.75} />
-              {t('common.search')}
-            </button>
-            <Link
-              href="/community/new"
-              className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-medium text-white transition hover:opacity-90"
-            >
-              <Plus size={14} strokeWidth={2.5} />
-              {t('community.addWork')}
-            </Link>
           </div>
-        </div>
-        <p className="max-w-xl text-sm leading-relaxed text-ink-muted">
-          {t('community.subtitle')}
-        </p>
-      </header>
+        }
+      />
 
       <div className="flex flex-wrap gap-2">
         {FEED_SORTS.filter(

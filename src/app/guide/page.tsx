@@ -6,8 +6,7 @@ import { useSession } from '@/components/session-provider';
 import { GUIDE } from '@/lib/guide';
 import { MODULES } from '@/components/studio-rail';
 import { visibleIn } from '@/lib/workspace';
-import { Ornament } from '@/components/atoms/ornament';
-import { SketchUnderline } from '@/components/atoms/sketch-underline';
+import { PageHeader } from '@/components/atoms/page-header';
 
 /** Samouczek: co jest gdzie i do czego służy — osobno dla Mentora i Community. */
 export default function GuidePage() {
@@ -20,14 +19,7 @@ export default function GuidePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-8">
-      <header className="space-y-3">
-        <span className="eyebrow">{t('nav.guide')}</span>
-        <h1 className="display-serif text-4xl text-ink sm:text-5xl">
-          <SketchUnderline>{t('nav.guide')}</SketchUnderline>
-        </h1>
-        <p className="text-sm leading-relaxed text-ink-muted">{guide.intro[language]}</p>
-      </header>
-      <Ornament />
+      <PageHeader eyebrow={t('nav.guide')} title={t('nav.guide')} subtitle={guide.intro[language]} />
       <ol className="space-y-4">
         {guide.entries.map((entry) => (
           <li key={entry.href} className="card-atelier border border-line bg-surface/70 p-4 sm:p-5">
