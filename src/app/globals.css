@@ -1068,58 +1068,131 @@ a.card-atelier {
   }
 }
 
-/* === Animacja włączenia mentora: „tusz” ================================== */
-.mentor-wake-ring {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: mentorInk 1.3s cubic-bezier(0.65, 0, 0.25, 1) 0.1s forwards;
+/* === Kinowe włączenie / wyłączenie dnia (DayCinema) ====================== */
+.cine-bg {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse at 50% 50%, transparent 35%, color-mix(in srgb, var(--c-ink) 22%, transparent) 100%),
+    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 55%),
+    var(--c-canvas);
 }
-.mentor-wake-ring-2 {
-  animation-delay: 0.45s;
-  animation-duration: 1.1s;
+/* Czarne pasy kina wsuwają się od krawędzi i wysuwają pod koniec. */
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: var(--c-ink);
+  transform: scaleY(0);
 }
-@keyframes mentorInk {
-  to { stroke-dashoffset: 0; }
+.cine-bar-top { top: 0; transform-origin: top; }
+.cine-bar-bottom { bottom: 0; transform-origin: bottom; }
+.cine-on .cine-bar { animation: cineBars 2.7s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+.cine-off .cine-bar { animation: cineBars 2s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes cineBars {
+  0% { transform: scaleY(0); }
+  25% { transform: scaleY(1); }
+  75% { transform: scaleY(1); }
+  100% { transform: scaleY(0); }
 }
-.mentor-wake-spark {
-  opacity: 0;
-  animation: mentorSpark 0.7s ease-out forwards;
-}
-@keyframes mentorSpark {
-  0% { opacity: 0; transform-box: fill-box; }
-  30% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.mentor-wake-dot {
-  height: 0.65rem;
-  width: 0.65rem;
+
+/* Poświata: rozkwita (on) albo zapada się do punktu (off). */
+.cine-bloom {
+  position: absolute;
+  width: min(80vmin, 640px);
+  height: min(80vmin, 640px);
   border-radius: 9999px;
-  margin-bottom: 1.1rem;
-  background: var(--c-accent);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-accent) 60%, transparent);
-  animation: mentorDot 1.6s ease-out 0.3s both;
-}
-@keyframes mentorDot {
-  0% { transform: scale(0); opacity: 0; }
-  35% { transform: scale(1.3); opacity: 1; }
-  100% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 22px color-mix(in srgb, var(--c-accent) 0%, transparent); }
-}
-/* Napis „odsłania się” spod pióra — od lewej do prawej. */
-.mentor-wake-word {
-  clip-path: inset(0 100% 0 0);
-  animation: mentorReveal 1s cubic-bezier(0.65, 0, 0.25, 1) 0.8s forwards;
-}
-@keyframes mentorReveal {
-  to { clip-path: inset(0 0 0 0); }
-}
-.mentor-wake-sub {
+  background: radial-gradient(circle, color-mix(in srgb, var(--c-accent) 55%, transparent) 0%, color-mix(in srgb, var(--c-primary) 22%, transparent) 35%, transparent 68%);
   opacity: 0;
-  animation: atelierFadeUp 1s ease-out 1.5s forwards;
 }
+.cine-on .cine-bloom { animation: cineBloomOn 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
+.cine-off .cine-bloom { animation: cineBloomOff 1.8s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes cineBloomOn {
+  0% { transform: scale(0.05); opacity: 0; }
+  35% { opacity: 1; }
+  100% { transform: scale(1); opacity: 0.55; }
+}
+@keyframes cineBloomOff {
+  0% { transform: scale(1); opacity: 0.55; }
+  70% { opacity: 0.9; }
+  100% { transform: scale(0.02); opacity: 0; }
+}
+
+/* Cienkie pierścienie: od środka na zewnątrz (on) i do środka (off). */
+.cine-ring {
+  position: absolute;
+  width: min(60vmin, 460px);
+  height: min(60vmin, 460px);
+  border-radius: 9999px;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 55%, transparent);
+  opacity: 0;
+}
+.cine-on .cine-ring { animation: cineRingOut 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards; }
+.cine-off .cine-ring { animation: cineRingIn 1.6s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
+@keyframes cineRingOut {
+  0% { transform: scale(0.15); opacity: 0; }
+  25% { opacity: 0.8; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+@keyframes cineRingIn {
+  0% { transform: scale(2.2); opacity: 0; }
+  30% { opacity: 0.8; }
+  100% { transform: scale(0.1); opacity: 0; }
+}
+
+/* Anamorficzna flara: pozioma kreska światła przez środek kadru. */
+.cine-flare {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--c-accent) 30%, #fff 50%, var(--c-accent) 70%, transparent);
+  box-shadow: 0 0 24px 4px color-mix(in srgb, var(--c-accent) 60%, transparent);
+  transform: scaleX(0);
+  opacity: 0;
+}
+.cine-on .cine-flare { animation: cineFlareOn 2s cubic-bezier(0.65, 0, 0.35, 1) 0.5s forwards; }
+.cine-off .cine-flare { animation: cineFlareOff 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.2s forwards; }
+@keyframes cineFlareOn {
+  0% { transform: scaleX(0); opacity: 0; }
+  30% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(1.05); opacity: 0; }
+}
+@keyframes cineFlareOff {
+  0% { transform: scaleX(1.05); opacity: 0; }
+  30% { transform: scaleX(1); opacity: 1; }
+  100% { transform: scaleX(0); opacity: 0; }
+}
+
+/* Napis: rozstaw liter zbiega się i wyostrza (on); rozchodzi i rozmywa (off). */
+.cine-word {
+  color: var(--c-ink);
+  letter-spacing: 0.5em;
+  filter: blur(14px);
+  opacity: 0;
+  text-shadow: 0 0 40px color-mix(in srgb, var(--c-primary) 50%, transparent);
+}
+.cine-on .cine-word { animation: cineWordOn 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards; }
+.cine-off .cine-word { animation: cineWordOff 1.3s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards; }
+@keyframes cineWordOn {
+  0% { letter-spacing: 0.5em; filter: blur(14px); opacity: 0; }
+  100% { letter-spacing: 0.02em; filter: blur(0); opacity: 1; }
+}
+@keyframes cineWordOff {
+  0% { letter-spacing: 0.02em; filter: blur(0); opacity: 1; }
+  100% { letter-spacing: 0.5em; filter: blur(14px); opacity: 0; }
+}
+.cine-sub { color: var(--c-ink-muted); opacity: 0; }
+.cine-on .cine-sub { animation: atelierFadeUp 1.1s ease-out 1.6s forwards; }
+.cine-off .cine-sub { animation: cineSubOff 0.9s ease-in 0.1s forwards; }
+@keyframes cineSubOff {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(10px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .mentor-wake-ring { stroke-dashoffset: 0; animation: none; }
-  .mentor-wake-spark { display: none; }
-  .mentor-wake-dot { animation: none; }
-  .mentor-wake-word { clip-path: none; animation: none; }
-  .mentor-wake-sub { opacity: 1; animation: none; }
+  .cine-bar, .cine-bloom, .cine-ring, .cine-flare { display: none; }
+  .cine-word { animation: none !important; filter: none; opacity: 1; letter-spacing: 0.02em; }
+  .cine-sub { animation: none !important; opacity: 1; }
 }
