@@ -252,7 +252,16 @@ const en = {
   'settings.passwordError': 'Could not change the password.',
   'settings.passwordNoEmail':
     'This account signs in through Google — there is no password to change.',
+  'export.title': 'Exhibition catalogue',
+  'export.cover': 'Cover title',
+  'export.generate': 'Save as PDF',
+  'export.works': '{n} works',
+  'export.untitled': 'Untitled',
+  'export.open': 'Export catalogue',
+  'filter.search': 'Search your works by name…',
   'settings.theme': 'Theme',
+  'settings.cursorPencil': 'Pencil cursor',
+  'settings.cursorPencilHint': 'Replaces the mouse pointer with a pencil. Off by default; not used on touch screens.',
   'settings.themeDesc':
     'The theme controls interface brightness, the primary (tint of background and text), and the gradients of bars and accents. Saved to your account.',
   'settings.themeModeDark': 'dark',

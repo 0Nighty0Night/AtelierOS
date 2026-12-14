@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Trash2,
 } from 'lucide-react';
+import { filterByName, queryFromSearch, searchFromQuery } from '@/lib/gallery-filter';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
@@ -43,6 +44,18 @@ export default function GalleryPage() {
   const [items, setItems] = useState<GalleryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [visible, setVisible] = useState(PAGE_SIZE);
+  const [query, setQuery] = useState('');
+
+  // Stan wyszukiwania w URL (?q=), żeby dało się udostępnić link.
+  useEffect(() => {
+    setQuery(queryFromSearch(window.location.search));
+  }, []);
+
+  function changeQuery(value: string) {
+    setQuery(value);
+    setVisible(PAGE_SIZE);
+    window.history.replaceState(null, '', `${window.location.pathname}${searchFromQuery(value)}`);
+  }
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
 
@@ -111,8 +124,9 @@ export default function GalleryPage() {
     );
   }
 
-  const shown = items.slice(0, visible);
-  const hasMore = items.length > visible;
+  const filtered = filterByName(items, query);
+  const shown = filtered.slice(0, visible);
+  const hasMore = filtered.length > visible;
   const reviewedCount = items.filter((i) => i.mentor_header).length;
 
   return (
@@ -143,6 +157,17 @@ export default function GalleryPage() {
             </p>
           )}
         </div>
+      )}
+
+      {items.length > 0 && (
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => changeQuery(e.target.value)}
+          placeholder={t('filter.search')}
+          aria-label={t('filter.search')}
+          className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-primary/60"
+        />
       )}
 
       {items.length === 0 ? (

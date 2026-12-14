@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
 import { Nav } from '@/components/nav';
 import { StudioRail } from '@/components/studio-rail';
+import { PencilCursor } from '@/components/pencil-cursor';
 import { ThemeProvider } from '@/components/theme-provider';
 import { StatusProvider } from '@/components/status-provider';
 import { SessionProvider } from '@/components/session-provider';
@@ -197,6 +198,7 @@ export default async function RootLayout({
         <I18nProvider initialLanguage={language}>
           <SessionProvider>
             <ThemeProvider>
+              <PencilCursor />
               <StatusProvider>
                 {/*
                   `StatusDim` (przygaszenie UI gdy mentor jest w standby /

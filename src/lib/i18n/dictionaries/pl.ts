@@ -246,6 +246,15 @@ export const plDictionary: Dictionary = {
   'settings.passwordError': 'Nie udało się zmienić hasła.',
   'settings.passwordNoEmail':
     'To konto loguje się przez Google — nie ma hasła do zmiany.',
+  'settings.cursorPencil': 'Kursor-ołówek',
+  'settings.cursorPencilHint': 'Zamienia kursor myszy na ołówek. Domyślnie wyłączony; nie działa na ekranach dotykowych.',
+  'export.title': 'Katalog wystawy',
+  'export.cover': 'Tytuł okładki',
+  'export.generate': 'Zapisz jako PDF',
+  'export.works': 'Prace: {n}',
+  'export.untitled': 'Bez tytułu',
+  'export.open': 'Eksportuj katalog',
+  'filter.search': 'Szukaj prac po nazwie…',
   'settings.theme': 'Motyw',
   'settings.themeDesc':
     'Motyw steruje jasnością interfejsu, kolorem wiodącym (tint tła i tekstu) oraz gradientem pasków i akcentów. Zapisuje się na Twoim koncie.',

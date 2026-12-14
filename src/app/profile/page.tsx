@@ -275,6 +275,14 @@ export default function ProfilePage() {
                 {ta(language, 'viewProfile')}
               </Link>
             )}
+            {user && (
+              <Link
+                href="/print/portfolio"
+                className="inline-flex items-center rounded-full border border-white/40 bg-black/40 px-3 py-1.5 text-[11px] text-white backdrop-blur transition hover:bg-black/60"
+              >
+                {t('export.open')}
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setCustomizing(true)}

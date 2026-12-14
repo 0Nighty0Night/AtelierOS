@@ -916,3 +916,27 @@ body::after {
     animation: none;
   }
 }
+
+/* #28 Kursor-ołówek: tylko przy wskaźniku precyzyjnym i po włączeniu w Ustawieniach.
+   Nad klikalnymi elementami zostaje systemowa rączka — widać, gdzie się klika. */
+@media (pointer: fine) {
+  html[data-cursor='pencil'] {
+    cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M3 29l2-7L22 5l5 5L10 27z' fill='%23d9b36a' stroke='%231f1914' stroke-width='1.5' stroke-linejoin='round'/><path d='M3 29l2-7 5 5z' fill='%231f1914'/></svg>") 3 29, auto;
+  }
+  html[data-cursor='pencil'] a,
+  html[data-cursor='pencil'] button,
+  html[data-cursor='pencil'] [role='button'],
+  html[data-cursor='pencil'] label,
+  html[data-cursor='pencil'] select {
+    cursor: pointer;
+  }
+}
+
+/* #34 Katalog portfolio: A4 pion, bez interfejsu aplikacji. */
+@media print {
+  @page { size: A4 portrait; margin: 10mm; }
+  header, nav, aside, .print-hide { display: none !important; }
+  body::after { display: none; }
+  main { padding: 0 !important; }
+  .portfolio-page { break-after: page; border: 0; }
+}
