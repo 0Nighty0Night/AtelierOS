@@ -45,80 +45,62 @@ export function ActivationAnimation({
   return createPortal(
     <div
       aria-hidden
-      className="fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-700"
+      className="mentor-wake fixed inset-0 z-[300] flex items-center justify-center overflow-hidden transition-opacity duration-700"
       style={{
-        // Tło oparte na SAMYM `--c-canvas` + subtelna ciepła poświata.
         background:
-          'radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--c-primary) 10%, transparent), transparent 55%), var(--c-canvas)',
+          'radial-gradient(circle at 50% 46%, color-mix(in srgb, var(--c-primary) 12%, transparent), transparent 60%), var(--c-canvas)',
         opacity: fading ? 0 : 1,
         pointerEvents: 'none',
       }}
     >
-      {[0, 1, 2, 3, 4].map((i) => (
-        <span
-          key={i}
-          className="absolute rounded-full border"
-          style={{
-            inset: 0,
-            margin: 'auto',
-            // BAZA `min(70vmin, 520px)` — oryginalna wartość. To klucz do
-            // efektu „jak na początku”: na desktopie 1920 × 1080 baza to
-            // 520 px (cap aktywny), więc największa średnica pierścienia
-            // podczas animacji (scale 2.5) to 1300 px — pełne kółko MIEŚCI
-            // się w kadrze i widać je przez całą animację, a nie tylko
-            // fragment łuku. Na telefonie 390 × 844 vmin = 390, więc
-            // 70vmin = 273 px — proporcjonalnie mniejsze.
-            //
-            // Wcześniejsze próby z jedną dużą bazą (`100vmax`, `150vmax`)
-            // dawały na starcie pierścień większy niż ekran, przez co
-            // zamiast kółka było widać łuk przelatujący przez kadr —
-            // wrażenie „mało widoczne" + „za szybko".
-            width: 'min(70vmin, 520px)',
-            height: 'min(70vmin, 520px)',
-            // 60 % krycia — pełne kolory motywu na jasnym tle rysują
-            // zbyt ciężkie, ciemne kręgi.
-            borderColor:
-              i % 2 === 0
-                ? 'color-mix(in srgb, var(--c-primary) 60%, transparent)'
-                : 'color-mix(in srgb, var(--c-accent) 60%, transparent)',
-            opacity: 0,
-            animation: `atelierRing 2.4s ease-out ${i * 0.25}s forwards`,
-          }}
+      {/* Tusz: odręczny krąg rysuje się sam, a po nim rozchodzi się falą. */}
+      <svg
+        viewBox="0 0 200 200"
+        className="absolute h-[min(62vmin,420px)] w-[min(62vmin,420px)]"
+        fill="none"
+        strokeLinecap="round"
+      >
+        <path
+          pathLength={1}
+          d="M100 14c52 -2 88 36 86 88c-2 50 -38 86 -90 84c-50 -2 -84 -38 -82 -88c2 -46 34 -82 86 -84c14 -1 26 3 36 9"
+          stroke="var(--c-primary)"
+          strokeWidth={3}
+          className="mentor-wake-ring"
         />
-      ))}
-      {/*
-        Core — `relative`, żeby malował się PO pierścieniach (ma pozycjonowanie).
-      */}
-      <span
-        className="relative h-4 w-4 rounded-full"
-        style={{
-          background: 'var(--c-accent)',
-          // Zmniejszony, półprzezroczysty glow — poprzednia wersja miała
-          // pełny `--c-primary`/`--c-accent` w `box-shadow`, co na jasnych
-          // motywach dawało ciemną plamę wypełniającą większość ekranu.
-          boxShadow:
-            '0 0 24px 4px color-mix(in srgb, var(--c-accent) 55%, transparent), 0 0 60px 16px color-mix(in srgb, var(--c-primary) 30%, transparent)',
-          animation: 'atelierCore 2.4s ease-in-out forwards',
-        }}
-      />
-      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+        <path
+          pathLength={1}
+          d="M100 30c42 -1 70 28 68 70c-2 40 -30 68 -72 66c-40 -2 -66 -30 -64 -70c1 -36 26 -64 62 -66"
+          stroke="var(--c-accent)"
+          strokeWidth={1.5}
+          opacity={0.7}
+          className="mentor-wake-ring mentor-wake-ring-2"
+        />
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+          <line
+            key={i}
+            x1={100}
+            y1={4}
+            x2={100}
+            y2={-6}
+            stroke="var(--c-accent)"
+            strokeWidth={2}
+            className="mentor-wake-spark"
+            style={{ transform: `rotate(${i * 45}deg)`, transformOrigin: '100px 100px', animationDelay: `${1.05 + i * 0.03}s` }}
+          />
+        ))}
+      </svg>
+
+      <div className="relative flex flex-col items-center">
+        <span className="mentor-wake-dot" />
         <div
-          className="font-serif text-4xl tracking-tight"
-          style={{
-            color: 'var(--c-ink)',
-            textShadow:
-              '0 0 30px color-mix(in srgb, var(--c-primary) 60%, transparent)',
-            animation: 'atelierFadeUp 1.4s ease-out 0.4s both',
-          }}
+          className="mentor-wake-word font-serif text-5xl tracking-tight"
+          style={{ color: 'var(--c-ink)' }}
         >
           AtelierOS
         </div>
         <div
-          className="mt-3 font-mono text-[11px] uppercase tracking-[0.5em]"
-          style={{
-            color: 'var(--c-ink-muted)',
-            animation: 'atelierFadeUp 1.4s ease-out 0.7s both',
-          }}
+          className="mentor-wake-sub mt-3 font-mono text-[11px] uppercase tracking-[0.5em]"
+          style={{ color: 'var(--c-ink-muted)' }}
         >
           {t('anim.activation')}
         </div>
