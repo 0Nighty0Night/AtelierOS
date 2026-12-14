@@ -118,9 +118,10 @@ const MODULES: ReadonlyArray<{
   { href: '/challenges', labelKey: 'nav.challenges' },
   // #10 z BACKLOG.md — referencje / mood board.
   { href: '/references', labelKey: 'nav.references' },
-  { href: '/guide', labelKey: 'nav.guide' },
-  // Ustawienia zawsze na końcu listy modułów.
+  // Ustawienia, a za nimi samouczek (/guide) — zawsze na końcu.
   { href: '/settings', labelKey: 'nav.settings' },
+  // Samouczek pod Ustawieniami — mniej użytkowy, więc na samym końcu.
+  { href: '/guide', labelKey: 'nav.guide' },
 ];
 
 /**

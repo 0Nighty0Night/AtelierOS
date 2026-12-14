@@ -7,6 +7,8 @@ export type WorkspaceMode = 'mentor' | 'community';
 
 export const WORKSPACE_MODES: readonly WorkspaceMode[] = ['mentor', 'community'];
 
+export const GUIDE_PATH = '/guide';
+
 export const ONBOARDING_ATELIER_PATH = '/onboarding/atelier';
 
 /** Trasy, które istnieją tylko w jednym wariancie. */
@@ -46,7 +48,8 @@ export function workspaceRedirect(
 ): string | null {
   const onOnboarding = under(pathname, ONBOARDING_ATELIER_PATH);
   if (mode === null) return onOnboarding ? null : ONBOARDING_ATELIER_PATH;
-  if (onOnboarding) return workspaceHome(mode);
+  // Świeżo założone konto ląduje w samouczku, żeby ogarnąć, co jest gdzie.
+  if (onOnboarding) return GUIDE_PATH;
   const other: WorkspaceMode = mode === 'mentor' ? 'community' : 'mentor';
   return ONLY_IN[other].some((p) => under(pathname, p)) ? workspaceHome(mode) : null;
 }

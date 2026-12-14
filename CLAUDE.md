@@ -278,7 +278,7 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
   `src/lib/work-card-image.ts`).
 - Backlog #41: „Przygotuj zdjęcie” — obrót / kadr 1:1, 4:5 przy
   załącznikach w czacie (`ImageEditor`, `src/lib/crop.ts`).
-- Pasek boczny: Ustawienia jako ostatni moduł (09); praktyka 06,
+- Pasek boczny: Ustawienia (09), a pod nimi Samouczek (10) jako ostatni moduł; nowe konto po wyborze atelier ląduje w /guide; praktyka 06,
   wyzwania 07, referencje 08.
 - Część II planu, Wave 0–2 (PR-W1–W10): wariant konta, „Wybierz swoje
   atelier”, nawigacja/ustawienia/403 dla Community, krytyka rówieśnicza

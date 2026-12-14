@@ -6,7 +6,7 @@ import { Check, Sparkles, Users } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { Ornament } from '@/components/atoms/ornament';
 import { useI18n } from '@/lib/i18n/context';
-import { workspaceHome, type WorkspaceMode } from '@/lib/workspace';
+import { GUIDE_PATH, type WorkspaceMode } from '@/lib/workspace';
 
 const OPTIONS = [
   { mode: 'mentor', Icon: Sparkles },
@@ -39,7 +39,7 @@ export function ChooseAtelier() {
       // 409 = wybrane wcześniej (np. w drugiej karcie) — po prostu odświeżamy.
       if (!res.ok && res.status !== 409) throw new Error();
       await refreshModeration();
-      router.replace(workspaceHome(choice));
+      router.replace(GUIDE_PATH);
     } catch {
       setError(t('workspace.error'));
       setSaving(false);

@@ -8,8 +8,8 @@ describe('workspaceRedirect', () => {
   });
 
   it('po wyborze nie zostawia na ekranie wyboru', () => {
-    expect(workspaceRedirect('/onboarding/atelier', 'mentor')).toBe('/stats');
-    expect(workspaceRedirect('/onboarding/atelier', 'community')).toBe('/critique');
+    expect(workspaceRedirect('/onboarding/atelier', 'mentor')).toBe('/guide');
+    expect(workspaceRedirect('/onboarding/atelier', 'community')).toBe('/guide');
   });
 
   it('Community nie wejdzie do mentora, krytyka jest wspólna', () => {
