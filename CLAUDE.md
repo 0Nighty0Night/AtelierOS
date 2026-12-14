@@ -317,4 +317,5 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
   `drawing_sessions` — historyczne, nie przenumerowujemy.
 - `0037`: `posts.community_work_id` — post Community tworzy pracę do krytyki.
 - `0038`: zdjęcie w praktyce; `0039` nie istnieje (numer pominięty); `0040`: `work_notes` (adnotacje); `0041`: `push_subscriptions`.
-- **Następna wolna: `0042`.**
+- `0042`: domyślny model Gemini = 2.5 Flash.
+- **Następna wolna: `0043`.**

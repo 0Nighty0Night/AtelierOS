@@ -39,10 +39,13 @@ import type { Language } from '@/lib/i18n/types';
 export const runtime = 'nodejs';
 
 const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
+// 2.5 Flash jest najrzadziej przeciążony — domyślny i pierwszy zapas.
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
 const DEFAULT_GROQ_MODEL = 'qwen/qwen3.8-27b';
 /** Tańszy model Gemini na ten sam klucz, gdy wybrany jest przeciążony. */
-const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
+const FALLBACK_GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+/** Zapasowe modele Groq (ten sam klucz), gdy wybrany jest przeciążony lub niedostępny. */
+const FALLBACK_GROQ_MODELS = ['qwen/qwen3.6-27b', 'meta-models/muse-spark-open'];
 
 interface GeminiPart {
   text?: string;
@@ -387,12 +390,14 @@ function buildAttempts(profile: ServerProfile, messages: ChatMessage[], systemIn
   const gemini: LlmAttempt[] = [];
   if (geminiKey) {
     const model = profile.gemini_model || DEFAULT_GEMINI_MODEL;
-    for (const m of new Set([model, FALLBACK_GEMINI_MODEL])) {
+    for (const m of new Set([model, ...FALLBACK_GEMINI_MODELS])) {
       gemini.push(geminiAttempt(geminiKey, m, messages, systemInstruction));
     }
   }
   const groq: LlmAttempt[] = groqKey
-    ? [groqAttempt(groqKey, profile.groq_model || DEFAULT_GROQ_MODEL, messages, systemInstruction)]
+    ? [...new Set([profile.groq_model || DEFAULT_GROQ_MODEL, DEFAULT_GROQ_MODEL, ...FALLBACK_GROQ_MODELS])].map((m) =>
+        groqAttempt(groqKey, m, messages, systemInstruction)
+      )
     : [];
 
   return primary === 'groq' ? { primary: groq, rest: gemini } : { primary: gemini, rest: groq };

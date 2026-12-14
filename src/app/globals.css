@@ -921,7 +921,7 @@ body::after {
    Nad klikalnymi elementami zostaje systemowa rączka — widać, gdzie się klika. */
 @media (pointer: fine) {
   html[data-cursor='pencil'] {
-    cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><path d='M3 29l2-7L22 5l5 5L10 27z' fill='%23d9b36a' stroke='%231f1914' stroke-width='1.5' stroke-linejoin='round'/><path d='M3 29l2-7 5 5z' fill='%231f1914'/></svg>") 3 29, auto;
+    cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'><g transform='rotate(45 16 16)' stroke='%231f1914' stroke-width='1' stroke-linejoin='round'><rect x='13' y='1.5' width='6' height='4' rx='1.2' fill='%23e3a6a0'/><rect x='13' y='5.5' width='6' height='3' fill='%23b9b3a8'/><rect x='13' y='8.5' width='6' height='13.5' fill='%23d9b36a'/><path d='M16 8.5v13.5' stroke='%23b8903f' stroke-width='1'/><path d='M13 22h6l-3 7z' fill='%23f1dfc0'/><path d='M15 26.6h2L16 29z' fill='%231f1914'/></g></svg>") 7 25, auto;
   }
   html[data-cursor='pencil'] a,
   html[data-cursor='pencil'] button,
