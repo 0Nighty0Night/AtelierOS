@@ -9,7 +9,7 @@
  * Ten plik leży w `public/`, więc nie jest transpilowany — używaj tylko
  * składni wspieranej przez docelowe przeglądarki (bez TS, bez importów).
  */
-const VERSION = 'v7';
+const VERSION = 'v8';
 
 const STATIC_CACHE = `atelier-static-${VERSION}`;
 const PAGES_CACHE = `atelier-pages-${VERSION}`;
@@ -151,4 +151,31 @@ self.addEventListener('fetch', (event) => {
       })()
     );
   }
+});
+
+
+/* -------------------------------- PUSH ------------------------------- */
+// #39: serwer wysyła puste powiadomienie (bez szyfrowanego ładunku), więc
+// treść jest ogólna i zależy tylko od języka przeglądarki.
+
+self.addEventListener('push', (event) => {
+  const pl = ((self.navigator && self.navigator.language) || '').toLowerCase().startsWith('pl');
+  event.waitUntil(
+    self.registration.showNotification('Atelier OS', {
+      body: pl ? 'Masz nowe powiadomienie.' : 'You have a new notification.',
+      icon: '/icons/atelier.svg',
+      tag: 'atelier-os',
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      if (all.length > 0) return all[0].focus();
+      return self.clients.openWindow('/community');
+    })()
+  );
 });

@@ -16,6 +16,7 @@ import {
   Trash2,
   Wand2,
 } from 'lucide-react';
+import { PushToggle } from '@/components/push-toggle';
 import { PencilCursorToggle } from '@/components/pencil-cursor';
 import { useTheme } from '@/components/theme-provider';
 import { useSession } from '@/components/session-provider';
@@ -747,6 +748,7 @@ export default function SettingsPage() {
         </div>
         <p className="text-sm text-ink-muted">{t('settings.themeDesc')}</p>
         <PencilCursorToggle />
+        <PushToggle />
 
         <div className="grid gap-3 sm:grid-cols-2">
           {[AUTO_PRESET, ...themes].map((th) => {

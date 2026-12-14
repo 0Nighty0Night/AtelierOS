@@ -1,3 +1,4 @@
+import { notifyUserPush } from '@/lib/push';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createServerSupabaseClient,
@@ -215,6 +216,7 @@ export async function POST(
       post_id: id,
       payload: { preview: content.slice(0, 80) },
     });
+    await notifyUserPush(admin, post.user_id);
   }
 
   const [comment] = await withAuthors(admin, [created as CommentRow]);

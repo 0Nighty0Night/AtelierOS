@@ -21,6 +21,7 @@ import { streakFromDates } from '@/lib/practice-streak';
 import { PracticeForm } from '@/components/practice-form';
 import { StreakLines } from '@/components/streak-lines';
 import { BacklogPanel } from '@/components/backlog-panel';
+import { OFFLINE_SYNCED_EVENT } from '@/lib/offline-queue';
 import { Ornament } from '@/components/atoms/ornament';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
@@ -51,8 +52,17 @@ import { SketchUnderline } from '@/components/atoms/sketch-underline';
  * stan lokalny (`localStorage`) i NIE jest tu mieszany — patrz komentarz
  * w `src/lib/practice-streak.ts`.
  */
+function useReloadOnSync() {
+  useEffect(() => {
+    const reload = () => window.location.reload();
+    window.addEventListener(OFFLINE_SYNCED_EVENT, reload);
+    return () => window.removeEventListener(OFFLINE_SYNCED_EVENT, reload);
+  }, []);
+}
+
 export default function PracticePage() {
   const { user, loading: sessionLoading } = useSession();
+  useReloadOnSync();
   const { t, language } = useI18n();
   const locale = language === 'pl' ? 'pl-PL' : 'en-GB';
 

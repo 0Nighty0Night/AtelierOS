@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n/context';
 import { useSession } from '@/components/session-provider';
 import { ScoreBars } from '@/components/score-bars';
 import { Ornament } from '@/components/atoms/ornament';
+import { MarginNotes } from '@/components/community/margin-notes';
 import { PersonAvatar, RatingState } from '@/components/community/work-card';
 import { RatingForm } from '@/components/community/rating-form';
 import { mediumLabel } from '@/components/community/critique-preferences';
@@ -82,12 +83,7 @@ export default function CritiqueWorkPage({ params }: { params: Promise<{ id: str
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="space-y-4">
-          <div className="overflow-hidden rounded-2xl border border-line bg-canvas">
-            {work.image && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={work.image} alt={work.caption || t('common.work')} className="mx-auto max-h-[80vh] w-full object-contain" />
-            )}
-          </div>
+          <MarginNotes workId={work.id} image={work.image} alt={work.caption || t('common.work')} />
           <Link href={`/u/${work.user_id}`} className="group flex items-center gap-3">
             <PersonAvatar person={work.author} />
             <span className="min-w-0">

@@ -1,3 +1,4 @@
+import { notifyUserPush } from '@/lib/push';
 import { NextResponse } from 'next/server';
 import {
   createServerSupabaseClient,
@@ -80,6 +81,10 @@ export async function POST(
     if (error && code !== UNIQUE_VIOLATION) {
       logServerError('api/posts/[id]/react:insert', error);
       return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
+    }
+    if (!error) {
+      const { data: owner } = await admin.from('posts').select('user_id').eq('id', id).maybeSingle();
+      if (owner && owner.user_id !== user.id) await notifyUserPush(admin, owner.user_id as string);
     }
   }
 

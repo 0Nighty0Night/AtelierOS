@@ -14,6 +14,7 @@
  * prostu wypadają przy mapowaniu.
  */
 
+import { enqueue } from '@/lib/offline-queue';
 import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from './defaults';
 import type { PracticeInsert, PracticeSession } from './practice';
@@ -90,6 +91,28 @@ export async function loadPracticeSessions(): Promise<PracticeSession[]> {
 export async function insertPracticeSession(
   insert: PracticeInsert
 ): Promise<PracticeSession> {
+  // Offline (#40): wpis czeka w kolejce i poleci po powrocie sieci.
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    enqueue(localStorage, {
+      date: insert.date,
+      minutes: insert.minutes,
+      skill_ids: insert.skill_ids,
+      note: insert.note,
+      mood: insert.mood,
+      image_data: insert.image_data ?? null,
+    });
+    return mapPracticeRow({
+      id: `pending-${Date.now()}`,
+      date: insert.date,
+      minutes: insert.minutes,
+      skill_ids: insert.skill_ids,
+      note: insert.note,
+      mood: insert.mood,
+      image_data: insert.image_data ?? null,
+      created_at: new Date().toISOString(),
+    });
+  }
+
   const supabase = createClient();
   const {
     data: { user },

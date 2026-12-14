@@ -202,6 +202,10 @@ SMTP_HOST=smtp-relay.brevo.com
 SMTP_PORT=587
 SMTP_USER=<login SMTP z panelu Brevo>
 SMTP_PASS=<klucz SMTP z panelu Brevo>
+# Powiadomienia push (#39) — parę kluczy wygeneruje `node scripts/gen-vapid.mjs`:
+NEXT_PUBLIC_VAPID_PUBLIC_KEY=<klucz publiczny>
+VAPID_PRIVATE_KEY=<klucz prywatny>
+VAPID_SUBJECT=mailto:<twój adres>
 MAIL_FROM="Atelier OS <no-reply@twoja-zweryfikowana-domena.pl>"
 
 ## Bezpieczeństwo danych (Supabase)
@@ -312,4 +316,5 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 - Pięć plików ma numer `0022_*`, `0024` nie istnieje, `0030` to
   `drawing_sessions` — historyczne, nie przenumerowujemy.
 - `0037`: `posts.community_work_id` — post Community tworzy pracę do krytyki.
-- **Następna wolna: `0039` (0038: zdjęcie w praktyce).**
+- `0038`: zdjęcie w praktyce; `0039` nie istnieje (numer pominięty); `0040`: `work_notes` (adnotacje); `0041`: `push_subscriptions`.
+- **Następna wolna: `0042`.**
