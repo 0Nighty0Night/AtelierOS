@@ -88,6 +88,7 @@ export default function SettingsPage() {
   const { t } = useI18n();
   const { isAdmin, workspaceMode } = useSession();
   const community = workspaceMode === 'community';
+  const [tab, setTab] = useState<'general' | 'look' | 'mentor' | 'reset'>('general');
 
   const [provider, setProvider] = useState<Provider>('gemini');
   const [geminiModel, setGeminiModel] = useState('gemini-2.5-flash');
@@ -375,7 +376,7 @@ export default function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-10">
+    <div className="space-y-6">
       <PageHeader eyebrow={t('settings.module')} title={t('settings.title')} subtitle={t('settings.subtitle')} />
 
       {isAdmin && (
@@ -387,7 +388,7 @@ export default function SettingsPage() {
               strokeWidth={1.75}
             />
             <div>
-              <h2 className="font-serif text-2xl text-ink">
+              <h2 className="font-serif text-xl text-ink">
                 {t('admin.title')}
               </h2>
               <p className="mt-0.5 max-w-md text-sm text-ink-muted">
@@ -407,10 +408,33 @@ export default function SettingsPage() {
 
       <AtelierInfo />
 
-      <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <nav className="sticky top-14 z-10 -mx-1 flex gap-1 overflow-x-auto rounded-full border border-line bg-canvas/85 p-1 backdrop-blur-md" aria-label={t('settings.title')}>
+        {(
+          [
+            ['general', 'settings.tabGeneral'],
+            ['look', 'settings.tabLook'],
+            ['mentor', community ? 'settings.tabCritique' : 'settings.tabMentor'],
+            ['reset', 'settings.tabReset'],
+          ] as const
+        ).map(([id, key]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            aria-pressed={tab === id}
+            className={`shrink-0 flex-1 rounded-full px-4 py-1.5 text-sm transition ${
+              tab === id ? 'bg-primary text-white' : 'text-ink-muted hover:text-ink'
+            }`}
+          >
+            {t(key)}
+          </button>
+        ))}
+      </nav>
+
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'general' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <Coffee size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">{t('support.title')}</h2>
+          <h2 className="font-serif text-xl text-ink">{t('support.title')}</h2>
         </div>
         <p className="text-sm leading-relaxed text-ink-muted">
           {t('support.description')}
@@ -418,10 +442,10 @@ export default function SettingsPage() {
         <BuyMeACoffee />
       </section>
 
-      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'general' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <Languages size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 className="font-serif text-xl text-ink">
             {t('settings.language')}
           </h2>
         </div>
@@ -431,12 +455,14 @@ export default function SettingsPage() {
 
       {/* Plan §10.2: w Community sekcji AI nie ma w drzewie Reacta (nie CSS). */}
       {community ? (
-        <CritiquePreferences />
+        <div className={tab === 'mentor' ? '' : 'hidden'}>
+          <CritiquePreferences />
+        </div>
       ) : (
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'mentor' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <KeyRound size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 className="font-serif text-xl text-ink">
             {t('settings.providerAi')}
           </h2>
         </div>
@@ -673,10 +699,10 @@ export default function SettingsPage() {
       )}
 
       {!community && (
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'mentor' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <Pencil size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 className="font-serif text-xl text-ink">
             {t('drawingProfile.settingsTitle')}
           </h2>
         </div>
@@ -733,10 +759,10 @@ export default function SettingsPage() {
       </section>
       )}
 
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'look' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <Palette size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">{t('settings.theme')}</h2>
+          <h2 className="font-serif text-xl text-ink">{t('settings.theme')}</h2>
         </div>
         <p className="text-sm text-ink-muted">{t('settings.themeDesc')}</p>
         <PencilCursorToggle />
@@ -817,11 +843,11 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'look' ? '' : 'hidden'}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Wand2 size={16} className="text-primary" strokeWidth={1.75} />
-            <h2 className="font-serif text-2xl text-ink">
+            <h2 className="font-serif text-xl text-ink">
               {t('settings.customTheme')}
             </h2>
           </div>
@@ -895,20 +921,20 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-5 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'general' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <Lock size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 className="font-serif text-xl text-ink">
             {t('settings.password')}
           </h2>
         </div>
         <ChangePasswordForm />
       </section>
 
-      <section className="space-y-5 rounded-3xl border border-accent/30 bg-accent/[0.04] p-6 backdrop-blur-sm sm:p-8">
+      <section className={`space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.04] p-4 backdrop-blur-sm sm:p-5 ${tab === 'reset' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
           <AlertTriangle size={16} className="text-accent" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
+          <h2 className="font-serif text-xl text-ink">
             {t('settings.resetSection')}
           </h2>
         </div>
