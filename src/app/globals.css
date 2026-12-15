@@ -1196,3 +1196,10 @@ a.card-atelier {
   .cine-word { animation: none !important; filter: none; opacity: 1; letter-spacing: 0.02em; }
   .cine-sub { animation: none !important; opacity: 1; }
 }
+
+/* ---- Landing (przed zalogowaniem) ---- */
+@keyframes lpFloat { 0%,100% { transform: translateY(0) rotate(var(--r,0deg)); } 50% { transform: translateY(-10px) rotate(var(--r,0deg)); } }
+@keyframes lpRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.lp-float { animation: lpFloat 7s ease-in-out infinite; }
+.lp-rise { animation: lpRise .8s cubic-bezier(.2,.7,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .lp-float, .lp-rise { animation: none; } }

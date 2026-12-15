@@ -7,6 +7,8 @@ import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { Ornament } from '@/components/atoms/ornament';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
+import { Landing } from '@/components/landing';
+import { useSession } from '@/components/session-provider';
 
 /* ============================================================================
  * Treści „dzienne” — rotują po dniu roku. Kiedyś trafią do Supabase, dziś
@@ -157,6 +159,13 @@ function formatWeekday(now: Date, language: 'pl' | 'en'): string {
  * ========================================================================== */
 
 export default function Home() {
+  const { user, loading } = useSession();
+  // Gość widzi landing; zalogowany — dotychczasową stronę dnia. Podczas wczytywania sesji — pusty blok (bez migania).
+  if (loading) return <div className="min-h-[60vh]" />;
+  return user ? <MemberHome /> : <Landing />;
+}
+
+function MemberHome() {
   const { t, language } = useI18n();
 
   // `useState(() => new Date())` daje spójne SSR + pierwszą klatkę; `useEffect`
