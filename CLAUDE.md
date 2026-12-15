@@ -165,8 +165,8 @@ wersji widocznym w UI.)
 Poza paletą (motyw) jest osobny **styl interfejsu**: `atelier` (domyślny,
 brak atrybutu), `cyber`, `japan`. Lista i klucz `localStorage` w
 `src/lib/ui-style.ts`, wybór w Ustawienia → Wygląd (`UiStylePicker`).
-Styl nadpisuje tylko kształt, typografię i ozdobniki w ostatniej sekcji
-`globals.css` — **nie ustawia `--c-*`**. Czcionki podmieniamy zmiennymi
+Styl nadpisuje tylko kształt, typografię, nawigację i ozdobniki w
+`src/app/ui-styles.css` (importowany w `layout.tsx` po `globals.css`) — **nie ustawia `--c-*`**. Czcionki podmieniamy zmiennymi
 na `<body>`; tła `data-bg="grid|blotch"` w `layout.tsx` są hakami dla
 stylów. Wybór stylu proponuje motyw (`STYLE_THEME`: cyber → `neon`,
 japan → `sakura`). Styl jest zapisywany tylko lokalnie (jak kursor).

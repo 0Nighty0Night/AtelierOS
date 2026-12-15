@@ -1,0 +1,539 @@
+/* ========================================================================
+ * STYLE INTERFEJSU — `html[data-style='cyber' | 'japan']`.
+ *
+ * `atelier` = brak atrybutu (domyślny wygląd z globals.css, bez zmian).
+ * Styl zmienia KSZTAŁT, TYPOGRAFIĘ, NAWIGACJĘ i OZDOBNIKI — nigdy `--c-*`
+ * (kolory zostają w motywie). Czcionki idą przez zmienne na <body>, więc
+ * obejmują i utility Tailwinda, i klasy własne.
+ *
+ * Haki w markupie: `.page-header[data-title]`, `data-bg="grid|blotch"`,
+ * `aside` (panele boczne), `.leader`, `.plate-label`, `.display-numeral`,
+ * `.stat-track/.stat-fill`, `.card-atelier`, `.hairline`, `.eyebrow`.
+ *
+ * Wszystko poza `@layer`, więc wygrywa z utility Tailwinda przy równej
+ * lub wyższej specyficzności (stąd prefiks `html[data-style=…]`).
+ * ======================================================================== */
+
+/* Wspólne: przycisk/chip = element z `rounded-full` i poziomym paddingiem. */
+:root {
+  --cy-cut: 8px; /* skos przycisków w Cyberze */
+}
+
+/* ======================================================================
+ * CYBER — HUD, ścięte rogi, mono-etykiety, neon, linie skanowania
+ * ====================================================================== */
+html[data-style='cyber'] {
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-3xl: 0;
+  --radius-md: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--c-primary) var(--c-canvas);
+}
+html[data-style='cyber'] body {
+  --font-cormorant: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+  --font-geist-sans: var(--font-space), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* --- Typografia ------------------------------------------------------ */
+html[data-style='cyber'] h1,
+html[data-style='cyber'] .display-serif {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+html[data-style='cyber'] h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 1.05rem;
+}
+html[data-style='cyber'] h2::before {
+  content: '▍';
+  color: var(--c-primary);
+  margin-right: 0.35em;
+}
+html[data-style='cyber'] .eyebrow,
+html[data-style='cyber'] .plate-label,
+html[data-style='cyber'] .stamp-frame { color: var(--c-primary); }
+html[data-style='cyber'] .eyebrow::before {
+  content: '//';
+  width: auto;
+  height: auto;
+  background: none;
+  opacity: 1;
+  letter-spacing: 0;
+}
+html[data-style='cyber'] ::selection { background: var(--c-accent); color: var(--c-canvas); }
+html[data-style='cyber'] a:not([class*='rounded']):not(.group):hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* --- Tło: gęstsza siatka, linie skanowania, przesuwająca się wiązka ---- */
+html[data-style='cyber'] [data-bg='grid'] {
+  opacity: 0.16 !important;
+  background-size: 32px 32px !important;
+}
+html[data-style='cyber'] [data-bg='blotch'] { opacity: 0.14 !important; }
+html[data-style='cyber'] body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -5;
+  pointer-events: none;
+  background: repeating-linear-gradient(0deg, color-mix(in srgb, var(--c-primary) 7%, transparent) 0 1px, transparent 1px 3px);
+}
+/* Rama HUD wokół ekranu. */
+html[data-style='cyber']::before {
+  content: '';
+  position: fixed;
+  inset: 6px;
+  z-index: 60;
+  pointer-events: none;
+  opacity: 0.8;
+  background:
+    linear-gradient(var(--c-primary), var(--c-primary)) left top / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left top / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right top / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right top / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left bottom / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left bottom / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right bottom / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right bottom / 2px 22px no-repeat;
+}
+/* Wiązka skanera: cienka linia przesuwa się z góry na dół co 9 s. */
+html[data-style='cyber']::after {
+  content: '';
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  z-index: 59;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--c-primary), transparent);
+  opacity: 0.18;
+  animation: cyScan 9s linear infinite;
+}
+@keyframes cyScan {
+  from { transform: translateY(-4vh); }
+  to { transform: translateY(104vh); }
+}
+
+/* --- Pasek górny: ostry, z segmentem akcentu --------------------------- */
+html[data-style='cyber'] header.fixed > div {
+  border-bottom: 1px solid color-mix(in srgb, var(--c-primary) 55%, transparent);
+  background: color-mix(in srgb, var(--c-canvas) 88%, transparent);
+  position: relative;
+}
+html[data-style='cyber'] header.fixed > div::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 7rem;
+  height: 3px;
+  background: var(--c-primary);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+html[data-style='cyber'] header.fixed a[href='/'] span:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 1.05rem;
+}
+
+/* --- Panele boczne (Pracownia + Znajomi): terminal / konsola ----------- */
+html[data-style='cyber'] aside {
+  border-radius: 0 !important;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 45%, var(--c-line)) !important;
+  border-left-width: 3px !important;
+  background: color-mix(in srgb, var(--c-surface) 92%, transparent) !important;
+}
+html[data-style='cyber'] aside:last-of-type { border-left-width: 1px !important; border-right-width: 3px !important; }
+/* Spis modułów: [01] NAZWA, aktywny ▸ z paskiem. */
+html[data-style='cyber'] aside nav ul a,
+html[data-style='cyber'] aside nav a {
+  border-radius: 0 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-size: 12px;
+}
+html[data-style='cyber'] aside nav a[aria-current='page'],
+html[data-style='cyber'] aside nav a[class*='bg-']:not([class*='bg-transparent']) {
+  background: color-mix(in srgb, var(--c-primary) 18%, transparent) !important;
+  box-shadow: inset 3px 0 0 var(--c-primary);
+}
+html[data-style='cyber'] aside nav a[aria-current='page']::before { content: '▸ '; color: var(--c-primary); }
+html[data-style='cyber'] .leader { background-image: repeating-linear-gradient(90deg, var(--c-primary) 0 3px, transparent 3px 7px) !important; opacity: 0.35; border: 0 !important; height: 1px; }
+html[data-style='cyber'] .display-numeral { font-family: var(--font-geist-mono), monospace; color: var(--c-primary); text-shadow: 0 0 14px color-mix(in srgb, var(--c-primary) 70%, transparent); }
+html[data-style='cyber'] aside .hairline { background: repeating-linear-gradient(90deg, var(--c-primary) 0 6px, transparent 6px 10px); opacity: 0.4; }
+
+/* --- Nagłówek strony: duch tytułu + lewy pasek ------------------------- */
+html[data-style='cyber'] .page-header {
+  position: relative;
+  padding: 0.5rem 0 0.5rem 1.1rem;
+  border-left: 3px solid var(--c-primary);
+  overflow: hidden;
+}
+html[data-style='cyber'] .page-header::before {
+  content: attr(data-title);
+  position: absolute;
+  right: 0;
+  top: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  font-family: var(--font-space), sans-serif;
+  font-size: clamp(3rem, 13vw, 7.5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--c-primary) 35%, transparent);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-style='cyber'] .page-header > * { position: relative; z-index: 1; }
+html[data-style='cyber'] .sketch-underline::after { display: none; }
+html[data-style='cyber'] h1 .sketch-underline { border-bottom: 2px solid var(--c-primary); padding-bottom: 0.15em; }
+html[data-style='cyber'] .hairline {
+  height: 1px;
+  background: linear-gradient(90deg, var(--c-primary) 0 3rem, var(--c-line) 3rem);
+}
+
+/* --- Karty i panele: skos TL+BR (trójkąty), znaczniki TR+BL ------------- */
+html[data-style='cyber'] .card-atelier,
+html[data-style='cyber'] main section[class*='rounded-'],
+html[data-style='cyber'] [role='dialog'] {
+  border-radius: 0;
+  border-top: 2px solid var(--c-primary);
+  position: relative;
+  background-image:
+    linear-gradient(var(--c-accent), var(--c-accent)), linear-gradient(var(--c-accent), var(--c-accent)),
+    linear-gradient(var(--c-accent), var(--c-accent)), linear-gradient(var(--c-accent), var(--c-accent));
+  background-repeat: no-repeat;
+  background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  background-position: right top, right top, left bottom, left bottom;
+}
+/* Skosy: kreska po przekątnej + wypełnienie tłem strony (bez clip-path,
+   żeby nie ucinać rozwijanych menu w kartach). */
+html[data-style='cyber'] .card-atelier::before,
+html[data-style='cyber'] .card-atelier::after {
+  content: '';
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  pointer-events: none;
+  background: linear-gradient(135deg, var(--c-canvas) calc(50% - 1px), var(--c-primary) calc(50% - 1px) 50%, transparent 50%);
+}
+html[data-style='cyber'] .card-atelier::before { top: -2px; left: -1px; }
+html[data-style='cyber'] .card-atelier::after { bottom: -1px; right: -1px; transform: rotate(180deg); }
+html[data-style='cyber'] main section[class*='rounded-'] {
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+}
+html[data-style='cyber'] main section[class*='rounded-']::after {
+  content: '▮▮▯ SYS';
+  position: absolute;
+  top: 6px;
+  right: 22px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--c-primary);
+  opacity: 0.7;
+  pointer-events: none;
+}
+html[data-style='cyber'] .card-atelier:hover { box-shadow: inset 0 0 28px -8px color-mix(in srgb, var(--c-primary) 55%, transparent); }
+html[data-style='cyber'] .ink-shadow,
+html[data-style='cyber'] .ink-shadow-lg { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-primary) 35%, transparent), 0 0 32px -10px var(--c-primary); }
+
+/* --- Przyciski, chipy, zakładki: ścięte, mono, wersaliki --------------- */
+html[data-style='cyber'] :is(a, button, span, label)[class*='rounded-full'][class*='px-'] {
+  border-radius: 0;
+  clip-path: polygon(var(--cy-cut) 0, 100% 0, 100% calc(100% - var(--cy-cut)), calc(100% - var(--cy-cut)) 100%, 0 100%, 0 var(--cy-cut));
+  letter-spacing: 0.06em;
+}
+html[data-style='cyber'] :is(a, button)[class*='rounded-full'][class*='px-'] { text-transform: uppercase; font-size: 0.78rem; }
+html[data-style='cyber'] .bg-primary {
+  color: var(--c-canvas);
+  font-weight: 700;
+  box-shadow: 0 0 18px -4px var(--c-primary);
+}
+/* Małe okrągłe ikony/avatary → ośmiokąty. */
+html[data-style='cyber'] [class*='rounded-full'][class*='h-7'],
+html[data-style='cyber'] [class*='rounded-full'][class*='h-8'],
+html[data-style='cyber'] [class*='rounded-full'][class*='h-9'],
+html[data-style='cyber'] [class*='rounded-full'][class*='h-10'] {
+  border-radius: 0;
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+
+/* --- Formularze: podkreślenie + blok-kursor ---------------------------- */
+html[data-style='cyber'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+  border-radius: 0;
+  border-width: 0 0 2px 0;
+  border-color: color-mix(in srgb, var(--c-primary) 60%, var(--c-line));
+  background: color-mix(in srgb, var(--c-primary) 6%, var(--c-surface-2));
+  caret-color: var(--c-accent);
+  font-family: var(--font-geist-mono), monospace;
+}
+html[data-style='cyber'] :is(input, textarea, select):focus {
+  outline: none;
+  box-shadow: 0 6px 18px -8px var(--c-primary);
+  border-color: var(--c-accent);
+}
+html[data-style='cyber'] :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; border-radius: 0; }
+
+/* --- Paski postępu: segmenty ------------------------------------------ */
+html[data-style='cyber'] .stat-track { border-radius: 0; height: 10px; background: color-mix(in srgb, var(--c-primary) 10%, var(--c-surface-2)); }
+html[data-style='cyber'] .stat-fill {
+  border-radius: 0;
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+/* --- Scrollbar, skeleton, przejścia stron ------------------------------ */
+html[data-style='cyber'] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-style='cyber'] ::-webkit-scrollbar-thumb { background: var(--c-primary); border: 0; border-radius: 0; }
+html[data-style='cyber'] ::-webkit-scrollbar-track { background: var(--c-canvas); }
+html[data-style='cyber'] .page-transition[data-ready='true'] { animation: cyPageIn 420ms steps(8, end) both; }
+@keyframes cyPageIn {
+  0% { opacity: 0; transform: translate3d(-10px, 0, 0); clip-path: inset(0 100% 0 0); }
+  100% { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
+}
+
+/* ======================================================================
+ * JAPONIA — ma (pustka), papier washi, pieczęcie hanko, fale i płatki
+ * ====================================================================== */
+html[data-style='japan'] {
+  --radius-lg: 0.9rem;
+  --radius-xl: 1.2rem;
+  --radius-2xl: 1.6rem;
+  --radius-3xl: 2rem;
+  scroll-behavior: smooth;
+}
+html[data-style='japan'] body {
+  --font-cormorant: var(--font-zen), ui-rounded, system-ui, sans-serif;
+  --font-geist-sans: var(--font-zen), ui-rounded, system-ui, sans-serif;
+  line-height: 1.7;
+}
+html[data-style='japan'] main p { line-height: 1.85; }
+html[data-style='japan'] h1,
+html[data-style='japan'] .display-serif { font-weight: 500; letter-spacing: 0; }
+html[data-style='japan'] .font-serif { letter-spacing: 0; }
+html[data-style='japan'] h2 { font-weight: 500; }
+html[data-style='japan'] h2::before {
+  content: '';
+  display: inline-block;
+  width: 0.45em;
+  height: 0.45em;
+  margin-right: 0.5em;
+  border-radius: 9999px;
+  background: var(--c-accent);
+  vertical-align: 0.1em;
+}
+html[data-style='japan'] ::selection { background: color-mix(in srgb, var(--c-accent) 45%, transparent); }
+html[data-style='japan'] { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--c-accent) 60%, transparent) transparent; }
+html[data-style='japan'] ::-webkit-scrollbar { width: 8px; }
+html[data-style='japan'] ::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--c-accent) 55%, transparent); border-radius: 9999px; }
+
+/* --- Tło: fale seigaiha, słońce hinomaru, mgła, płatki ----------------- */
+html[data-style='japan'] [data-bg='grid'] {
+  opacity: 0.14 !important;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'><g fill='none' stroke='%23c0707e' stroke-width='1'><circle cx='32' cy='32' r='30'/><circle cx='32' cy='32' r='22'/><circle cx='32' cy='32' r='14'/><circle cx='0' cy='16' r='30'/><circle cx='0' cy='16' r='22'/><circle cx='0' cy='16' r='14'/><circle cx='64' cy='16' r='30'/><circle cx='64' cy='16' r='22'/><circle cx='64' cy='16' r='14'/></g></svg>") !important;
+  background-size: 64px 32px !important;
+  background-position: 0 0 !important;
+  -webkit-mask-image: linear-gradient(0deg, #000 0%, transparent 55%) !important;
+  mask-image: linear-gradient(0deg, #000 0%, transparent 55%) !important;
+}
+html[data-style='japan'] [data-bg='blotch'] { opacity: 0.3 !important; }
+/* Słońce: duży, miękki krąg w prawym górnym rogu. */
+html[data-style='japan']::before {
+  content: '';
+  position: fixed;
+  top: -9rem;
+  right: -6rem;
+  width: 22rem;
+  height: 22rem;
+  border-radius: 9999px;
+  z-index: -6;
+  pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c-accent) 38%, transparent) 0 55%, transparent 56%);
+  opacity: 0.5;
+}
+html[data-style='japan'] body::before {
+  content: '';
+  position: fixed;
+  inset: -10% 0 0;
+  z-index: -5;
+  pointer-events: none;
+  background-image:
+    radial-gradient(ellipse 7px 5px at 12% 10%, var(--c-accent) 60%, transparent 62%),
+    radial-gradient(ellipse 6px 4px at 38% 30%, var(--c-primary) 60%, transparent 62%),
+    radial-gradient(ellipse 8px 5px at 62% 6%, var(--c-accent) 60%, transparent 62%),
+    radial-gradient(ellipse 6px 4px at 84% 24%, var(--c-primary) 60%, transparent 62%),
+    radial-gradient(ellipse 7px 5px at 24% 62%, var(--c-accent) 60%, transparent 62%),
+    radial-gradient(ellipse 6px 4px at 74% 70%, var(--c-primary) 60%, transparent 62%);
+  opacity: 0.35;
+  animation: petalFall 22s linear infinite;
+}
+@keyframes petalFall {
+  from { transform: translate3d(0, -12%, 0); }
+  to { transform: translate3d(-6%, 12%, 0); }
+}
+
+/* --- Układ: wąska kolumna z pustką po bokach --------------------------- */
+html[data-style='japan'] main { max-width: 44rem; }
+
+/* --- Pasek górny: pływająca pigułka + pieczątka przy logo ---------------- */
+html[data-style='japan'] header.fixed > div { border-bottom: 0; background: transparent; backdrop-filter: none; }
+html[data-style='japan'] header.fixed > div > div > div {
+  height: 3rem;
+  margin-top: 0.25rem;
+  max-width: 44rem;
+  width: calc(100% - 1rem);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 25%, var(--c-line));
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--c-primary) 55%, transparent);
+}
+html[data-style='japan'] header.fixed a[href='/']::before {
+  content: '';
+  align-self: center;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-right: 0.15rem;
+  border-radius: 0.15rem;
+  background: var(--c-accent);
+  transform: rotate(8deg);
+}
+
+/* --- Panele boczne: papierowe zwoje ------------------------------------ */
+html[data-style='japan'] aside {
+  border-radius: 2.2rem !important;
+  border: 0 !important;
+  border-left: 0 !important;
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent) !important;
+  box-shadow: 0 20px 44px -26px color-mix(in srgb, var(--c-primary) 60%, transparent);
+}
+html[data-style='japan'] aside nav a {
+  border-radius: 9999px !important;
+  padding-left: 0.9rem;
+  transition: background 200ms ease, transform 200ms ease;
+}
+html[data-style='japan'] aside nav a:hover { background: color-mix(in srgb, var(--c-accent) 12%, transparent); transform: translateX(3px); }
+html[data-style='japan'] aside nav a[aria-current='page'],
+html[data-style='japan'] aside nav a[class*='bg-']:not([class*='bg-transparent']) {
+  background: color-mix(in srgb, var(--c-accent) 20%, transparent) !important;
+}
+html[data-style='japan'] .leader { opacity: 0.25; }
+html[data-style='japan'] .display-numeral { color: var(--c-accent); }
+html[data-style='japan'] aside .hairline { opacity: 0.5; }
+
+/* --- Nagłówek strony: pionowa etykieta + pieczęć hanko ------------------- */
+html[data-style='japan'] .page-header { position: relative; padding-left: 2.4rem; padding-right: 3rem; }
+html[data-style='japan'] .page-header .eyebrow {
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.3em;
+  gap: 0.6rem;
+}
+html[data-style='japan'] .page-header::after {
+  content: '印';
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.35rem;
+  background: var(--c-accent);
+  color: var(--c-canvas);
+  font-size: 1.1rem;
+  transform: rotate(6deg);
+  opacity: 0.9;
+}
+html[data-style='japan'] .eyebrow { color: var(--c-primary); letter-spacing: 0.16em; }
+html[data-style='japan'] .eyebrow::before {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: var(--c-accent);
+  opacity: 0.9;
+}
+html[data-style='japan'] .hairline {
+  height: 3px;
+  background: radial-gradient(circle, var(--c-primary) 1px, transparent 1.5px) 0 0 / 10px 3px repeat-x;
+  opacity: 0.45;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
+}
+html[data-style='japan'] .sketch-underline::after { opacity: 0.55; color: var(--c-accent); }
+
+/* --- Karty: pasy papieru z czerwoną krawędzią --------------------------- */
+html[data-style='japan'] .card-atelier,
+html[data-style='japan'] main section[class*='rounded-'],
+html[data-style='japan'] [role='dialog'] {
+  border: 0;
+  border-left: 5px solid color-mix(in srgb, var(--c-accent) 75%, transparent);
+  border-radius: 0.5rem 1.8rem 1.8rem 0.5rem;
+  box-shadow: 0 12px 30px -18px color-mix(in srgb, var(--c-primary) 45%, transparent);
+}
+html[data-style='japan'] .card-atelier { transition: transform 220ms ease, box-shadow 220ms ease; }
+html[data-style='japan'] .card-atelier:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 36px -18px color-mix(in srgb, var(--c-primary) 55%, transparent);
+}
+
+/* --- Przyciski: miękkie pigułki; drugorzędne ze „ściegiem” ---------------- */
+html[data-style='japan'] .bg-primary {
+  background-image: linear-gradient(135deg, var(--c-primary), color-mix(in srgb, var(--c-primary) 65%, var(--c-accent)));
+  box-shadow: 0 8px 18px -10px var(--c-primary), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+html[data-style='japan'] :is(a, button)[class*='rounded-full'][class*='px-'][class*='border']:not(.bg-primary) { border-style: dashed; }
+html[data-style='japan'] :is(a, button)[class*='rounded-full'][class*='px-'] { transition: transform 180ms ease, box-shadow 180ms ease, background 180ms ease; }
+html[data-style='japan'] :is(a, button)[class*='rounded-full'][class*='px-']:hover { transform: translateY(-1px); }
+
+/* --- Formularze: miękkie pola, różowa poświata ---------------------------- */
+html[data-style='japan'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+  border-radius: 1.1rem;
+  border-color: color-mix(in srgb, var(--c-primary) 20%, var(--c-line));
+  background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface-2));
+}
+html[data-style='japan'] :is(input, textarea, select):focus {
+  outline: none;
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-accent) 22%, transparent);
+}
+
+/* --- Paski postępu: cienka kreska pędzla z płatkiem na końcu -------------- */
+html[data-style='japan'] .stat-track { height: 6px; overflow: visible; background: color-mix(in srgb, var(--c-primary) 12%, transparent); }
+html[data-style='japan'] .stat-fill::after {
+  content: '';
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  margin-top: -6px;
+  border-radius: 60% 40% 60% 40%;
+  background: var(--c-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-canvas) 85%, transparent);
+}
+
+/* --- Przejścia stron: powolne unoszenie z rozmyciem ----------------------- */
+html[data-style='japan'] .page-transition[data-ready='true'] { animation: jpPageIn 640ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes jpPageIn {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); filter: blur(5px); }
+  100% { opacity: 1; transform: none; filter: blur(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-style='cyber']::after,
+  html[data-style='japan'] body::before { animation: none; }
+  html[data-style='cyber'] .page-transition[data-ready='true'],
+  html[data-style='japan'] .page-transition[data-ready='true'] { animation: none; }
+}

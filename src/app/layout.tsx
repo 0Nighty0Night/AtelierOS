@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Space_Grotesk, Zen_Maru_Gothic, Cormorant_Garamond, Geist, Geist_Mono } from 'next/font/google';
 import './globals.css';
+import './ui-styles.css';
 import { Nav } from '@/components/nav';
 import { StudioRail } from '@/components/studio-rail';
 import { NavProgress } from '@/components/nav-progress';

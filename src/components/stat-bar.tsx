@@ -21,9 +21,9 @@ export function StatBar({ label, value }: { label: string; value: number }) {
           <span className="text-ink-muted"> / 100</span>
         </span>
       </div>
-      <div className="relative h-2 overflow-hidden rounded-full bg-surface-2">
+      <div className="stat-track relative h-2 overflow-hidden rounded-full bg-surface-2">
         <div
-          className="h-full rounded-full transition-[width] duration-1000 ease-out"
+          className="stat-fill relative h-full rounded-full transition-[width] duration-1000 ease-out"
           style={{
             width: `${v}%`,
             background:
