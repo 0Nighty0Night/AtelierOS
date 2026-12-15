@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminViewSwitch } from '@/components/admin-view-switch';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -314,6 +315,7 @@ function StudioPanel({
               </span>
               <span aria-hidden className="leader" />
             </Link>
+            <div className="mt-1.5 px-1.5"><AdminViewSwitch /></div>
           </nav>
         )}
 

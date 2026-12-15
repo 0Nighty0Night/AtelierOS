@@ -12,6 +12,7 @@ import { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
 import { isWorkspaceMode, type WorkspaceMode } from '@/lib/workspace';
 
+const VIEW_KEY = 'atelier-admin-view';
 const PENDING_KEY = 'atelier-os:pending-gemini-key';
 
 interface SessionContextValue {
@@ -21,6 +22,9 @@ interface SessionContextValue {
   isBanned: boolean;
   /** `undefined` — jeszcze się wczytuje; `null` — nie wybrał atelier. */
   workspaceMode: WorkspaceMode | null | undefined;
+  /** Admin: podgląd drugiego wariantu (tylko klient; konto nadal ma swój). */
+  viewAs: WorkspaceMode | null;
+  setViewAs: (mode: WorkspaceMode | null) => void;
   signOut: () => Promise<void>;
   refreshModeration: () => Promise<void>;
 }
@@ -32,7 +36,22 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isBanned, setIsBanned] = useState(false);
-  const [workspaceMode, setWorkspaceMode] = useState<WorkspaceMode | null | undefined>(undefined);
+  const [realMode, setWorkspaceMode] = useState<WorkspaceMode | null | undefined>(undefined);
+  const [viewAs, setViewAsState] = useState<WorkspaceMode | null>(null);
+
+  useEffect(() => {
+    const v = localStorage.getItem(VIEW_KEY);
+    if (isWorkspaceMode(v)) setViewAsState(v);
+  }, []);
+
+  const setViewAs = useCallback((mode: WorkspaceMode | null) => {
+    setViewAsState(mode);
+    if (mode) localStorage.setItem(VIEW_KEY, mode);
+    else localStorage.removeItem(VIEW_KEY);
+  }, []);
+
+  // Admin może oglądać oba warianty; zwykłe konto zawsze dostaje swój.
+  const workspaceMode = isAdmin && viewAs && realMode ? viewAs : realMode;
 
   /**
    * Czyta flagi moderacji z profilu. Odporne na brak migracji 0014:
@@ -130,8 +149,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [loadModerationFlags, user?.id]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ user, loading, isAdmin, isBanned, workspaceMode, signOut, refreshModeration }),
-    [user, loading, isAdmin, isBanned, workspaceMode, signOut, refreshModeration]
+    () => ({ user, loading, isAdmin, isBanned, workspaceMode, viewAs, setViewAs, signOut, refreshModeration }),
+    [user, loading, isAdmin, isBanned, workspaceMode, viewAs, setViewAs, signOut, refreshModeration]
   );
 
   return (

@@ -1225,6 +1225,12 @@ export const plDictionary: Dictionary = {
   'studioRail.timerDone': 'Sesja skończona — zrób przerwę.',
 
   // ---- Admin / moderation ----
+  'admin.viewAs': 'Podgląd jako',
+  'admin.viewMentor': 'Mentor',
+  'admin.viewCommunity': 'Community',
+  'admin.viewHint': 'Admin: podgląd drugiego wariantu',
+  'admin.uploadPhoto': 'Wgraj zdjęcie z urządzenia',
+  'admin.uploadHint': 'Admin: opublikuj zdjęcie lub ogłoszenie prosto w feedzie, z pominięciem galerii.',
   'admin.title': 'Administracja',
   'admin.subtitle':
     'Panel moderacji — banuj konta, usuwaj posty i przeglądaj historię.',

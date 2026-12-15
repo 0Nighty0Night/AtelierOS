@@ -1,5 +1,6 @@
 'use client';
 
+import { AdminViewSwitch } from '@/components/admin-view-switch';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -397,6 +398,8 @@ export default function SettingsPage() {
               </p>
             </div>
           </div>
+          <div className="flex flex-col items-start gap-3 sm:items-end">
+          <AdminViewSwitch />
           <Link
             href="/admin"
             className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-medium text-white transition hover:opacity-90"
@@ -404,6 +407,7 @@ export default function SettingsPage() {
             <ShieldCheck size={14} strokeWidth={2} />
             {t('admin.openAdminPanel')}
           </Link>
+          </div>
         </section>
       )}
 

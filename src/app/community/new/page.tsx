@@ -11,18 +11,32 @@ import {
 import { createPost, getLastPostSkills } from '@/lib/community-client';
 import { loadSkillsFromDb } from '@/lib/profile-client';
 import { useI18n } from '@/lib/i18n/context';
+import { fileToDataUrl } from '@/lib/photo-upload';
 import { useSession } from '@/components/session-provider';
 
 export default function NewPostPage() {
   const router = useRouter();
   const { t } = useI18n();
   // Plan §16.4: w Community post nie niesie danych mentora.
-  const community = useSession().workspaceMode === 'community';
+  const { workspaceMode, isAdmin } = useSession();
+  const community = workspaceMode === 'community';
   const [picked, setPicked] = useState<GallerySelection | null>(null);
   const [caption, setCaption] = useState('');
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Admin: zdjęcie prosto z dysku, bez wcześniejszego wrzucania do galerii/czatu.
+  async function pickFile(file: File | undefined) {
+    if (!file) return;
+    try {
+      const dataUrl = await fileToDataUrl(file);
+      setPicked({ id: '', name: file.name, dataUrl, mentorHeader: null, mentorScores: null });
+      setError(null);
+    } catch {
+      setError(t('profile.saveError'));
+    }
+  }
 
   async function save() {
     if (!picked) {
@@ -114,6 +128,18 @@ export default function NewPostPage() {
               {t('communityNew.pickHint')}
             </span>
           </button>
+        )}
+        {isAdmin && !picked && (
+          <label className="flex cursor-pointer flex-col items-center gap-1 rounded-2xl border border-primary/40 bg-primary/[0.06] px-4 py-4 text-center transition hover:bg-primary/10">
+            <span className="text-sm font-medium text-ink">{t('admin.uploadPhoto')}</span>
+            <span className="text-xs text-ink-muted">{t('admin.uploadHint')}</span>
+            <input
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => pickFile(e.target.files?.[0])}
+            />
+          </label>
         )}
       </section>
 

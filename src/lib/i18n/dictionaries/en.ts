@@ -1226,6 +1226,12 @@ const en = {
   'studioRail.timerDone': 'Session done — take a break.',
 
   // ---- Admin / moderation ----
+  'admin.viewAs': 'Viewing as',
+  'admin.viewMentor': 'Mentor',
+  'admin.viewCommunity': 'Community',
+  'admin.viewHint': 'Admin: preview the other variant',
+  'admin.uploadPhoto': 'Upload photo from device',
+  'admin.uploadHint': 'Admin: post a photo or announcement straight to the feed, without the gallery.',
   'admin.title': 'Administration',
   'admin.subtitle':
     'Moderation panel — ban accounts, remove posts, and review history.',

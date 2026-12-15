@@ -21,6 +21,9 @@ export async function forbiddenIfCommunity(
   userId: string
 ): Promise<NextResponse | null> {
   if ((await getWorkspaceMode(admin, userId)) !== 'community') return null;
+  // Admin może oglądać wariant mentora także z konta Community.
+  const { data } = await admin.from('profiles').select('is_admin').eq('id', userId).maybeSingle();
+  if (data?.is_admin === true) return null;
   return NextResponse.json(
     { error: 'Ten wariant Atelier OS nie korzysta z mentora AI.' },
     { status: 403 }
