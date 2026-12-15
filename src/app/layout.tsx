@@ -48,6 +48,14 @@ const cormorant = Cormorant_Garamond({
   weight: ['300', '400', '500', '600', '700'],
 });
 
+// Kopia Cormorant pod inną zmienną: style interfejsu podmieniają --font-cormorant,
+// a karta artysty w stylu Atelier musi zostać serifowa niezależnie od stylu strony.
+const cormorantCard = Cormorant_Garamond({
+  variable: '--font-cormorant-card',
+  subsets: ['latin', 'latin-ext'],
+  weight: ['400', '500', '600', '700'],
+});
+
 const themeScript = `(function(){try{var u=localStorage.getItem('atelier-ui-style');if(u==='cyber'||u==='japan')document.documentElement.dataset.style=u;}catch(e){}try{var T=${JSON.stringify(
   THEME_TOKENS
 )};var s=localStorage.getItem('${THEME_STORAGE_KEY}');if(s==='${AUTO_THEME_ID}'){var h=new Date().getHours();s=(h>=${AUTO_DAY_START_HOUR}&&h<${AUTO_NIGHT_START_HOUR})?'${AUTO_DAY_THEME_ID}':'${AUTO_NIGHT_THEME_ID}';}var t=null;if(s==='${CUSTOM_THEME_ID}'){try{var snap=localStorage.getItem('${CUSTOM_TOKENS_KEY}');if(snap)t=JSON.parse(snap);}catch(e){}}if(!t)t=T[s]||T['${DEFAULT_THEME_ID}'];if(!t)return;var r=document.documentElement;r.dataset.mode=t.mode;r.style.setProperty('--c-canvas',t.canvas);r.style.setProperty('--c-surface',t.surface);r.style.setProperty('--c-surface-2',t.surface2);r.style.setProperty('--c-line',t.line);r.style.setProperty('--c-ink',t.ink);r.style.setProperty('--c-ink-muted',t.inkMuted);r.style.setProperty('--c-primary',t.primary);r.style.setProperty('--c-accent',t.accent);}catch(e){}})();`;
@@ -170,7 +178,7 @@ export default async function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${spaceGrotesk.variable} ${zenMaru.variable} min-h-screen`}
+        className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${cormorantCard.variable} ${spaceGrotesk.variable} ${zenMaru.variable} min-h-screen`}
       >
         {/*
           Grid ryso­wania — bardzo subtelna kratka 48×48 px w tle, maskowana

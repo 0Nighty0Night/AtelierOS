@@ -30,6 +30,12 @@ import {
   cleanArtistCardMediums,
   readArtistCardSkills,
 } from './artist-card';
+import {
+  artistCardRarity,
+  artistCardSerial,
+  readArtistCardStyle,
+  type ArtistCardStyleId,
+} from './artist-card-style';
 import { drawPeerStamp, type PeerScore } from './peer-stamp';
 import {
   ARTIST_CARD_PALETTES,
@@ -40,8 +46,24 @@ export const ARTIST_CARD_IMAGE_WIDTH = 1080;
 export const ARTIST_CARD_IMAGE_HEIGHT = 1350;
 
 const PAD = 64;
-const FONT_STACK =
+const SYSTEM_STACK =
   'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+// Rodzina tekstu ustawiana na czas jednego renderu (createArtistCardImage); font(...,'display') = nagłówkowa.
+let bodyFamily = SYSTEM_STACK;
+let displayFamily = SYSTEM_STACK;
+
+/** Czyta rodzinę z next/font (zmienna CSS na <body>) i czeka na załadowanie pliku. */
+async function cssFamily(varName: string, fallback: string): Promise<string> {
+  const raw = getComputedStyle(document.body).getPropertyValue(varName).trim();
+  if (!raw) return fallback;
+  const family = `${raw}, ${fallback}`;
+  try {
+    await Promise.all([400, 600, 700].map((w) => document.fonts.load(`${w} 40px ${family}`, 'AaĄąŻż0')));
+  } catch {
+    /* brak fontu = fallback systemowy */
+  }
+  return family;
+}
 
 export interface ArtistCardImageInput {
   name: string;
@@ -58,6 +80,8 @@ export interface ArtistCardImageInput {
   daysSinceStart?: number | null;
   /** Id palety kolorów (Atelier/Midnight/…). Nieznane wartości → domyślna. */
   palette?: string | null;
+  /** Styl karty: atelier | cyber | japan. */
+  cardStyle?: string | null;
   /** Średnia ocen ludzi z krytyki Community — rysuje pieczątkę „nie AI”. */
   peer?: PeerScore | null;
   language?: 'pl' | 'en';
@@ -68,8 +92,8 @@ export interface ArtistCardImageInput {
 // Pomocnicze funkcje rysujące
 // ---------------------------------------------------------------------------
 
-function font(weight: number, size: number, style: 'normal' | 'italic' = 'normal'): string {
-  return `${style} ${weight} ${size}px ${FONT_STACK}`;
+function font(weight: number, size: number, style: 'normal' | 'italic' = 'normal', display = false): string {
+  return `${style} ${weight} ${size}px ${display ? displayFamily : bodyFamily}`;
 }
 
 /** Zamienia hex (#rrggbb lub #rgb) na `rgba(..., alpha)` — canvas nie zna CSS vars. */
@@ -345,6 +369,18 @@ export async function createArtistCardImage(
 
   const palette = ARTIST_CARD_PALETTES[readArtistCardPalette(input.palette)];
 
+  const cs: ArtistCardStyleId = readArtistCardStyle(input.cardStyle);
+  if (cs === 'cyber') {
+    bodyFamily = await cssFamily('--font-space', SYSTEM_STACK);
+    displayFamily = bodyFamily;
+  } else if (cs === 'japan') {
+    bodyFamily = await cssFamily('--font-zen', SYSTEM_STACK);
+    displayFamily = bodyFamily;
+  } else {
+    bodyFamily = SYSTEM_STACK;
+    displayFamily = await cssFamily('--font-cormorant-card', 'Georgia, serif');
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -360,7 +396,19 @@ export async function createArtistCardImage(
   const mediumIds = cleanArtistCardMediums(input.mediums).slice(0, 4);
   const displayName = input.name?.trim() || input.t('common.artist');
 
-  // ---- tło + poświata ----
+  // ---- tło + poświata + styl ----
+  // Kształt karty: Cyber ma ścięte rogi, Japonia duże zaokrąglenie (reszta przezroczysta).
+  ctx.save();
+  ctx.beginPath();
+  if (cs === 'cyber') {
+    const c = 60;
+    ctx.moveTo(c, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H - c); ctx.lineTo(W - c, H); ctx.lineTo(0, H); ctx.lineTo(0, c);
+    ctx.closePath();
+  } else {
+    roundRect(ctx, 0, 0, W, H, cs === 'japan' ? 90 : 40);
+  }
+  ctx.clip();
+
   ctx.fillStyle = palette.bg;
   ctx.fillRect(0, 0, W, H);
 
@@ -370,13 +418,64 @@ export async function createArtistCardImage(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
-  // ---- ramki ----
-  ctx.strokeStyle = withAlpha(palette.gold, 0.45);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(30.5, 30.5, W - 61, H - 61);
+  if (cs === 'cyber') {
+    ctx.strokeStyle = withAlpha(palette.gold, 0.08);
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 54) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 54) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(W, y + 0.5); ctx.stroke(); }
+    ctx.fillStyle = 'rgba(0,0,0,0.22)';
+    for (let y = 0; y < H; y += 4) ctx.fillRect(0, y, W, 1.5);
+  } else if (cs === 'japan') {
+    // słońce + fale seigaiha u dołu
+    ctx.fillStyle = withAlpha(palette.gold, 0.4);
+    ctx.beginPath(); ctx.arc(W - 130, 130, 54, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = withAlpha(palette.gold, 0.2);
+    ctx.lineWidth = 2;
+    for (let row = 0; row < 3; row++) {
+      for (let x = -40 + (row % 2) * 40; x < W + 40; x += 80) {
+        for (const r of [38, 26, 14]) {
+          ctx.beginPath(); ctx.arc(x, H + 2 + row * 22 - 40, r, Math.PI, 0); ctx.stroke();
+        }
+      }
+    }
+  }
 
-  ctx.strokeStyle = withAlpha(palette.gold, 0.14);
-  ctx.strokeRect(46.5, 46.5, W - 93, H - 93);
+  // Folia: refleks tęczowy, mocniejszy przy wyższej randze.
+  const rarity = artistCardRarity(clampRankId(input.rank) ?? artistCardRankFromAverage(artistCardAverage(readArtistCardSkills(input.skills))));
+  const foil = ctx.createLinearGradient(0, 0, W, H);
+  ['#ff7ab6', '#ffd86b', '#7dffb0', '#6bd3ff', '#b88aff'].forEach((c, i, a) => foil.addColorStop(i / (a.length - 1), c));
+  ctx.save();
+  ctx.globalCompositeOperation = 'soft-light';
+  ctx.globalAlpha = 0.07 + rarity * 0.05;
+  ctx.fillStyle = foil;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
+  // ---- ramki ----
+  ctx.strokeStyle = withAlpha(palette.gold, cs === 'cyber' ? 0.7 : 0.45);
+  ctx.lineWidth = 2;
+  if (cs === 'cyber') {
+    const c = 52;
+    ctx.beginPath();
+    ctx.moveTo(30 + c, 30); ctx.lineTo(W - 30, 30); ctx.lineTo(W - 30, H - 30 - c); ctx.lineTo(W - 30 - c, H - 30); ctx.lineTo(30, H - 30); ctx.lineTo(30, 30 + c);
+    ctx.closePath(); ctx.stroke();
+  } else if (cs === 'japan') {
+    roundRect(ctx, 30.5, 30.5, W - 61, H - 61, 62); ctx.stroke();
+    ctx.setLineDash([2, 10]); ctx.strokeStyle = withAlpha(palette.gold, 0.35);
+    roundRect(ctx, 46.5, 46.5, W - 93, H - 93, 50); ctx.stroke();
+    ctx.setLineDash([]);
+  } else {
+    ctx.strokeRect(30.5, 30.5, W - 61, H - 61);
+    ctx.strokeStyle = withAlpha(palette.gold, 0.14);
+    ctx.strokeRect(46.5, 46.5, W - 93, H - 93);
+    // złocone narożniki
+    ctx.strokeStyle = palette.gold;
+    ctx.lineWidth = 3;
+    for (const [x, y, dx, dy] of [[56, 56, 1, 1], [W - 56, 56, -1, 1], [56, H - 56, 1, -1], [W - 56, H - 56, -1, -1]]) {
+      ctx.beginPath(); ctx.moveTo(x + dx * 40, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * 40); ctx.stroke();
+    }
+  }
+  ctx.restore();
 
   // ---- nagłówek karty ----
   ctx.fillStyle = withAlpha(palette.gold, 0.75);
@@ -388,6 +487,12 @@ export async function createArtistCardImage(
     134,
     6
   );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = withAlpha(palette.goldLight, 0.9);
+  ctx.font = font(600, 20);
+  ctx.fillText(`${'★'.repeat(rarity)}  N° ${artistCardSerial(input.handle || displayName)}`, W - PAD, 100);
+  ctx.textAlign = 'center';
 
   if (input.peer && input.peer.raters > 0) {
     drawPeerStamp(ctx, input.peer, input.language ?? 'pl', W - 150, 250, 100, {
@@ -404,10 +509,28 @@ export async function createArtistCardImage(
 
   const avatar = await loadImage(input.avatarUrl);
 
+  const avatarPath = () => {
+    ctx.beginPath();
+    if (cs === 'cyber') {
+      const x = avatarCx - avatarR, y = avatarCy - avatarR, d = avatarR * 2, c = 26;
+      ctx.moveTo(x + c, y); ctx.lineTo(x + d, y); ctx.lineTo(x + d, y + d - c); ctx.lineTo(x + d - c, y + d); ctx.lineTo(x, y + d); ctx.lineTo(x, y + c);
+    } else if (cs === 'atelier') {
+      // okno łukowe: półkole u góry, lekko zaokrąglony dół
+      ctx.moveTo(avatarCx - avatarR, avatarCy + avatarR - 14);
+      ctx.lineTo(avatarCx - avatarR, avatarCy);
+      ctx.arc(avatarCx, avatarCy, avatarR, Math.PI, 0);
+      ctx.lineTo(avatarCx + avatarR, avatarCy + avatarR - 14);
+      ctx.quadraticCurveTo(avatarCx + avatarR, avatarCy + avatarR, avatarCx + avatarR - 14, avatarCy + avatarR);
+      ctx.lineTo(avatarCx - avatarR + 14, avatarCy + avatarR);
+      ctx.quadraticCurveTo(avatarCx - avatarR, avatarCy + avatarR, avatarCx - avatarR, avatarCy + avatarR - 14);
+    } else {
+      ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
+    }
+    ctx.closePath();
+  };
+
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
-  ctx.closePath();
+  avatarPath();
   ctx.fillStyle = palette.panel;
   ctx.fill();
   ctx.clip();
@@ -435,11 +558,27 @@ export async function createArtistCardImage(
   }
   ctx.restore();
 
-  ctx.beginPath();
-  ctx.arc(avatarCx, avatarCy, avatarR, 0, Math.PI * 2);
-  ctx.strokeStyle = withAlpha(palette.gold, 0.5);
-  ctx.lineWidth = 2;
+  avatarPath();
+  ctx.strokeStyle = withAlpha(palette.gold, 0.8);
+  ctx.lineWidth = 3;
   ctx.stroke();
+
+  if (cs === 'japan') {
+    // pieczęć hanko z inicjałem
+    ctx.save();
+    ctx.translate(avatarCx + avatarR - 6, avatarCy + avatarR - 6);
+    ctx.rotate(0.14);
+    roundRect(ctx, -24, -24, 48, 48, 9);
+    ctx.fillStyle = palette.gold;
+    ctx.fill();
+    ctx.fillStyle = palette.bg;
+    ctx.font = font(700, 28, 'normal', true);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(Array.from(displayName)[0]?.toUpperCase() ?? '?', 0, 2);
+    ctx.restore();
+    ctx.textBaseline = 'alphabetic';
+  }
 
   // ---- nick / handle / ranga ----
   const rankBlockWidth = 300;
@@ -448,8 +587,8 @@ export async function createArtistCardImage(
 
   ctx.textAlign = 'left';
   ctx.fillStyle = palette.ink;
-  ctx.font = font(700, 40);
-  ctx.fillText(fitText(ctx, displayName, nameMaxWidth), nameX, 262);
+  ctx.font = font(700, cs === 'atelier' ? 50 : 42, 'normal', true);
+  ctx.fillText(fitText(ctx, cs === 'cyber' ? displayName.toUpperCase() : displayName, nameMaxWidth), nameX, 262);
 
   if (input.handle) {
     ctx.fillStyle = withAlpha(palette.ink, 0.45);
@@ -465,7 +604,7 @@ export async function createArtistCardImage(
   ctx.fillText(input.t('artistCard.rank').toUpperCase(), rankRight, 226);
 
   ctx.fillStyle = palette.goldLight;
-  ctx.font = font(700, 34);
+  ctx.font = font(700, 36, 'normal', true);
   ctx.fillText(input.t(artistCardRankNameKey(rankId)), rankRight, 268);
 
   ctx.fillStyle = withAlpha(palette.ink, 0.42);
@@ -515,7 +654,7 @@ export async function createArtistCardImage(
 
   cursor += 52;
   ctx.fillStyle = palette.ink;
-  ctx.font = font(700, 52);
+  ctx.font = font(700, 56, 'normal', true);
   ctx.fillText(
     fitText(
       ctx,
@@ -630,7 +769,12 @@ export async function createArtistCardImage(
     ctx.fill();
 
     const value = skills[id] / 100;
-    if (value > 0) {
+    if (value > 0 && cs === 'cyber') {
+      // segmenty jak w HUD-zie
+      ctx.fillStyle = palette.goldLight;
+      const seg = 9;
+      for (let x = 0; x < barWidth * value; x += seg) ctx.fillRect(barX + x, rowY - 6, Math.min(6, barWidth * value - x), 12);
+    } else if (value > 0) {
       roundRect(ctx, barX, rowY - 5, Math.max(10, barWidth * value), 10, 5);
       ctx.fillStyle = palette.goldLight;
       ctx.fill();

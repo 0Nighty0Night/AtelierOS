@@ -878,6 +878,13 @@ const en = {
   'artistCard.palette.sakura': 'Sakura',
   'artistCard.palette.forest': 'Forest',
   'artistCard.palette.violet': 'Violet',
+  "artistCard.palette.neon": "Neon",
+  "artistCard.style.label": "Card style",
+  "artistCard.style.atelier": "Atelier",
+  "artistCard.style.cyber": "Cyberpunk",
+  "artistCard.style.japan": "Japan",
+  "artistCard.collector": "Collector card",
+  "artistCard.tiltHint": "Drag over the card — it catches the light.",
 
   'artistCard.class.anatomy-pose-line': 'Anatomist',
   'artistCard.class.anatomy-pose-light': 'Gesture Master',

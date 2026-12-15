@@ -17,6 +17,7 @@ export const ARTIST_CARD_PALETTE_IDS = [
   'sakura',
   'forest',
   'violet',
+  'neon',
 ] as const;
 
 export type ArtistCardPaletteId = (typeof ARTIST_CARD_PALETTE_IDS)[number];
@@ -70,6 +71,14 @@ export const ARTIST_CARD_PALETTES: Record<
     gold: '#6fae6a',
     goldLight: '#a8d8a3',
     ink: '#e9f3e6',
+  },
+  neon: {
+    id: 'neon',
+    bg: '#05090c',
+    panel: '#0b161b',
+    gold: '#2bd4e6',
+    goldLight: '#f2d84a',
+    ink: '#e6fbff',
   },
   violet: {
     id: 'violet',

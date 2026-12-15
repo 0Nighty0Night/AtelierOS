@@ -1,7 +1,8 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/context';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import './artist-card.css';
 import type { CSSProperties } from 'react';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
@@ -31,6 +32,16 @@ import {
   saveArtistCardPalette,
   type ArtistCardPaletteId,
 } from '@/lib/artist-card-palette';
+import {
+  ARTIST_CARD_STYLES,
+  STYLE_PALETTE,
+  artistCardRarity,
+  artistCardSerial,
+  loadArtistCardStyle,
+  readArtistCardStyle,
+  saveArtistCardStyle,
+  type ArtistCardStyleId,
+} from '@/lib/artist-card-style';
 import {
   artistCardFileName,
   createArtistCardImage,
@@ -67,6 +78,8 @@ export interface ArtistCardProps {
   peer?: { total: number; raters: number; language?: 'pl' | 'en' } | null;
   /** Id palety kolorów karty; nieznane wartości degradują do domyślnej. */
   palette?: string | null;
+  /** Styl karty: atelier | cyber | japan. */
+  cardStyle?: string | null;
   /** Funkcja tłumaczeń z warstwy i18n. */
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
 }
@@ -94,22 +107,10 @@ function radarPolygon(ratios: number[]): string {
     .join(' ');
 }
 
-function StatPill({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-col items-center rounded-md border border-[color:var(--card-gold)]/25 bg-[color:var(--card-gold)]/5 px-2 py-1.5 text-center">
-      <span className="break-words text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-gold)]/70">
-        {label}
-      </span>
-      <span className="mt-0.5 break-words text-sm font-semibold leading-tight text-[color:var(--card-ink)]">
-        {value}
-      </span>
-    </div>
-  );
-}
-
 /**
- * Sama karta — bez przycisków i bez sieci. Można ją wstawić w modal,
- * na stronę profilu albo wyrenderować serwerowo do PNG.
+ * Sama karta — kolekcjonerska, w jednym z trzech stylów (`cardStyle`).
+ * Przechyla się za kursorem, a „folia” łapie światło; siła refleksu rośnie z rangą.
+ * Style i animacje: artist-card.css.
  */
 export function ArtistCard({
   name,
@@ -125,11 +126,13 @@ export function ArtistCard({
   friends,
   daysSinceStart,
   palette,
+  cardStyle,
   peer,
   t,
 }: ArtistCardProps) {
   const paletteId = readArtistCardPalette(palette);
-  const paletteStyle = artistCardPaletteStyle(paletteId) as CSSProperties;
+  const style = readArtistCardStyle(cardStyle);
+  const stageRef = useRef<HTMLDivElement>(null);
 
   const safeSkills = useMemo(() => readArtistCardSkills(skills), [skills]);
   const average = artistCardAverage(safeSkills);
@@ -137,17 +140,13 @@ export function ArtistCard({
   const classId = artistCardClassIdFromSkills(safeSkills);
   const mediumIds = useMemo(() => cleanArtistCardMediums(mediums), [mediums]);
 
-  // Ranga jawna > ranga ze średniej.
   const rankId = clampRankId(rank) ?? artistCardRankFromAverage(average);
+  const rarity = artistCardRarity(rankId);
   const empty = isArtistCardEmpty(safeSkills);
   const displayName = name?.trim() || t('common.artist');
-
   const ratios = ARTIST_CARD_SKILL_IDS.map((id) => safeSkills[id] / 100);
 
-  const classLabel = classId
-    ? t(artistCardClassNameKey(classId))
-    : t('artistCard.unknownClass');
-
+  const classLabel = classId ? t(artistCardClassNameKey(classId)) : t('artistCard.unknownClass');
   const classHint =
     topSkills.length === 3
       ? t('artistCard.classSkills', {
@@ -157,261 +156,151 @@ export function ArtistCard({
         })
       : null;
 
-  const rankLabel = t(artistCardRankNameKey(rankId));
-  const rankHint = t(artistCardRankDescriptionKey(rankId));
-
   const stats: { label: string; value: string }[] = [];
-  if (typeof streak === 'number') {
-    stats.push({
-      label: t('artistCard.streak'),
-      value: t('artistCard.streakValue', { n: streak }),
-    });
-  }
-  if (typeof works === 'number') {
-    stats.push({ label: t('artistCard.works'), value: String(works) });
-  }
-  if (typeof friends === 'number') {
-    stats.push({ label: t('artistCard.friends'), value: String(friends) });
-  }
-  if (typeof daysSinceStart === 'number') {
-    stats.push({
-      label: t('artistCard.days'),
-      value: t('artistCard.daysValue', { n: daysSinceStart }),
-    });
-  }
+  if (typeof streak === 'number') stats.push({ label: t('artistCard.streak'), value: t('artistCard.streakValue', { n: streak }) });
+  if (typeof works === 'number') stats.push({ label: t('artistCard.works'), value: String(works) });
+  if (typeof friends === 'number') stats.push({ label: t('artistCard.friends'), value: String(friends) });
+  if (typeof daysSinceStart === 'number') stats.push({ label: t('artistCard.days'), value: t('artistCard.daysValue', { n: daysSinceStart }) });
+
+  // Przechył 3D + pozycja refleksu z kursora/palca (CSS vars na karcie).
+  const onMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const stage = stageRef.current;
+    const card = stage?.firstElementChild as HTMLElement | null;
+    if (!stage || !card) return;
+    const r = stage.getBoundingClientRect();
+    const px = (e.clientX - r.left) / r.width;
+    const py = (e.clientY - r.top) / r.height;
+    card.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+    card.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+    card.style.setProperty('--ry', `${((px - 0.5) * 14).toFixed(2)}deg`);
+    card.style.setProperty('--rx', `${((0.5 - py) * 12).toFixed(2)}deg`);
+    stage.dataset.live = '1';
+  };
+  const onLeave = () => {
+    const stage = stageRef.current;
+    const card = stage?.firstElementChild as HTMLElement | null;
+    if (!stage || !card) return;
+    ['--rx', '--ry'].forEach((k) => card.style.setProperty(k, '0deg'));
+    stage.dataset.live = '0';
+  };
 
   return (
-    <article
-      aria-label={t('artistCard.title')}
-      style={paletteStyle}
-      className="relative w-full max-w-[520px] overflow-hidden rounded-2xl border border-[color:var(--card-gold)]/40 bg-[color:var(--card-bg)] shadow-[0_18px_60px_-20px_rgba(0,0,0,0.85)]"
-    >
-      {/* Dekoracyjne narożniki */}
-      <span className="pointer-events-none absolute left-2 top-2 h-5 w-5 rounded-tl-md border-l border-t border-[color:var(--card-gold)]/50" />
-      <span className="pointer-events-none absolute right-2 top-2 h-5 w-5 rounded-tr-md border-r border-t border-[color:var(--card-gold)]/50" />
-      <span className="pointer-events-none absolute bottom-2 left-2 h-5 w-5 rounded-bl-md border-b border-l border-[color:var(--card-gold)]/50" />
-      <span className="pointer-events-none absolute bottom-2 right-2 h-5 w-5 rounded-br-md border-b border-r border-[color:var(--card-gold)]/50" />
+    <div ref={stageRef} className="ac-stage" onPointerMove={onMove} onPointerLeave={onLeave}>
+      <article
+        aria-label={t('artistCard.title')}
+        data-cs={style}
+        className="ac"
+        style={{ ...(artistCardPaletteStyle(paletteId) as CSSProperties), ['--rar' as string]: rarity }}
+      >
+        <div className="ac-deco" aria-hidden />
+        <div className="ac-foil" aria-hidden />
+        <div className="ac-body" data-seal={Array.from(displayName)[0]?.toUpperCase() ?? '?'}>
+          <div className="ac-top">
+            <span>{t('artistCard.collector')}</span>
+            <span>
+              <span className="ac-stars" aria-hidden>{'★'.repeat(rarity)}</span> N° {artistCardSerial(handle || displayName)}
+            </span>
+          </div>
+          {peer && peer.raters > 0 && (
+            <p className="ac-peer">
+              ✦ Atelier OS Community · {peer.total.toFixed(1)}/10 ·{' '}
+              {peer.language === 'en' ? 'rated by people, not AI' : 'ocena ludzi, nie AI'}
+            </p>
+          )}
 
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_-10%,color-mix(in_srgb,var(--card-gold)_18%,transparent),transparent_60%)]" />
-
-      <div className="relative px-4 py-5 sm:px-5">
-        <p className="text-center text-[10px] uppercase leading-tight tracking-[0.32em] text-[color:var(--card-gold)]/70">
-          {t('artistCard.cardLabel')}
-        </p>
-        {peer && peer.raters > 0 && (
-          <p className="mt-1 text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[color:var(--card-gold)]">
-            ✦ Atelier OS Community · {peer.total.toFixed(1)}/10 ·{' '}
-            {peer.language === 'en' ? 'rated by people, not AI' : 'ocena ludzi, nie AI'}
-          </p>
-        )}
-
-        {/* Nagłówek: avatar + nick + ranga */}
-        <header className="mt-4 flex flex-wrap items-start gap-x-3 gap-y-2">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[color:var(--card-gold)]/50 bg-[color:var(--card-panel)]">
+          <div className="ac-hero">
+            <div className="ac-avatar">
               {avatarUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarUrl}
-                  alt={displayName}
-                  className="h-full w-full object-cover"
-                />
+                <img src={avatarUrl} alt={displayName} />
               ) : (
-                <span className="flex h-full w-full items-center justify-center text-lg font-semibold uppercase text-[color:var(--card-gold)]">
-                  {displayName.slice(0, 1)}
-                </span>
+                Array.from(displayName)[0]?.toUpperCase()
               )}
             </div>
             <div className="min-w-0">
-              <h2 className="break-words text-lg font-semibold leading-tight text-[color:var(--card-ink)]">
-                {displayName}
-              </h2>
-              {handle ? (
-                <p className="break-words text-xs leading-tight text-[color:var(--card-ink)]/45">
-                  @{handle}
-                </p>
-              ) : null}
+              <h2 className="ac-name">{displayName}</h2>
+              {handle ? <p className="ac-handle">@{handle}</p> : null}
+              {tagline ? <p className="ac-tag">{tagline}</p> : null}
             </div>
           </div>
-          {/*
-            Blok rangi: `max-w-[45%]` + `break-words` zamiast `truncate`.
-            Wcześniej długie opisy rangi (np. „linia się stabilizuje",
-            „mistrzostwo w stylu") były ucinane wielokropkiem na wąskiej
-            karcie. Teraz zawijają się do dwóch–trzech linii.
-          */}
-          <div className="ml-auto min-w-0 max-w-[45%] shrink-0 text-right">
-            <p className="text-[10px] uppercase leading-tight tracking-[0.16em] text-[color:var(--card-gold)]/70">
-              {t('artistCard.rank')}
-            </p>
-            <p className="break-words text-sm font-semibold leading-tight text-[color:var(--card-gold-light)]">
-              {rankLabel}
-            </p>
-            <p className="break-words text-[10px] italic leading-tight text-[color:var(--card-ink)]/40">
-              {rankHint}
-            </p>
+
+          <div className="ac-rankrow">
+            <div>
+              <p className="ac-cap">{t('artistCard.rank')}</p>
+              <p className="ac-rank">{t(artistCardRankNameKey(rankId))}</p>
+            </div>
+            <p className="ac-rankhint">{t(artistCardRankDescriptionKey(rankId))}</p>
           </div>
-        </header>
 
-        {/* Epitet + lokacja + ekwipunek */}
-        {tagline || location || mediumIds.length ? (
-          <div className="mt-3 space-y-1.5">
-            {tagline ? (
-              <p className="break-words text-[11px] italic leading-snug text-[color:var(--card-ink)]/55">
-                {tagline}
-              </p>
-            ) : null}
-            {location || mediumIds.length ? (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                {location ? (
-                  <span className="break-words text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-ink)]/40">
-                    {location}
-                  </span>
-                ) : null}
-                {mediumIds.map((id) => (
-                  <span
-                    key={id}
-                    className="max-w-full break-words rounded-full border border-[color:var(--card-gold)]/30 bg-[color:var(--card-gold)]/5 px-2 py-0.5 text-[10px] leading-tight text-[color:var(--card-gold)]/80"
-                  >
-                    {t(artistCardMediumKey(id))}
-                  </span>
-                ))}
-              </div>
-            ) : null}
+          <div className="ac-class">
+            <p className="ac-cap">{t('artistCard.class')}</p>
+            <p className="ac-classname">{classLabel}</p>
+            {classHint ? <p className="ac-classhint">{classHint}</p> : null}
           </div>
-        ) : null}
 
-        <div className="my-4 h-px bg-gradient-to-r from-transparent via-[color:var(--card-gold)]/40 to-transparent" />
-
-        {/* Klasa postaci */}
-        <div className="px-1 text-center">
-          <p className="text-[10px] uppercase leading-tight tracking-[0.18em] text-[color:var(--card-gold)]/70">
-            {t('artistCard.class')}
-          </p>
-          <p className="mt-0.5 break-words text-xl font-semibold leading-tight tracking-tight text-[color:var(--card-ink)]">
-            {classLabel}
-          </p>
-          {classHint ? (
-            <p className="mt-0.5 break-words text-[11px] leading-snug text-[color:var(--card-ink)]/45">
-              {classHint}
-            </p>
-          ) : null}
-        </div>
-
-        {/*
-          Radar + wartości.
-          Mobile: radar nad listą (kolumna), bo 180 px radaru + lista w jednym
-          rzędzie zostawiały listę na ~120 px i ucinały etykiety umiejętności.
-          Od `sm`: klasyczny układ dwukolumnowy.
-        */}
-        <div className="mt-4 flex flex-col items-center gap-3 sm:flex-row sm:items-center">
-          <svg
-            viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`}
-            className="h-[180px] w-[180px] shrink-0"
-            role="img"
-            aria-label={t('artistCard.skills')}
-          >
-            {[0.25, 0.5, 0.75, 1].map((ring) => (
-              <polygon
-                key={ring}
-                points={radarPolygon(ARTIST_CARD_SKILL_IDS.map(() => ring))}
-                fill="none"
-                style={{ stroke: 'var(--card-gold)' }}
-                strokeOpacity={ring === 1 ? 0.45 : 0.16}
-                strokeWidth={1}
-              />
-            ))}
-            {ARTIST_CARD_SKILL_IDS.map((id, index) => {
-              const { x, y } = radarPoint(index, 1);
-              return (
-                <line
-                  key={id}
-                  x1={RADAR_CENTER}
-                  y1={RADAR_CENTER}
-                  x2={x}
-                  y2={y}
+          <div className="ac-viz">
+            <svg viewBox={`0 0 ${RADAR_SIZE} ${RADAR_SIZE}`} className="ac-radar" role="img" aria-label={t('artistCard.skills')}>
+              {[0.25, 0.5, 0.75, 1].map((ring) => (
+                <polygon
+                  key={ring}
+                  points={radarPolygon(ARTIST_CARD_SKILL_IDS.map(() => ring))}
+                  fill="none"
                   style={{ stroke: 'var(--card-gold)' }}
-                  strokeOpacity={0.16}
-                  strokeWidth={1}
+                  strokeOpacity={ring === 1 ? 0.5 : 0.16}
                 />
-              );
-            })}
-            <polygon
-              points={radarPolygon(ratios)}
-              style={{
-                fill: 'var(--card-gold)',
-                stroke: 'var(--card-gold-light)',
-              }}
-              fillOpacity={0.24}
-              strokeWidth={1.6}
-              strokeLinejoin="round"
-            />
-            {ratios.map((ratio, index) => {
-              const { x, y } = radarPoint(index, ratio);
-              return (
-                <circle
-                  key={ARTIST_CARD_SKILL_IDS[index]}
-                  cx={x}
-                  cy={y}
-                  r={2.4}
-                  style={{ fill: 'var(--card-ink)' }}
-                />
-              );
-            })}
-          </svg>
-
-          {/*
-            Etykieta umiejętności i wartość w jednej linii (zawijanej), pasek
-            pod nimi na pełną szerokość. Wcześniej etykieta miała sztywne
-            `w-[92px] shrink-0 truncate`, więc dłuższe polskie nazwy
-            („Poza, ruch i gest", „Detal, ubiór i styl") kończyły się
-            wielokropkiem.
-          */}
-          <ul className="w-full min-w-0 flex-1 space-y-1.5">
-            {ARTIST_CARD_SKILL_IDS.map((id) => (
-              <li key={id} className="min-w-0">
-                <div className="flex items-baseline gap-2">
-                  <span className="min-w-0 flex-1 break-words text-[11px] leading-tight text-[color:var(--card-ink)]/60">
-                    {t(artistCardSkillKey(id))}
-                  </span>
-                  <span className="shrink-0 text-[11px] tabular-nums leading-tight text-[color:var(--card-ink)]/70">
-                    {safeSkills[id]}
-                  </span>
-                </div>
-                <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-[color:var(--card-ink)]/10">
-                  <span
-                    className="block h-full rounded-full bg-[color:var(--card-gold-light)]"
-                    style={{ width: `${safeSkills[id]}%` }}
-                  />
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {empty ? (
-          <p className="mt-3 break-words text-center text-[11px] leading-snug text-[color:var(--card-ink)]/40">
-            {t('artistCard.emptySkills')}
-          </p>
-        ) : null}
-
-        {/* Stopka: średnia + liczniki */}
-        <div className="mt-4 flex flex-wrap items-end gap-2">
-          <div className="flex shrink-0 flex-col items-center rounded-md border border-[color:var(--card-gold)]/40 bg-[color:var(--card-gold)]/10 px-3 py-1.5">
-            <span className="text-[10px] uppercase leading-tight tracking-[0.14em] text-[color:var(--card-gold)]/80">
-              {t('artistCard.average')}
-            </span>
-            <span className="text-lg font-semibold leading-none text-[color:var(--card-ink)]">
-              {average}
-            </span>
+              ))}
+              {ARTIST_CARD_SKILL_IDS.map((id, index) => {
+                const { x, y } = radarPoint(index, 1);
+                return <line key={id} x1={RADAR_CENTER} y1={RADAR_CENTER} x2={x} y2={y} style={{ stroke: 'var(--card-gold)' }} strokeOpacity={0.16} />;
+              })}
+              <polygon
+                className="ac-poly"
+                points={radarPolygon(ratios)}
+                style={{ fill: 'var(--card-gold)', stroke: 'var(--card-gold-light)' }}
+                fillOpacity={0.3}
+                strokeWidth={1.8}
+                strokeLinejoin="round"
+              />
+              {ratios.map((ratio, index) => {
+                const { x, y } = radarPoint(index, ratio);
+                return <circle key={ARTIST_CARD_SKILL_IDS[index]} className="ac-poly" cx={x} cy={y} r={2.6} style={{ fill: 'var(--card-ink)' }} />;
+              })}
+            </svg>
+            <ul className="ac-bars">
+              {ARTIST_CARD_SKILL_IDS.map((id) => (
+                <li key={id}>
+                  <div className="ac-bar-l"><span>{t(artistCardSkillKey(id))}</span><b>{safeSkills[id]}</b></div>
+                  <span className="ac-track"><span className="ac-fill" style={{ width: `${safeSkills[id]}%` }} /></span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="grid min-w-0 flex-1 grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {stats.map((stat) => (
-              <StatPill key={stat.label} label={stat.label} value={stat.value} />
-            ))}
+
+          {empty ? <p className="text-center text-[11px] opacity-50">{t('artistCard.emptySkills')}</p> : null}
+
+          {location || mediumIds.length ? (
+            <div className="ac-chips">
+              {location ? <span className="ac-chip">{location}</span> : null}
+              {mediumIds.map((id) => (
+                <span key={id} className="ac-chip">{t(artistCardMediumKey(id))}</span>
+              ))}
+            </div>
+          ) : null}
+
+          <div className="ac-foot">
+            <div className="ac-avg">
+              <span className="ac-cap">{t('artistCard.average')}</span>
+              <b>{average}</b>
+            </div>
+            <div className="ac-stats">
+              {stats.map((stat) => (
+                <div key={stat.label} className="ac-stat"><span>{stat.label}</span><b>{stat.value}</b></div>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
-    </article>
+      </article>
+    </div>
   );
 }
 
@@ -448,9 +337,18 @@ export function ArtistCardPanel({
   // Paletę wczytujemy w efekcie — nie w inicjalizatorze useState — żeby
   // pierwszy render po SSR i pierwszy render po hydratacji wyglądały tak
   // samo (inaczej React zgłosi hydration mismatch).
+  const [cardStyle, setCardStyle] = useState<ArtistCardStyleId>('atelier');
   useEffect(() => {
     setPaletteId(loadArtistCardPalette());
+    setCardStyle(loadArtistCardStyle());
   }, []);
+
+  // Zmiana stylu proponuje pasującą paletę (Cyberpunk → Neon, Japonia → Sakura); można ją zmienić ręcznie.
+  const pickStyle = (id: ArtistCardStyleId) => {
+    setCardStyle(id);
+    setPaletteId(STYLE_PALETTE[id]);
+    saveArtistCardStyle(id);
+  };
 
   useEffect(() => {
     saveArtistCardPalette(paletteId);
@@ -539,6 +437,7 @@ export function ArtistCardPanel({
         rank: rankId,
         skills: safeSkills,
         palette: paletteId,
+        cardStyle,
         t,
       });
       downloadBlob(blob, artistCardFileName(name));
@@ -547,7 +446,7 @@ export function ArtistCardPanel({
       console.error('[artist-card] png export failed:', error);
       flash('error', t('artistCard.downloadError'));
     }
-  }, [cardProps, flash, language, name, paletteId, rankId, safeSkills, t]);
+  }, [cardProps, cardStyle, flash, language, name, paletteId, rankId, safeSkills, t]);
 
   return (
     <section className="space-y-3">
@@ -600,8 +499,27 @@ export function ArtistCardPanel({
         rank={rankId}
         skills={safeSkills}
         palette={paletteId}
+        cardStyle={cardStyle}
         t={t}
       />
+      <p className="text-center font-mono text-[10px] uppercase tracking-[0.18em] text-ink-muted/70">{t('artistCard.tiltHint')}</p>
+
+      <div className="flex flex-wrap items-center gap-2 pt-1">
+        <span className="font-mono text-[10px] uppercase leading-tight tracking-[0.18em] text-ink-muted">
+          {t('artistCard.style.label')}
+        </span>
+        {ARTIST_CARD_STYLES.map((id) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={cardStyle === id}
+            onClick={() => pickStyle(id)}
+            className={`rounded-full border px-3 py-1 text-xs transition ${cardStyle === id ? 'border-primary bg-primary/15 text-ink' : 'border-line text-ink-muted hover:text-ink'}`}
+          >
+            {t(`artistCard.style.${id}` as TranslationKey)}
+          </button>
+        ))}
+      </div>
 
       {/* Wybór kolorystyki — pod kartą, więc próbniki nie zasłaniają treści. */}
       <div className="flex flex-wrap items-center gap-2 pt-1">

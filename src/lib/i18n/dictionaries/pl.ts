@@ -871,6 +871,13 @@ export const plDictionary: Dictionary = {
   'artistCard.palette.sakura': 'Sakura',
   'artistCard.palette.forest': 'Las',
   'artistCard.palette.violet': 'Fiolet',
+  "artistCard.palette.neon": "Neon",
+  "artistCard.style.label": "Styl karty",
+  "artistCard.style.atelier": "Atelier",
+  "artistCard.style.cyber": "Cyberpunk",
+  "artistCard.style.japan": "Japonia",
+  "artistCard.collector": "Karta kolekcjonerska",
+  "artistCard.tiltHint": "Przesuń kursor po karcie — łapie światło.",
 
   'artistCard.class.anatomy-pose-line': 'Anatomista',
   'artistCard.class.anatomy-pose-light': 'Mistrz gestu',
