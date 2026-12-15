@@ -92,6 +92,15 @@ export const THEMES: ThemePreset[] = [
     accent: '#d08a6e',
   },
   {
+    id: 'neon',
+    name: 'Neon',
+    description: 'cyjan i żółć na czarnym szkle',
+    mode: 'dark',
+    // Styl Cyber: chłodny cyjan + sygnałowa żółć (kontrapunkt, nie sąsiad).
+    primary: '#2bb8c9',
+    accent: '#e3c13a',
+  },
+  {
     id: 'forest',
     name: 'Forest',
     description: 'mech, porost i kora',

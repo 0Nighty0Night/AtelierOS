@@ -160,6 +160,17 @@ zmianie — w przeciwnym razie header i stopka rozjadą się wizualnie.
 (Uwaga: `version` w `package.json` to `0.1.0`; nie myl jej z numerem
 wersji widocznym w UI.)
 
+## Style interfejsu (`html[data-style]`)
+
+Poza paletą (motyw) jest osobny **styl interfejsu**: `atelier` (domyślny,
+brak atrybutu), `cyber`, `japan`. Lista i klucz `localStorage` w
+`src/lib/ui-style.ts`, wybór w Ustawienia → Wygląd (`UiStylePicker`).
+Styl nadpisuje tylko kształt, typografię i ozdobniki w ostatniej sekcji
+`globals.css` — **nie ustawia `--c-*`**. Czcionki podmieniamy zmiennymi
+na `<body>`; tła `data-bg="grid|blotch"` w `layout.tsx` są hakami dla
+stylów. Wybór stylu proponuje motyw (`STYLE_THEME`: cyber → `neon`,
+japan → `sakura`). Styl jest zapisywany tylko lokalnie (jak kursor).
+
 ## Palety motywów (`src/lib/themes.ts`)
 
 Zasady art-direction, do trzymania przy każdej przyszłej zmianie palety:

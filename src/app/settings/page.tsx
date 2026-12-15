@@ -17,6 +17,7 @@ import {
   Wand2,
 } from 'lucide-react';
 import { PageHeader } from '@/components/atoms/page-header';
+import { UiStylePicker } from '@/components/ui-style-picker';
 import { PushToggle } from '@/components/push-toggle';
 import { PencilCursorToggle } from '@/components/pencil-cursor';
 import { useTheme } from '@/components/theme-provider';
@@ -758,6 +759,10 @@ export default function SettingsPage() {
         )}
       </section>
       )}
+
+      <div className={tab === 'look' ? '' : 'hidden'}>
+        <UiStylePicker />
+      </div>
 
       <section className={`space-y-4 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'look' ? '' : 'hidden'}`}>
         <div className="flex items-center gap-2">
