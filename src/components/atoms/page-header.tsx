@@ -21,7 +21,7 @@ export function PageHeader({
   meta?: ReactNode;
 }) {
   return (
-    <header className="space-y-4">
+    <header className="page-header space-y-4" data-title={typeof title === 'string' ? title : undefined}>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0 space-y-3">
           <p className="eyebrow">{eyebrow}</p>

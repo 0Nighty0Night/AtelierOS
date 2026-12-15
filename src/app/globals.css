@@ -1251,22 +1251,83 @@ html[data-style='cyber'] .hairline {
 }
 html[data-style='cyber'] .sketch-underline::after { display: none; }
 html[data-style='cyber'] h1 .sketch-underline { border-bottom: 2px solid var(--c-primary); padding-bottom: 0.15em; }
-/* Karty: ramka + narożniki w kolorze primary, świecenie przy hoverze. */
+/* Panele: ścięte rogi (TL i BR) + znaczniki w pozostałych (TR i BL). To zmiana
+   KSZTAŁTU, nie tylko promienia — ramka znika na skosach, jak w HUD-ach. */
 html[data-style='cyber'] .card-atelier,
 html[data-style='cyber'] main section[class*='rounded-'] {
-  border-radius: 0.1875rem;
+  border-radius: 0;
+  border-top: 2px solid var(--c-primary);
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
   background-image:
-    linear-gradient(var(--c-primary), var(--c-primary)), linear-gradient(var(--c-primary), var(--c-primary)),
-    linear-gradient(var(--c-primary), var(--c-primary)), linear-gradient(var(--c-primary), var(--c-primary)),
-    linear-gradient(var(--c-primary), var(--c-primary)), linear-gradient(var(--c-primary), var(--c-primary)),
-    linear-gradient(var(--c-primary), var(--c-primary)), linear-gradient(var(--c-primary), var(--c-primary));
+    linear-gradient(var(--c-accent), var(--c-accent)), linear-gradient(var(--c-accent), var(--c-accent)),
+    linear-gradient(var(--c-accent), var(--c-accent)), linear-gradient(var(--c-accent), var(--c-accent));
   background-repeat: no-repeat;
-  background-size: 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px, 12px 2px, 2px 12px;
-  background-position: left top, left top, right top, right top, left bottom, left bottom, right bottom, right bottom;
+  background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  background-position: right top, right top, left bottom, left bottom;
+}
+html[data-style='cyber'] main section[class*='rounded-']::after {
+  content: '▮▮▯ SYS';
+  position: absolute;
+  top: 6px;
+  right: 22px;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 8px;
+  letter-spacing: 0.2em;
+  color: var(--c-primary);
+  opacity: 0.7;
+  pointer-events: none;
+}
+html[data-style='cyber'] main section[class*='rounded-'] { position: relative; }
+/* Rama HUD wokół całego ekranu + nagłówek strony z wielkim „duchem” tytułu. */
+html[data-style='cyber']::before {
+  content: '';
+  position: fixed;
+  inset: 6px;
+  z-index: 60;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--c-primary), var(--c-primary)) left top / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left top / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right top / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right top / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left bottom / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) left bottom / 2px 22px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right bottom / 22px 2px no-repeat,
+    linear-gradient(var(--c-primary), var(--c-primary)) right bottom / 2px 22px no-repeat;
+  opacity: 0.8;
+}
+html[data-style='cyber'] .page-header {
+  position: relative;
+  padding: 0.5rem 0 0.5rem 1.1rem;
+  border-left: 3px solid var(--c-primary);
+  overflow: hidden;
+}
+html[data-style='cyber'] .page-header::before {
+  content: attr(data-title);
+  position: absolute;
+  right: 0;
+  top: 0;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  font-family: var(--font-space), sans-serif;
+  font-size: clamp(3rem, 13vw, 7.5rem);
+  font-weight: 700;
+  line-height: 1;
+  text-transform: uppercase;
+  color: transparent;
+  -webkit-text-stroke: 1px color-mix(in srgb, var(--c-primary) 35%, transparent);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 0;
+}
+html[data-style='cyber'] .page-header > * { position: relative; z-index: 1; }
+html[data-style='cyber'] .bg-primary[class*='px-'] {
+  border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
 }
 html[data-style='cyber'] .card-atelier:hover {
-  border-color: var(--c-primary);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-primary) 60%, transparent), 0 0 28px -6px color-mix(in srgb, var(--c-primary) 55%, transparent);
+  box-shadow: inset 0 0 28px -8px color-mix(in srgb, var(--c-primary) 55%, transparent);
 }
 /* Przyciski wypełnione: ostry kształt, neonowy blask, ciemny napis na jasnym tle. */
 html[data-style='cyber'] .bg-primary {
@@ -1276,7 +1337,6 @@ html[data-style='cyber'] .bg-primary {
   letter-spacing: 0.06em;
   box-shadow: 0 0 18px -4px var(--c-primary);
 }
-html[data-style='cyber'] [class*='rounded-full'][class*='px-'] { border-radius: 0.125rem; }
 html[data-style='cyber'] .ink-shadow,
 html[data-style='cyber'] .ink-shadow-lg { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c-primary) 35%, transparent), 0 0 32px -10px var(--c-primary); }
 html[data-style='cyber'] ::selection { background: var(--c-accent); color: var(--c-canvas); }
@@ -1319,11 +1379,58 @@ html[data-style='japan'] .hairline {
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 20%, #000 80%, transparent);
 }
+/* Karty jak pasy papieru z czerwoną krawędzią po lewej (zamiast pudełek). */
 html[data-style='japan'] .card-atelier,
 html[data-style='japan'] main section[class*='rounded-'] {
-  border-radius: 1.6rem;
-  border-color: color-mix(in srgb, var(--c-primary) 22%, var(--c-line));
-  box-shadow: 0 10px 30px -18px color-mix(in srgb, var(--c-primary) 45%, transparent);
+  border: 0;
+  border-left: 5px solid color-mix(in srgb, var(--c-accent) 75%, transparent);
+  border-radius: 0.5rem 1.8rem 1.8rem 0.5rem;
+  box-shadow: 0 12px 30px -18px color-mix(in srgb, var(--c-primary) 45%, transparent);
+}
+/* Wąska kolumna z dużym „ma” (pustką) po bokach — na desktopie. */
+html[data-style='japan'] main { max-width: 44rem; }
+/* Nagłówek strony: pionowa etykieta modułu z lewej + pieczęć hanko z prawej. */
+html[data-style='japan'] .page-header {
+  position: relative;
+  padding-left: 2.4rem;
+  padding-right: 3rem;
+}
+html[data-style='japan'] .page-header .eyebrow {
+  position: absolute;
+  left: 0;
+  top: 0.35rem;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.3em;
+  gap: 0.6rem;
+}
+html[data-style='japan'] .page-header::after {
+  content: '印';
+  position: absolute;
+  right: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.35rem;
+  background: var(--c-accent);
+  color: var(--c-canvas);
+  font-size: 1.1rem;
+  transform: rotate(6deg);
+  opacity: 0.9;
+}
+/* Pasek u góry jako pływająca pigułka zamiast przyklejonej belki. */
+html[data-style='japan'] header > div { border-bottom: 0; background: transparent; backdrop-filter: none; }
+html[data-style='japan'] header > div > div > div {
+  height: 3rem;
+  margin-top: 0.25rem;
+  max-width: 44rem;
+  width: calc(100% - 1rem);
+  border: 1px solid color-mix(in srgb, var(--c-primary) 25%, var(--c-line));
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--c-surface) 88%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--c-primary) 55%, transparent);
 }
 html[data-style='japan'] .card-atelier { transition: transform 220ms ease, box-shadow 220ms ease, border-color 200ms ease; }
 html[data-style='japan'] .card-atelier:hover {
