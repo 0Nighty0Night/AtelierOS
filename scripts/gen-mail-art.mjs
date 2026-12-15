@@ -26,7 +26,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="400" v
     <path d="M182 318Q262 300 344 312" fill="none" stroke="#b2603e" stroke-width="22" stroke-linecap="round"/>
   </g>
   <text x="600" y="296" text-anchor="middle" font-family="Georgia, 'DejaVu Serif', serif" font-size="46" fill="#2a211a">Atelier OS</text>
-  <text x="600" y="336" text-anchor="middle" font-family="'DejaVu Sans Mono', monospace" font-size="15" letter-spacing="7" fill="#8a7a64">PAPIER · TUSZ · PRAKTYKA</text>
+  <text x="600" y="336" text-anchor="middle" font-family="'DejaVu Sans Mono', monospace" font-size="15" letter-spacing="7" fill="#8a7a64">PAPER · INK · PRACTICE</text>
 </svg>`;
 await sharp(Buffer.from(svg)).png().toFile('public/mail/banner.png');
 await sharp('public/icons/atelier.svg').resize(96, 96).png().toFile('public/mail/mark.png');

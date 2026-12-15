@@ -67,7 +67,7 @@ function renderLayout({
 }: EmailLayout): string {
   // Przycisk „kuloodporny”: tabela + bgcolor działa także w Outlooku.
   return `<!doctype html>
-<html lang="pl">
+<html lang="en">
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"></head>
   <body style="margin:0;padding:0;background:#efe9dd;">
     <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${preheader}</div>
@@ -89,12 +89,12 @@ function renderLayout({
           </td></tr>
           <tr><td style="padding:0 40px;"><div style="height:1px;line-height:1px;background:#e0d6c2;">&nbsp;</div></td></tr>
           <tr><td style="padding:22px 40px 8px;">
-            <p style="margin:0 0 6px;font-family:${SERIF};font-size:13px;line-height:1.6;color:#8a7a64;">Jeśli przycisk nie działa, wklej ten adres w przeglądarkę:</p>
+            <p style="margin:0 0 6px;font-family:${SERIF};font-size:13px;line-height:1.6;color:#8a7a64;">If the button does not work, paste this address into your browser:</p>
             <p style="margin:0 0 18px;font-family:${MONO};font-size:11px;line-height:1.6;word-break:break-all;"><a href="${url}" style="color:#7d5a34;">${url}</a></p>
             <p style="margin:0;font-family:${SERIF};font-size:13px;line-height:1.6;color:#8a7a64;">${footnote}</p>
           </td></tr>
           <tr><td align="center" style="padding:26px 40px 30px;">
-            <p style="margin:0;font-family:${MONO};font-size:10px;letter-spacing:0.3em;text-transform:uppercase;color:#b3a48a;">✦ &nbsp;mała pracownia na papierze&nbsp; ✦</p>
+            <p style="margin:0;font-family:${MONO};font-size:10px;letter-spacing:0.3em;text-transform:uppercase;color:#b3a48a;">✦ &nbsp;a small studio on paper&nbsp; ✦</p>
           </td></tr>
         </table>
       </td></tr>
@@ -107,19 +107,19 @@ export async function sendConfirmEmail(to: string, confirmUrl: string) {
   await transport.sendMail({
     from: MAIL_FROM,
     to,
-    subject: 'Potwierdź rejestrację — Atelier OS',
+    subject: 'Confirm your registration — Atelier OS',
     text:
-      'Potwierdź konto w Atelier OS, otwierając link:\n\n' +
-      `${confirmUrl}\n\nLink jest jednorazowy.`,
+      'Confirm your Atelier OS account by opening this link:\n\n' +
+      `${confirmUrl}\n\nThis link can be used only once.`,
     attachments: [bannerAttachment],
     html: renderLayout({
-      preheader: 'Jedno kliknięcie i Twoja pracownia jest gotowa.',
-      title: 'Witaj w pracowni',
-      lead: 'Zostało jedno kliknięcie. Potwierdź adres e-mail, a Twoja pracownia — z dziennikiem praktyki, galerią i mentorem — będzie czekać na pierwszy szkic. Link jest jednorazowy.',
-      buttonLabel: 'Aktywuj konto',
+      preheader: 'One click and your studio is ready.',
+      title: 'Welcome to the studio',
+      lead: 'One click left. Confirm your email address and your studio — with a practice journal, a gallery and a mentor — will be waiting for your first sketch. This link can be used only once.',
+      buttonLabel: 'Activate account',
       url: confirmUrl,
       footnote:
-        'Jeśli to nie Ty zakładałeś konto, zignoruj tę wiadomość — konto pozostanie nieaktywne.',
+        'If you did not create this account, just ignore this message — the account will stay inactive.',
     }),
   });
 }
@@ -128,19 +128,19 @@ export async function sendResetEmail(to: string, resetUrl: string) {
   await transport.sendMail({
     from: MAIL_FROM,
     to,
-    subject: 'Ustaw nowe hasło — Atelier OS',
+    subject: 'Set a new password — Atelier OS',
     text:
-      'Ustaw nowe hasło w Atelier OS, otwierając link:\n\n' +
-      `${resetUrl}\n\nLink jest jednorazowy. Jeśli nie prosiłeś o zmianę hasła, zignoruj tę wiadomość.`,
+      'Set a new Atelier OS password by opening this link:\n\n' +
+      `${resetUrl}\n\nThis link can be used only once. If you did not ask for a password change, ignore this message.`,
     attachments: [bannerAttachment],
     html: renderLayout({
-      preheader: 'Ustaw nowe hasło do Atelier OS.',
-      title: 'Ustaw nowe hasło',
-      lead: 'Kliknij poniższy przycisk, aby ustawić nowe hasło. Link jest jednorazowy.',
-      buttonLabel: 'Ustaw nowe hasło',
+      preheader: 'Set a new password for Atelier OS.',
+      title: 'Set a new password',
+      lead: 'Click the button below to choose a new password. This link can be used only once.',
+      buttonLabel: 'Set new password',
       url: resetUrl,
       footnote:
-        'Jeśli nie prosiłeś o zmianę hasła, zignoruj tę wiadomość — obecne hasło pozostanie bez zmian.',
+        'If you did not ask for a password change, ignore this message — your current password stays the same.',
     }),
   });
 }
