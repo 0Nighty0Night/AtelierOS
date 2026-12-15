@@ -7,7 +7,7 @@ export interface StreakState {
 
 export type StreakStatus = 'empty' | 'active' | 'risk' | 'broken';
 
-function dateToYmd(d: Date): string {
+export function dateToYmd(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
     d.getDate()
   ).padStart(2, '0')}`;
@@ -69,4 +69,18 @@ export function getStreakStatus(state: StreakState): StreakStatus {
   if (state.lastDate === today) return 'active';
   if (state.lastDate === yesterday) return 'risk';
   return 'broken';
+}
+
+/** Seria z dni aktywności (YYYY-MM-DD): kolejne dni kończące się na ostatnim. */
+export function streakFromDays(days: string[]): StreakState {
+  const set = new Set(days);
+  const lastDate = [...set].sort().pop();
+  if (!lastDate) return { count: 0, lastDate: '' };
+  let count = 0;
+  const d = new Date(`${lastDate}T12:00:00`);
+  while (set.has(dateToYmd(d))) {
+    count++;
+    d.setDate(d.getDate() - 1);
+  }
+  return { count, lastDate };
 }
