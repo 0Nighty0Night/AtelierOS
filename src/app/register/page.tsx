@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Chrome, KeyRound, Mail, UserPlus } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { DiscordSignIn } from '@/components/discord-sign-in';
 import { PENDING_KEY } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
@@ -183,6 +184,12 @@ export default function RegisterPage() {
         <Chrome size={16} strokeWidth={1.75} />
         {t('auth.googleSignUp')}
       </button>
+
+      <DiscordSignIn
+        next="/stats"
+        label="auth.discordSignUp"
+        onError={(m) => setErrorKey(mapAuthErrorToKey(m))}
+      />
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-line" />

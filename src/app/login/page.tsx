@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Chrome, LogIn, Mail, KeyRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/context';
+import { DiscordSignIn } from '@/components/discord-sign-in';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 
 function mapAuthErrorToKey(rawMessage: string): TranslationKey {
@@ -78,6 +79,12 @@ function LoginInner() {
         <Chrome size={16} strokeWidth={1.75} />
         {t('auth.googleSignIn')}
       </button>
+
+      <DiscordSignIn
+        next={next}
+        label="auth.discordSignIn"
+        onError={(m) => setErrorKey(mapAuthErrorToKey(m))}
+      />
 
       <div className="flex items-center gap-3">
         <span className="h-px flex-1 bg-line" />

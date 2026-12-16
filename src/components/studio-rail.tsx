@@ -4,6 +4,8 @@ import { AdminViewSwitch } from '@/components/admin-view-switch';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
+import { DiscordIcon } from '@/components/discord-sign-in';
+import { DISCORD_INVITE } from '@/lib/discord';
 import { usePathname } from 'next/navigation';
 import { Feather, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
@@ -448,6 +450,20 @@ function StudioPanel({
             </Link>
           </div>
         </div>
+
+        {/* --- Discord --------------------------------------------------- */}
+        <a
+          href={DISCORD_INVITE}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 flex items-center gap-2.5 rounded-xl border border-line px-3 py-2.5 transition hover:bg-surface-2"
+        >
+          <DiscordIcon size={18} />
+          <span className="min-w-0">
+            <span className="block font-serif text-[15px] leading-tight text-ink">{t('discord.join')}</span>
+            <span className="block text-[11px] leading-snug text-ink-muted">{t('discord.joinBody')}</span>
+          </span>
+        </a>
 
         {/* --- Nota mentora ---------------------------------------------- */}
         <div className="mt-4">

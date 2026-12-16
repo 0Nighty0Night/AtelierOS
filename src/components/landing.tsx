@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { ArrowRight, Award, BarChart3, Flame, Images, Palette, Sparkles, Users } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
+import { DiscordIcon } from '@/components/discord-sign-in';
+import { DISCORD_INVITE } from '@/lib/discord';
 import { SketchUnderline } from '@/components/atoms/sketch-underline';
 
 const SKILLS = [
@@ -203,6 +205,10 @@ export function Landing() {
       <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-4 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
         <Link href="/privacy" className="hover:text-ink">{t('landing.privacy')}</Link>
         <Link href="/terms" className="hover:text-ink">{t('landing.terms')}</Link>
+        <a href={DISCORD_INVITE} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 hover:text-ink">
+          <DiscordIcon size={12} />
+          Discord
+        </a>
       </footer>
     </div>
   );
