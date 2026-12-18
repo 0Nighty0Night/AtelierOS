@@ -156,24 +156,6 @@ export function deleteUserPosts(
   return postJson('/api/admin/delete-user-posts', { userId });
 }
 
-/**
- * Nadaje lub odbiera rangę administratora (flaga `profiles.is_admin`).
- *
- * Odpowiednik supabase/admin-grant.sql / admin-revoke.sql, ale z UI.
- * Serwer blokuje:
- *  - samodzielne odebranie rangi (ochrona przed wykluczeniem się),
- *  - nadanie rangi zbanowanemu kontu,
- *  - operacje na koncie, które nie istnieje.
- * Zwiększenie uprawnień samemu sobie (już jestem adminem → isAdmin = true)
- * jest no-opem (200 OK).
- */
-export function setUserAdmin(
-  userId: string,
-  isAdmin: boolean
-): Promise<AdminActionResult> {
-  return postJson('/api/admin/set-admin', { userId, isAdmin });
-}
-
 // ─── Rozszerzenia panelu: konta, treści, ogłoszenia, dziennik ───────────────
 
 export type AdminFilter = 'all' | 'admins' | 'banned' | 'mentor' | 'community' | 'new';

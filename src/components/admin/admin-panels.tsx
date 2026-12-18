@@ -20,7 +20,6 @@ import {
   loadAdminUserDetail,
   loadAdminUsers,
   setPostCurated,
-  setUserAdmin,
   unbanUser,
   type AdminActionResult,
   type AdminAnnouncement,
@@ -365,22 +364,6 @@ function UserDetail({
                 </button>
               </>
             )
-          )}
-          {!p.is_banned && (
-            <button
-              type="button"
-              disabled={busy}
-              className={btn}
-              onClick={() =>
-                run(
-                  () => setUserAdmin(id, !p.is_admin),
-                  p.is_admin ? t('admin.revokeSuccess') : t('admin.grantSuccess'),
-                  p.is_admin ? t('admin.revokeConfirm', { name }) : t('admin.grantConfirm', { name })
-                )
-              }
-            >
-              {p.is_admin ? t('admin.revokeAdmin') : t('admin.grantAdmin')}
-            </button>
           )}
           {d.counts.posts > 0 && !p.is_admin && (
             <button
