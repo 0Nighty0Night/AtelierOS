@@ -51,6 +51,21 @@ dwujęzyczny (PL/EN), instalowalny jako PWA (iOS/Android, tryb standalone).
   - `.safe-area-main`   → `<main>` w `src/app/layout.tsx`,
   - `.safe-area-nav`    → dolne `<nav>` w `src/components/nav.tsx`.
 
+## Nawigacja na telefonie (< xl)
+
+- Główna nawigacja to dolny pasek zakładek `MobileTabBar`
+  (`src/components/mobile-tab-bar.tsx`, `xl:hidden`): Statystyki, Czat
+  (Mentor) lub Społeczność + Krytyka (Community), Galeria, Znajomi, Więcej.
+  Wysokość 3.5rem + `.safe-area-tabbar` mieści się w dolnym paddingu
+  `.safe-area-main` (4rem) — nie zwiększaj pasku bez zmiany tego paddingu
+  i wysokości `calc(100dvh-…)` na czacie.
+- „Znajomi" i „Więcej" otwierają szufladki zdarzeniami okna
+  (`OPEN_FRIENDS_EVENT`, `OPEN_STUDIO_EVENT`). Pływające FAB-y zniknęły;
+  wylogowanie na telefonie jest w stopce szufladki Pracowni.
+- Style `cyber` / `japan` skórują pasek w `ui-styles.css`
+  (`nav.safe-area-tabbar`); w `japan` etykieta nagłówka strony jest pozioma
+  poniżej `sm`.
+
 ## Wspólna oś strony
 
 `FriendsRail` (prawy panel, `fixed`, ~16rem) wymaga **symetrycznej**

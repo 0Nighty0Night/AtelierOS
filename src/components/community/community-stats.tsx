@@ -115,7 +115,7 @@ export function CommunityStats() {
   const sortedSkills = bars.length ? [...skills].sort((a, b) => a.value - b.value) : [];
   const weakest = sortedSkills[0];
   const strongest = sortedSkills[sortedSkills.length - 1];
-  const cardCls = 'rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60';
+  const cardCls = 'rounded-3xl border border-line bg-surface/70 p-4 sm:p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60';
   const capCls = 'flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted';
   const row = (label: string, value: number | string) => (
     <li className="flex items-center justify-between gap-2">
@@ -174,8 +174,8 @@ export function CommunityStats() {
         <Ornament className="w-40" />
       </div>
 
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className={cardCls}>
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div className={`${cardCls} col-span-2 sm:col-span-1`}>
           <div className={capCls}><Award size={14} strokeWidth={1.75} />{t('stats.rank')}</div>
           <div className="mt-2 font-serif text-2xl text-ink">{t(`rank.${rank.id}.name` as TranslationKey)}</div>
           <div className="mt-1 text-xs text-ink-muted">{t(`rank.${rank.id}.description` as TranslationKey)}</div>
@@ -227,7 +227,7 @@ export function CommunityStats() {
           <div className="mt-1 text-xs" style={{ color: streakColor }}>{streakLabel}</div>
         </div>
 
-        <div className={cardCls}>
+        <div className={`${cardCls} col-span-2 sm:col-span-1`}>
           <div className={capCls}><CalendarDays size={14} strokeWidth={1.75} />{t('stats.journey')}</div>
           <ul className="mt-2 space-y-1 text-xs">
             {row(t('stats.daysSinceStart'), daysSinceStart)}

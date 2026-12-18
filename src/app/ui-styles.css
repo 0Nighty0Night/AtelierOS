@@ -456,6 +456,20 @@ html[data-style='japan'] .page-header::after {
   transform: rotate(6deg);
   opacity: 0.9;
 }
+/* Telefon: etykieta pozioma i mniejsza pieczęć — pionowy napis zjadał 5 rem szerokości. */
+@media (max-width: 639px) {
+  html[data-style='japan'] .page-header { padding-left: 0; padding-right: 0; }
+  html[data-style='japan'] .page-header .eyebrow {
+    position: static;
+    writing-mode: horizontal-tb;
+    letter-spacing: 0.2em;
+  }
+  html[data-style='japan'] .page-header::after {
+    width: 1.6rem;
+    height: 1.6rem;
+    font-size: 0.85rem;
+  }
+}
 html[data-style='japan'] .eyebrow { color: var(--c-primary); letter-spacing: 0.16em; }
 html[data-style='japan'] .eyebrow::before {
   width: 0.5rem;
@@ -529,6 +543,27 @@ html[data-style='japan'] .page-transition[data-ready='true'] { animation: jpPage
 @keyframes jpPageIn {
   0% { opacity: 0; transform: translate3d(0, 14px, 0); filter: blur(5px); }
   100% { opacity: 1; transform: none; filter: blur(0); }
+}
+
+/* --- Dolny pasek zakładek (MobileTabBar) w stylach ---------------------- */
+html[data-style='cyber'] nav.safe-area-tabbar {
+  border-top: 2px solid var(--c-primary);
+  background: color-mix(in srgb, var(--c-canvas) 94%, transparent);
+  font-family: var(--font-space), ui-monospace, monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+html[data-style='japan'] nav.safe-area-tabbar {
+  left: 0.5rem;
+  right: 0.5rem;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.4rem);
+  padding-bottom: 0;
+  margin: 0 auto;
+  max-width: 44rem;
+  border: 1px solid color-mix(in srgb, var(--c-primary) 25%, var(--c-line));
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--c-surface) 90%, transparent);
+  box-shadow: 0 10px 26px -16px color-mix(in srgb, var(--c-primary) 55%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

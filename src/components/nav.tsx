@@ -26,7 +26,7 @@ const VERSION = '1.0v';
  *
  * Dolny dok `<nav>` został USUNIĘTY — cała nawigacja między modułami
  * (01–06) żyje teraz w lewym panelu „Pracownia” (`StudioRail`). Na
- * telefonie otwiera się on szufladką z FAB-a w lewym dolnym rogu.
+ * telefonie otwiera się on szufladką z zakładki „Więcej” (MobileTabBar).
  *
  * Header pozostaje bez zmian funkcjonalnych: logo, `StatusBadge`,
  * `SocialHub`, ikona admina (od `sm`), avatar i wylogowanie. Rezerwacja
@@ -163,7 +163,7 @@ export function Nav() {
                     <button
                       onClick={signOut}
                       aria-label={t('a11y.logout')}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:h-8 sm:w-8"
+                      className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full border border-line/60 text-ink-muted transition hover:bg-surface-2 hover:text-ink sm:inline-flex"
                     >
                       <LogOut size={14} strokeWidth={1.75} />
                     </button>

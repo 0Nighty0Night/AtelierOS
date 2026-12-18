@@ -273,6 +273,9 @@ function RailPanel({
   );
 }
 
+/** Zdarzenie okna otwierające drawer znajomych (z dolnego paska zakładek). */
+export const OPEN_FRIENDS_EVENT = 'atelier:open-friends';
+
 export function FriendsRail() {
   const { user } = useSession();
   const { t } = useI18n();
@@ -286,6 +289,13 @@ export function FriendsRail() {
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Dolny pasek zakładek (MobileTabBar) otwiera drawer zdarzeniem.
+  useEffect(() => {
+    const onOpen = () => setDrawerOpen(true);
+    window.addEventListener(OPEN_FRIENDS_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_FRIENDS_EVENT, onOpen);
+  }, []);
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -363,9 +373,6 @@ export function FriendsRail() {
 
   if (!user) return null;
 
-  // Na czacie composer siedzi przy dolnej krawędzi — nie dokładamy tam FAB-a.
-  const hideFab = pathname?.startsWith('/chat');
-
   const panel = (
     <RailPanel
       friends={friends}
@@ -394,26 +401,6 @@ export function FriendsRail() {
       <aside className="fixed bottom-3 right-3 top-[4.75rem] z-40 hidden w-64 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
         {panel}
       </aside>
-
-      {/* Poniżej xl: jedna karta-ikona otwierająca drawer.
-          `safe-area-fab` liczy `bottom` od bezpiecznej krawędzi ekranu,
-          więc FAB nie wjeżdża pod pasek gestów iOS. */}
-      {!hideFab && (
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label={t('friendsRail.open')}
-          title={t('friendsRail.open')}
-          className="safe-area-fab fixed right-3 z-40 inline-flex h-11 items-center gap-2 rounded-full border border-line bg-surface/90 px-3.5 text-xs text-ink ink-shadow backdrop-blur transition hover:bg-surface-2 xl:hidden"
-        >
-          <Users size={15} strokeWidth={1.75} />
-          {friends.length > 0 && (
-            <span className="font-mono text-[11px] text-ink-muted">
-              {friends.length}
-            </span>
-          )}
-        </button>
-      )}
 
       {mounted &&
         drawerOpen &&

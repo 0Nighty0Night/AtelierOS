@@ -496,9 +496,9 @@ function MentorStats() {
       )}
 
       {/* --- Karty: Ranga / Średnia / Seria / Podróż --- */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {/* Ranga + progress do następnej */}
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
+        <div className="col-span-2 sm:col-span-1 rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60 sm:p-5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Award size={14} strokeWidth={1.75} />
             {t('stats.rank')}
@@ -534,7 +534,7 @@ function MentorStats() {
         </div>
 
         {/* Średnia + delta */}
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
+        <div className="rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60 sm:p-5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Target size={14} strokeWidth={1.75} />
             {t('stats.average')}
@@ -570,13 +570,13 @@ function MentorStats() {
             </span>
             <span className="font-mono text-xs text-ink-muted">/ 100</span>
           </div>
-          <p className="mt-2 text-[10px] uppercase tracking-[0.2em] text-ink-muted/70">
+          <p className="mt-2 hidden text-[10px] uppercase tracking-[0.2em] text-ink-muted/70 sm:block">
             {t('stats.mentorNote')}
           </p>
         </div>
 
         {/* Seria dni */}
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
+        <div className="rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60 sm:p-5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <Flame
               size={14}
@@ -599,7 +599,7 @@ function MentorStats() {
         </div>
 
         {/* Podróż — mini-silnik liczb z innych zakładek */}
-        <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60">
+        <div className="col-span-2 sm:col-span-1 rounded-3xl border border-line bg-surface/70 p-4 backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:bg-surface-2/60 sm:p-5">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
             <CalendarDays size={14} strokeWidth={1.75} />
             {t('stats.journey')}

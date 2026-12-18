@@ -4,6 +4,7 @@ import './globals.css';
 import './ui-styles.css';
 import { Nav } from '@/components/nav';
 import { StudioRail } from '@/components/studio-rail';
+import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { NavProgress } from '@/components/nav-progress';
 import { ScrollTop } from '@/components/scroll-top';
 import { OfflineBanner } from '@/components/offline-banner';
@@ -242,6 +243,7 @@ export default async function RootLayout({
                   wpływa na layout treści.
                 */}
                 <StudioRail />
+                <MobileTabBar />
                 {/* WYŚRODKOWANIE UI
                     ─────────────────
                     `FriendsRail` (prawy panel znajomych) i `StudioRail`

@@ -153,6 +153,7 @@ const en = {
 
   // ---- Navigation ----
   'nav.stats': 'Stats',
+  'tabbar.more': 'More',
   'nav.community': 'Community',
   'nav.chat': 'Chat',
   'nav.gallery': 'Gallery',

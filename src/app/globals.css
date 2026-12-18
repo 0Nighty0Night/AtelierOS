@@ -151,6 +151,10 @@ body::after {
   bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
 }
 
+.safe-area-tabbar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
 .safe-area-drawer {
   padding-top: env(safe-area-inset-top, 0px);
   padding-bottom: env(safe-area-inset-bottom, 0px);

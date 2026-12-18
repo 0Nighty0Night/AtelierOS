@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { DiscordIcon } from '@/components/discord-sign-in';
 import { DISCORD_INVITE } from '@/lib/discord';
 import { usePathname } from 'next/navigation';
-import { Feather, Pause, Play, RotateCcw, X } from 'lucide-react';
+import { LogOut, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import { logDrawingSession } from '@/lib/sessions-client';
@@ -104,6 +104,9 @@ const MIN_LOG_SECONDS = 60;
  * `practice.module`, …) — zmiana kolejności tutaj bez zmiany stringów
  * w `dictionaries/en.ts` / `pl.ts` rozjedzie pasek z nagłówkami stron.
  */
+/** Zdarzenie okna otwierające szufladkę Pracowni (z dolnego paska zakładek). */
+export const OPEN_STUDIO_EVENT = 'atelier:open-studio';
+
 export const MODULES: ReadonlyArray<{
   href: string;
   labelKey: TranslationKey;
@@ -261,7 +264,7 @@ function StudioPanel({
                     href={m.href}
                     aria-current={active ? 'page' : undefined}
                     className={[
-                      'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
+                      'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-2.5 transition xl:py-1.5',
                       active ? 'text-ink' : 'text-ink-muted hover:text-ink',
                     ].join(' ')}
                   >
@@ -297,7 +300,7 @@ function StudioPanel({
               href="/admin"
               aria-current={adminActive ? 'page' : undefined}
               className={[
-                'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-1.5 transition',
+                'group flex items-baseline gap-2.5 rounded-lg px-1.5 py-2.5 transition xl:py-1.5',
                 adminActive ? 'text-ink' : 'text-ink-muted hover:text-ink',
               ].join(' ')}
             >
@@ -486,7 +489,7 @@ function StudioPanel({
 
 export function StudioRail() {
   const { t } = useI18n();
-  const { user, isAdmin } = useSession();
+  const { user, isAdmin, signOut } = useSession();
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -566,6 +569,10 @@ export function StudioRail() {
 
   useEffect(() => {
     setMounted(true);
+    // Dolny pasek zakładek (MobileTabBar) otwiera szufladkę zdarzeniem.
+    const onOpen = () => setOpen(true);
+    window.addEventListener(OPEN_STUDIO_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_STUDIO_EVENT, onOpen);
   }, []);
 
   // Nawigacja zamyka szufladkę — inaczej zostaje otwarta nad nową stroną.
@@ -580,10 +587,6 @@ export function StudioRail() {
 
   if (hide) return null;
 
-  // Na czacie composer siedzi przy dolnej krawędzi — nie dokładamy tam FAB-a
-  // (lustrzana reguła do `FriendsRail`).
-  const hideFab = pathname?.startsWith('/chat');
-
   return (
     <>
       {/* Desktop: stały panel po lewej od breakpointu xl (>=1280 px).
@@ -594,21 +597,6 @@ export function StudioRail() {
       <aside className="fixed bottom-3 left-3 top-[4.75rem] z-40 hidden w-64 flex-col overflow-hidden rounded-3xl border border-line bg-surface/85 backdrop-blur-xl xl:flex">
         <StudioPanel isAdmin={isAdmin} timer={timer} />
       </aside>
-
-      {/* Poniżej xl: karta-ikona otwierająca szufladkę z lewej.
-          `safe-area-fab` liczy `bottom` od bezpiecznej krawędzi ekranu,
-          więc FAB nie wjeżdża pod pasek gestów iOS. */}
-      {!hideFab && (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          aria-label={t('studioRail.open')}
-          title={t('studioRail.open')}
-          className="safe-area-fab fixed left-3 z-40 inline-flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface/90 text-ink ink-shadow backdrop-blur transition hover:bg-surface-2 xl:hidden"
-        >
-          <Feather size={16} strokeWidth={1.75} />
-        </button>
-      )}
 
       {mounted &&
         open &&
@@ -629,6 +617,17 @@ export function StudioRail() {
                 timer={timer}
                 onClose={() => setOpen(false)}
               />
+              {/* Wylogowanie żyje tu, bo z paska górnego zniknęło na telefonie. */}
+              {user && (
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="flex shrink-0 items-center gap-2 border-t border-line px-4 py-3.5 text-sm text-ink-muted transition hover:text-ink"
+                >
+                  <LogOut size={15} strokeWidth={1.75} />
+                  {t('a11y.logout')}
+                </button>
+              )}
             </aside>
           </div>,
           document.body

@@ -146,6 +146,7 @@ export const plDictionary: Dictionary = {
   'home.ctaSecondary': 'Dodaj pracę',
 
   // ---- Navigation ----
+  'tabbar.more': 'Więcej',
   'nav.stats': 'Statystyki',
   'nav.community': 'Społeczność',
   'nav.chat': 'Chat',
