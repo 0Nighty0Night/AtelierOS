@@ -173,3 +173,100 @@ export function setUserAdmin(
 ): Promise<AdminActionResult> {
   return postJson('/api/admin/set-admin', { userId, isAdmin });
 }
+
+// ─── Rozszerzenia panelu: konta, treści, ogłoszenia, dziennik ───────────────
+
+export type AdminFilter = 'all' | 'admins' | 'banned' | 'mentor' | 'community' | 'new';
+
+export interface AdminUserRow {
+  id: string;
+  display_name: string | null;
+  avatar_url: string | null;
+  is_admin: boolean;
+  is_banned: boolean;
+  workspace_mode: 'mentor' | 'community' | null;
+  created_at: string;
+}
+
+export interface AdminUserDetail {
+  profile: AdminUserRow & {
+    bio: string | null;
+    banned_at: string | null;
+    banned_reason: string | null;
+    streak_count: number | null;
+  };
+  counts: { posts: number; comments: number; gallery: number; reportsAgainst: number };
+  bans: { reason: string | null; created_at: string; lifted_at: string | null }[];
+  notes: { id: string; body: string; created_at: string }[];
+}
+
+export interface AdminAnnouncement {
+  id: string;
+  message: string;
+  level: 'info' | 'success' | 'warning';
+  active: boolean;
+  ends_at: string | null;
+  created_at: string;
+}
+
+export interface AdminLogEntry {
+  id: string;
+  action: string;
+  target_type: string | null;
+  target_id: string | null;
+  admin_name: string | null;
+  target_name: string | null;
+  created_at: string;
+}
+
+export interface AdminDay {
+  day: string;
+  n: number;
+}
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    return res.ok ? ((await res.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadAdminUsers(q: string, filter: AdminFilter, page: number) {
+  const u = new URLSearchParams({ filter, page: String(page) });
+  if (q.trim().length >= 2) u.set('q', q.trim());
+  return getJson<{ users: AdminUserRow[]; total: number; pageSize: number }>(
+    `/api/admin/users?${u}`
+  );
+}
+
+export const loadAdminUserDetail = (id: string) =>
+  getJson<AdminUserDetail>(`/api/admin/user-detail?id=${encodeURIComponent(id)}`);
+
+export const loadAdminActivity = () =>
+  getJson<{ log: AdminLogEntry[]; logMissing: boolean; signups: AdminDay[]; posts: AdminDay[] }>(
+    '/api/admin/activity'
+  );
+
+export const loadAdminContent = () =>
+  getJson<{
+    posts: { id: string; user_id: string; author: string | null; caption: string | null; created_at: string; curated_at: string | null }[];
+    comments: { id: string; post_id: string; user_id: string; author: string | null; content: string; created_at: string }[];
+  }>('/api/admin/content');
+
+export const loadAdminAnnouncements = () =>
+  getJson<{ items: AdminAnnouncement[]; missing: boolean }>('/api/admin/announcements');
+
+export const adminAddNote = (userId: string, body: string) =>
+  postJson('/api/admin/notes', { userId, body });
+export const adminRemoveNote = (noteId: string) =>
+  postJson('/api/admin/notes', { noteId, remove: true });
+export const adminDeleteComment = (commentId: string) =>
+  postJson('/api/admin/delete-comment', { commentId });
+export const adminCreateAnnouncement = (message: string, level: string, hours?: number) =>
+  postJson('/api/admin/announcements', { message, level, hours });
+export const adminToggleAnnouncement = (id: string, active: boolean) =>
+  postJson('/api/admin/announcements', { id, active });
+export const adminRemoveAnnouncement = (id: string) =>
+  postJson('/api/admin/announcements', { id, remove: true });

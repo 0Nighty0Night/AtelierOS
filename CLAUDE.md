@@ -344,4 +344,13 @@ robocze (szkice, stan maili, routing): `docs/notes/`.
 - `0037`: `posts.community_work_id` — post Community tworzy pracę do krytyki.
 - `0038`: zdjęcie w praktyce; `0039` nie istnieje (numer pominięty); `0040`: `work_notes` (adnotacje); `0041`: `push_subscriptions`.
 - `0042`: domyślny model Gemini = 2.5 Flash.
-- **Następna wolna: `0043`.**
+- `0043`: `admin_actions` (dziennik), `admin_notes`, `site_announcements` — pliku nie zastosowano automatycznie (brak MCP), uruchom w SQL Editor; kod działa bez niej (best-effort).
+- **Następna wolna: `0044`.**
+
+## Panel admina (`/admin`)
+
+Zakładki: Przegląd (liczniki, wykresy 14 dni, dziennik), Konta (katalog +
+kartoteka: ban, admin, notatki), Moderacja (zgłoszenia, Wybrane, bany),
+Treści (posty/komentarze), Ogłoszenia (`AnnouncementBar` w layoucie),
+Redakcja. Nowe działania admina: trasa w `src/app/api/admin/*` z
+`requireAdmin()` + `logAdminAction()` (best-effort, nie blokuje operacji).

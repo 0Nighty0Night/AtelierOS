@@ -65,3 +65,26 @@ const UUID_RE =
 export function isUuid(value: unknown): value is string {
   return typeof value === 'string' && UUID_RE.test(value);
 }
+
+/**
+ * Zapisuje działanie admina w `admin_actions` (migracja 0043). Best-effort:
+ * brak tabeli albo błąd bazy NIGDY nie przerywa właściwej operacji.
+ */
+export async function logAdminAction(
+  adminId: string,
+  action: string,
+  target?: { type?: string; id?: string },
+  meta?: Record<string, unknown>
+): Promise<void> {
+  try {
+    await createServiceClient().from('admin_actions').insert({
+      admin_id: adminId,
+      action,
+      target_type: target?.type ?? null,
+      target_id: target?.id ?? null,
+      meta: meta ?? null,
+    });
+  } catch {
+    /* tabela może jeszcze nie istnieć — dziennik jest opcjonalny */
+  }
+}

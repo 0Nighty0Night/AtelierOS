@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { isUuid, requireAdmin } from '@/lib/admin-server';
+import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
@@ -87,6 +87,7 @@ export async function POST(req: NextRequest) {
       reason,
     });
 
+    await logAdminAction(gate.userId, 'ban', { type: 'user', id: body.userId }, { reason });
     return NextResponse.json({ ok: true });
   } catch (e) {
     logServerError('api/admin/ban:POST', e);

@@ -15,6 +15,7 @@ import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { PwaInstallButton } from '@/components/pwa-install-button';
+import { AnnouncementBar } from '@/components/announcement-bar';
 import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { AiFreeNote } from '@/components/community/ai-free-note';
 import { I18nProvider } from '@/lib/i18n/context';
@@ -282,6 +283,7 @@ export default async function RootLayout({
                     Numer-only i `aria-hidden`, więc nie wymaga kluczy i18n.
                   */}
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
+                    <AnnouncementBar />
                     <AuthGate>{children}</AuthGate>
                     <SeasonStamp />
                     <AiFreeNote />

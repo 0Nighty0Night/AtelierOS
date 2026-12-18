@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { isUuid, requireAdmin } from '@/lib/admin-server';
+import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
@@ -102,6 +102,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    await logAdminAction(gate.userId, nextIsAdmin ? 'grant_admin' : 'revoke_admin', { type: 'user', id: body.userId });
     return NextResponse.json({ ok: true });
   } catch (e) {
     logServerError('api/admin/set-admin:POST', e);

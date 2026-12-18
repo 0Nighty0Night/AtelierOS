@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { POSTS_TABLE, isUuid, requireAdmin } from '@/lib/admin-server';
+import { POSTS_TABLE, isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
@@ -39,6 +39,7 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
+    await logAdminAction(gate.userId, 'delete_user_posts', { type: 'user', id: body.userId });
     return NextResponse.json({ ok: true });
   } catch (e) {
     logServerError('api/admin/delete-user-posts:POST', e);

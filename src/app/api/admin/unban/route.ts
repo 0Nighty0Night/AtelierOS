@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
-import { isUuid, requireAdmin } from '@/lib/admin-server';
+import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
 
 export const runtime = 'nodejs';
@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
       .update({ lifted_at: new Date().toISOString() })
       .eq('user_id', body.userId)
       .is('lifted_at', null);
+    await logAdminAction(gate.userId, 'unban', { type: 'user', id: body.userId });
 
     return NextResponse.json({ ok: true });
   } catch (e) {

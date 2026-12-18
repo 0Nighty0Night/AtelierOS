@@ -9,7 +9,6 @@ import {
   Image as ImageIcon,
   Loader2,
   RefreshCw,
-  Search,
   ShieldCheck,
   Sparkles,
   Trophy,
@@ -17,7 +16,13 @@ import {
   Users,
 } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
-import { AdminBadge, BannedBadge } from '@/components/admin-badge';
+import { BannedBadge } from '@/components/admin-badge';
+import {
+  ActivityPanel,
+  AnnouncementsPanel,
+  ContentPanel,
+  UsersPanel,
+} from '@/components/admin/admin-panels';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
@@ -25,13 +30,10 @@ import {
   AdminOverviewStats,
   AdminCuratedPost,
   AdminReportedPost,
-  AdminSearchResult,
   adminDeletePost,
-  banUser,
   dismissReports,
   setPostCurated,
   loadAdminOverview,
-  setUserAdmin,
   unbanUser,
 } from '@/lib/admin-client';
 import {
@@ -47,6 +49,16 @@ import {
   type EditorialLanguage,
   type EditorialMap,
 } from '@/lib/editorial-client';
+
+type Tab = 'overview' | 'users' | 'moderation' | 'content' | 'announcements' | 'editorial';
+const TABS: [Tab, TranslationKey][] = [
+  ['overview', 'admin2.tabOverview'],
+  ['users', 'admin2.tabUsers'],
+  ['moderation', 'admin2.tabModeration'],
+  ['content', 'admin2.tabContent'],
+  ['announcements', 'admin2.tabAnnouncements'],
+  ['editorial', 'admin2.tabEditorial'],
+];
 
 type Toast = { kind: 'ok' | 'error'; text: string };
 
@@ -74,14 +86,10 @@ export default function AdminPage() {
   const [banned, setBanned] = useState<AdminOverviewBanned[]>([]);
   const [reports, setReports] = useState<AdminReportedPost[]>([]);
   const [curated, setCurated] = useState<AdminCuratedPost[]>([]);
-  const [search, setSearch] = useState<AdminSearchResult[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const [banTarget, setBanTarget] = useState<string | null>(null);
-  const [banReason, setBanReason] = useState('');
   const [toast, setToast] = useState<Toast | null>(null);
+  const [tab, setTab] = useState<Tab>('overview');
 
   // ---- Treści redakcyjne (zadanie tygodnia / miesiąca / wiadomość dnia) ----
   const [editorial, setEditorial] = useState<EditorialMap>(new Map());
@@ -105,16 +113,14 @@ export default function AdminPage() {
    * po ban/unban lista wyników jest spójna z tym, co user widzi w inpucie.
    */
   const reload = useCallback(async () => {
-    const q = query.trim();
-    const data = await loadAdminOverview(q.length >= 2 ? q : undefined);
+    const data = await loadAdminOverview();
     if (!data) return false;
     setStats(data.stats ?? null);
     setBanned(data.banned ?? []);
     setReports(data.reports ?? []);
     setCurated(data.curated ?? []);
-    if (q.length >= 2) setSearch(data.search ?? []);
     return true;
-  }, [query]);
+  }, []);
 
   // Pierwsze ładowanie (statystyki + lista banów).
   useEffect(() => {
@@ -175,54 +181,11 @@ export default function AdminPage() {
     };
   }, [isAdmin, sessionLoading]);
 
-  // Wyszukiwarka z debounce 300 ms (min. 2 znaki — tak jak API).
-  useEffect(() => {
-    if (!isAdmin) return;
-    const q = query.trim();
-    if (q.length < 2) {
-      setSearch([]);
-      setSearching(false);
-      return;
-    }
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(() => {
-      loadAdminOverview(q).then((data) => {
-        if (cancelled) return;
-        setSearch(data?.search ?? []);
-        setSearching(false);
-      });
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, isAdmin]);
-
   useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3200);
     return () => clearTimeout(timer);
   }, [toast]);
-
-  async function doBan(target: {
-    id: string;
-    display_name: string | null;
-  }): Promise<void> {
-    const name = target.display_name ?? target.id;
-    if (!window.confirm(t('admin.banConfirm', { name }))) return;
-    setBusy(`ban:${target.id}`);
-    const res = await banUser(target.id, banReason.trim() || undefined);
-    setBusy(null);
-    if (res.ok) {
-      setBanTarget(null);
-      setBanReason('');
-      setToast({ kind: 'ok', text: t('admin.banSuccess') });
-      await reload();
-    } else {
-      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
-    }
-  }
 
   async function doReportAction(
     postId: string,
@@ -271,42 +234,6 @@ export default function AdminPage() {
     setBusy(null);
     if (res.ok) {
       setToast({ kind: 'ok', text: t('admin.unbanSuccess') });
-      await reload();
-    } else {
-      setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
-    }
-  }
-
-  /**
-   * Nadanie / odebranie rangi administratora. Serwer ma te same blokady
-   * (samodegradacja, zbanowany target), ale my DUPLIKUJEMY je po stronie UI:
-   *  • disabled, żeby nie kusiło klikaniem w błąd,
-   *  • `title`, żeby wyjaśnić dlaczego.
-   * Confirm pokazujemy tylko przed właściwą akcją — bez niego user
-   * mógłby kliknąć przez pomyłkę i stracić/dać uprawnienia.
-   */
-  async function doSetAdmin(
-    target: { id: string; display_name: string | null },
-    nextIsAdmin: boolean
-  ): Promise<void> {
-    const name = target.display_name ?? target.id;
-    const confirmed = window.confirm(
-      nextIsAdmin
-        ? t('admin.grantConfirm', { name })
-        : t('admin.revokeConfirm', { name })
-    );
-    if (!confirmed) return;
-
-    setBusy(`setadmin:${target.id}`);
-    const res = await setUserAdmin(target.id, nextIsAdmin);
-    setBusy(null);
-    if (res.ok) {
-      setToast({
-        kind: 'ok',
-        text: nextIsAdmin
-          ? t('admin.grantSuccess')
-          : t('admin.revokeSuccess'),
-      });
       await reload();
     } else {
       setToast({ kind: 'error', text: res.error ?? t('admin.actionError') });
@@ -462,6 +389,32 @@ export default function AdminPage() {
         na tablecie i pojedynczą kolumnę na telefonie. Wszystkie pola mają
         `?? 0`, bo starszy serwer (bez nowych metryk) zwracałby `undefined`.
       */}
+      <nav
+        aria-label={t('admin.title')}
+        className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1"
+      >
+        {TABS.map(([id, key]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setTab(id)}
+            className={[
+              'shrink-0 whitespace-nowrap rounded-full border px-4 py-1.5 text-xs transition',
+              tab === id
+                ? 'border-primary bg-primary/15 text-ink'
+                : 'border-line bg-surface-2/60 text-ink-muted hover:text-ink',
+            ].join(' ')}
+          >
+            {t(key)}
+            {id === 'moderation' && reports.length > 0 ? ` (${reports.length})` : ''}
+          </button>
+        ))}
+      </nav>
+
+      {tab === 'overview' && (
+        <div className="space-y-8">
+          <ActivityPanel />
+
       <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div className="rounded-3xl border border-line bg-surface/70 p-5 backdrop-blur-sm">
           <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.22em] text-ink-muted">
@@ -523,207 +476,17 @@ export default function AdminPage() {
           </div>
         </div>
       </section>
-
-      {/* ---- Wyszukiwarka kont ---- */}
-      <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
-        <div className="flex items-center gap-2">
-          <Search size={16} className="text-primary" strokeWidth={1.75} />
-          <h2 className="font-serif text-2xl text-ink">
-            {t('admin.searchPlaceholder')}
-          </h2>
         </div>
+      )}
 
-        <div className="relative">
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('admin.searchPlaceholder')}
-            className="w-full rounded-xl border border-line bg-surface-2/50 px-3.5 py-2.5 pr-10 text-sm text-ink outline-none placeholder:text-ink-muted/60 focus:border-primary/60"
-          />
-          {searching && (
-            <Loader2
-              size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-ink-muted"
-            />
-          )}
+      {tab === 'users' && (
+        <div className="space-y-8">
+          <UsersPanel notify={(kind, text) => setToast({ kind, text })} selfId={user?.id} />
         </div>
+      )}
 
-        {query.trim().length >= 2 && !searching && search.length === 0 && (
-          <p className="text-xs text-ink-muted">{t('admin.noResults')}</p>
-        )}
-
-        {search.length > 0 && (
-          <ul className="space-y-2">
-            {search.map((r) => {
-              const name = r.display_name ?? r.id;
-              const isBanning = busy === `ban:${r.id}`;
-              const isUnbanning = busy === `unban:${r.id}`;
-              const isSettingAdmin = busy === `setadmin:${r.id}`;
-              const isSelf = r.id === user?.id;
-              return (
-                <li
-                  key={r.id}
-                  className="space-y-2 rounded-2xl border border-line bg-surface-2/40 p-3"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <Link
-                      href={`/u/${r.id}`}
-                      className="group flex min-w-0 items-center gap-2.5"
-                    >
-                      <span
-                        className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-mono text-xs text-white"
-                        style={{
-                          background: r.avatar_url
-                            ? undefined
-                            : 'linear-gradient(135deg, var(--c-primary), var(--c-accent))',
-                        }}
-                      >
-                        {r.avatar_url ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={r.avatar_url}
-                            alt=""
-                            className="h-full w-full object-cover"
-                          />
-                        ) : (
-                          initialOf(r.display_name)
-                        )}
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-sm font-medium text-ink group-hover:text-primary">
-                            {name}
-                          </span>
-                          {r.is_admin && <AdminBadge size="xs" />}
-                          {r.is_banned && <BannedBadge size="xs" />}
-                        </span>
-                        <span className="block font-mono text-[10px] uppercase tracking-[0.15em] text-ink-muted">
-                          {r.id}
-                        </span>
-                      </span>
-                    </Link>
-
-                    <div className="flex shrink-0 flex-wrap items-center gap-2">
-                      {/* Rangi — grant/revoke admina. */}
-                      {r.is_admin ? (
-                        <button
-                          type="button"
-                          onClick={() => doSetAdmin(r, false)}
-                          disabled={isSettingAdmin || isSelf}
-                          title={
-                            isSelf
-                              ? t('admin.grantSelfBlocked')
-                              : t('admin.revokeAdmin')
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface-2/60 px-3 py-1.5 text-[11px] font-medium text-ink transition hover:bg-surface-2 disabled:opacity-40"
-                        >
-                          {isSettingAdmin ? (
-                            <Loader2 size={11} className="animate-spin" />
-                          ) : (
-                            <ShieldCheck size={11} strokeWidth={2} />
-                          )}
-                          {t('admin.revokeAdmin')}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => doSetAdmin(r, true)}
-                          disabled={isSettingAdmin || r.is_banned}
-                          title={
-                            r.is_banned
-                              ? t('admin.targetIsBanned')
-                              : t('admin.grantAdmin')
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 text-[11px] font-medium text-primary transition hover:bg-primary/20 disabled:opacity-40"
-                        >
-                          {isSettingAdmin ? (
-                            <Loader2 size={11} className="animate-spin" />
-                          ) : (
-                            <ShieldCheck size={11} strokeWidth={2} />
-                          )}
-                          {t('admin.grantAdmin')}
-                        </button>
-                      )}
-
-                      {r.is_banned ? (
-                        <button
-                          type="button"
-                          onClick={() => doUnban(r)}
-                          disabled={isUnbanning}
-                          className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-                        >
-                          {isUnbanning ? (
-                            <Loader2 size={11} className="animate-spin" />
-                          ) : (
-                            <UserCheck size={11} strokeWidth={2} />
-                          )}
-                          {t('admin.unban')}
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBanTarget(r.id);
-                            setBanReason('');
-                          }}
-                          disabled={r.is_admin || isBanning}
-                          title={
-                            r.is_admin ? t('admin.targetIsAdmin') : undefined
-                          }
-                          className="inline-flex items-center gap-1.5 rounded-full border border-accent/50 bg-accent/10 px-3 py-1.5 text-[11px] font-medium text-accent transition hover:bg-accent/20 disabled:opacity-40"
-                        >
-                          <Ban size={11} strokeWidth={2} />
-                          {t('admin.ban')}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  {r.is_admin && (
-                    <p className="text-[11px] text-ink-muted">
-                      {t('admin.targetIsAdmin')}
-                    </p>
-                  )}
-
-                  {banTarget === r.id && !r.is_admin && (
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <input
-                        value={banReason}
-                        onChange={(e) => setBanReason(e.target.value)}
-                        placeholder={t('admin.banReasonPlaceholder')}
-                        className="min-w-0 flex-1 rounded-xl border border-line bg-surface/80 px-3 py-1.5 text-xs text-ink outline-none placeholder:text-ink-muted/60 focus:border-accent/60"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => doBan(r)}
-                        disabled={isBanning}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-[11px] font-medium text-white transition hover:opacity-90 disabled:opacity-40"
-                      >
-                        {isBanning ? (
-                          <Loader2 size={11} className="animate-spin" />
-                        ) : (
-                          <Ban size={11} strokeWidth={2} />
-                        )}
-                        {t('common.confirm')}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setBanTarget(null);
-                          setBanReason('');
-                        }}
-                        className="rounded-full border border-line px-3 py-1.5 text-[11px] text-ink-muted transition hover:bg-surface-2"
-                      >
-                        {t('common.cancel')}
-                      </button>
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
+      {tab === 'moderation' && (
+        <div className="space-y-8">
 
       {/* ---- Zgłoszenia treści (PR-S2) ---- */}
       <section className="space-y-3 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
@@ -908,6 +671,23 @@ export default function AdminPage() {
           </ul>
         )}
       </section>
+        </div>
+      )}
+
+      {tab === 'content' && (
+        <div className="space-y-8">
+          <ContentPanel notify={(kind, text) => setToast({ kind, text })} />
+        </div>
+      )}
+
+      {tab === 'announcements' && (
+        <div className="space-y-8">
+          <AnnouncementsPanel notify={(kind, text) => setToast({ kind, text })} />
+        </div>
+      )}
+
+      {tab === 'editorial' && (
+        <div className="space-y-8">
 
       {/* ---- Treści redakcyjne (zadanie tygodnia / miesiąca / wiadomość dnia) ---- */}
       <section className="space-y-4 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
@@ -1043,6 +823,9 @@ export default function AdminPage() {
           {t('admin.editorialFallbackHint')}
         </p>
       </section>
+        </div>
+      )}
+
 
       {toast && (
         <div
