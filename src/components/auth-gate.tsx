@@ -21,6 +21,7 @@ const PUBLIC_PREFIXES = [
   '/privacy',
   '/terms',
   '/auth',
+  '/showcase',
 ];
 
 // Ścieżki publiczne, które MUSZĄ być dopasowane dokładnie (`===`), a nie
