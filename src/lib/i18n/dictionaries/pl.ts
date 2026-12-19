@@ -1273,6 +1273,8 @@ export const plDictionary: Dictionary = {
   'today.bodyMember': "Gotowe? Zapisz sesję w dzienniku praktyki i podtrzymaj serię.",
   'today.ctaGuest': "Zacznij darmową serię",
   'today.ctaMember': "Zapisz tę sesję",
+  'today.share': "Wyślij dzisiejsze zadanie",
+  'today.copied': "Skopiowano",
   'today.footer': "Rysunek dnia",
   'heatmap.title': "Rok w kratkach",
   'heatmap.days': "Dni z rysowaniem w ostatnim roku: {n}",

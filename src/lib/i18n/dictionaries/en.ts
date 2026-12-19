@@ -1274,6 +1274,8 @@ const en = {
   'today.bodyMember': "Finished? Log the session in your practice journal and keep the streak alive.",
   'today.ctaGuest': "Start a free streak",
   'today.ctaMember': "Log this session",
+  'today.share': "Share today's prompt",
+  'today.copied': "Copied",
   'today.footer': "Drawing of the day",
   'heatmap.title': "The year in squares",
   'heatmap.days': "{n} days drawn in the last year",

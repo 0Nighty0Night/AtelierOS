@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Pause, Play, RotateCcw } from 'lucide-react';
+import { ArrowRight, Pause, Play, RotateCcw, Share2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useSession } from '@/components/session-provider';
 import { Ornament } from '@/components/atoms/ornament';
@@ -21,6 +21,7 @@ export default function TodayPage() {
   const [mins, setMins] = useState<number>(15);
   const [left, setLeft] = useState(15 * 60);
   const [running, setRunning] = useState(false);
+  const [copied, setCopied] = useState(false);
   const endRef = useRef(0);
 
   // `new Date()` dopiero po montowaniu — SSR nie zamraża dnia.
@@ -47,6 +48,23 @@ export default function TodayPage() {
     endRef.current = Date.now() + start * 1000;
     setLeft(start);
     setRunning(true);
+  }
+
+  // Web Share na telefonach; gdzie go brak — kopiujemy tekst do schowka.
+  async function share() {
+    if (!p) return;
+    const text = `${t('today.eyebrow')}: ${p.subject} — ${p.twist}`;
+    const url = `${location.origin}/today`;
+    try {
+      if (navigator.share) await navigator.share({ title: 'Atelier OS', text, url });
+      else {
+        await navigator.clipboard.writeText(`${text} ${url}`);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
+    } catch {
+      /* anulowane przez użytkownika */
+    }
   }
 
   const p = today ? dailyPrompt(today, language === 'pl' ? 'pl' : 'en') : null;
@@ -116,6 +134,15 @@ export default function TodayPage() {
             <RotateCcw size={16} />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={share}
+          className="inline-flex min-h-9 items-center gap-1.5 font-mono text-[11px] text-ink-muted hover:text-ink"
+        >
+          <Share2 size={12} />
+          {copied ? t('today.copied') : t('today.share')}
+        </button>
 
         {done && (
           <p role="status" className="font-serif text-xl text-ink">
