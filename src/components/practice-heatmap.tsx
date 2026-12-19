@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Download } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { todayIso, type PracticeSession } from '@/lib/practice';
 import { buildYearGrid } from '@/lib/practice-heatmap';
+import { streakFromDates } from '@/lib/practice-streak';
 
 const OPACITY = [0.07, 0.3, 0.5, 0.75, 1];
 
@@ -12,12 +14,36 @@ export function PracticeHeatmap({ sessions }: { sessions: PracticeSession[] }) {
   const { t, language } = useI18n();
   const scroller = useRef<HTMLDivElement>(null);
   const weeks = useMemo(() => buildYearGrid(sessions, todayIso()), [sessions]);
+  const [busy, setBusy] = useState(false);
   const days = weeks.flat().filter((c) => c.minutes > 0).length;
 
   // Najnowsze tygodnie po prawej — przewijamy tam na starcie (wąski telefon).
   useEffect(() => {
     scroller.current?.scrollTo({ left: 99999 });
   }, []);
+
+  async function share() {
+    setBusy(true);
+    try {
+      const [{ createPracticeCardImage }, { downloadBlob }] = await Promise.all([
+        import('@/lib/practice-card-image'),
+        import('@/lib/artist-card-image'),
+      ]);
+      const st = streakFromDates(sessions.map((x) => x.date));
+      const { blob, fileName } = await createPracticeCardImage({
+        sessions,
+        today: todayIso(),
+        streak: st.current,
+        best: st.best,
+        language: language === 'pl' ? 'pl' : 'en',
+      });
+      downloadBlob(blob, fileName);
+    } catch (e) {
+      console.error('[practice] card failed', e);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const label = (iso: string, minutes: number) =>
     `${new Date(iso + 'T00:00:00').toLocaleDateString(language === 'pl' ? 'pl-PL' : 'en-US', {
@@ -50,6 +76,15 @@ export function PracticeHeatmap({ sessions }: { sessions: PracticeSession[] }) {
           ))}
         </div>
       </div>
+      <button
+        type="button"
+        onClick={share}
+        disabled={busy || sessions.length === 0}
+        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line px-3 font-mono text-[11px] text-ink-muted transition hover:text-ink disabled:opacity-40"
+      >
+        <Download size={12} />
+        {t('heatmap.card')}
+      </button>
       <div className="flex items-center justify-end gap-1.5 font-mono text-[10px] text-ink-muted" aria-hidden>
         {t('heatmap.less')}
         {OPACITY.map((o) => (

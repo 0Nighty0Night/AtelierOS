@@ -1278,6 +1278,7 @@ const en = {
   'heatmap.title': "The year in squares",
   'heatmap.days': "{n} days drawn in the last year",
   'heatmap.minutes': "{n} min",
+  'heatmap.card': "Download streak card",
   'heatmap.less': "less",
   'heatmap.more': "more",
   'admin2.tabOverview': 'Overview',

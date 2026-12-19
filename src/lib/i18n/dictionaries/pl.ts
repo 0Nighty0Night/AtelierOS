@@ -1277,6 +1277,7 @@ export const plDictionary: Dictionary = {
   'heatmap.title': "Rok w kratkach",
   'heatmap.days': "Dni z rysowaniem w ostatnim roku: {n}",
   'heatmap.minutes': "{n} min",
+  'heatmap.card': "Pobierz kartę serii",
   'heatmap.less': "mniej",
   'heatmap.more': "więcej",
   'admin2.tabOverview': 'Przegląd',
