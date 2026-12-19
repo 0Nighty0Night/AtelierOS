@@ -20,6 +20,7 @@ import {
 import { streakFromDates } from '@/lib/practice-streak';
 import { PracticeForm } from '@/components/practice-form';
 import { StreakLines } from '@/components/streak-lines';
+import { PracticeHeatmap } from '@/components/practice-heatmap';
 import { BacklogPanel } from '@/components/backlog-panel';
 import { OFFLINE_SYNCED_EVENT } from '@/lib/offline-queue';
 import { PageHeader } from '@/components/atoms/page-header';
@@ -176,6 +177,9 @@ export default function PracticePage() {
         <p className="eyebrow">{t('stats.streak')}</p>
         <div className="mt-4">
           <StreakLines streak={streak} />
+        </div>
+        <div className="mt-6">
+          <PracticeHeatmap sessions={list} />
         </div>
       </section>
 
