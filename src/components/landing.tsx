@@ -203,6 +203,7 @@ export function Landing() {
       </section>
 
       <footer className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pb-4 font-mono text-[10px] uppercase tracking-[0.2em] text-ink-muted">
+        <Link href="/today" className="hover:text-ink">{t('today.footer')}</Link>
         <Link href="/showcase" className="hover:text-ink">{t('showcase.footer')}</Link>
         <Link href="/privacy" className="hover:text-ink">{t('landing.privacy')}</Link>
         <Link href="/terms" className="hover:text-ink">{t('landing.terms')}</Link>
