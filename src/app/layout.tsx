@@ -20,6 +20,8 @@ import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { AiFreeNote } from '@/components/community/ai-free-note';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
+import { cookies } from 'next/headers';
+import { LANGUAGE_COOKIE_NAME } from '@/lib/i18n/types';
 import {
   AUTO_DAY_START_HOUR,
   AUTO_DAY_THEME_ID,
@@ -106,19 +108,53 @@ export const viewport: Viewport = {
   ],
 };
 
+// Dane strukturalne: nazwa witryny i aplikacja — pomagają Google pokazać markę, nie goły adres.
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': 'https://atelieros.dev/#site',
+      url: 'https://atelieros.dev/',
+      name: 'Atelier OS',
+      alternateName: ['AtelierOS', 'Atelier OS — dziennik rysowania'],
+      inLanguage: ['pl', 'en'],
+    },
+    {
+      '@type': 'WebApplication',
+      name: 'Atelier OS',
+      url: 'https://atelieros.dev/',
+      applicationCategory: 'DesignApplication',
+      operatingSystem: 'Web, iOS, Android (PWA)',
+      description:
+        'Dziennik praktyki rysunkowej, rysunek dnia z timerem, krytyka od innych artystów i Ściana prac.',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'PLN' },
+    },
+  ],
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   const language = await getServerLanguage();
   const isPl = language === 'pl';
 
-  const title = 'Atelier OS';
-  const description = isPl
-    ? 'Twoje centrum rozwoju artystycznego - mentor AI, dziennik praktyki i galeria prac.'
-    : 'Your artistic development hub - AI mentor, practice journal and gallery.';
+  // Robot wyszukiwarki nie ma ciasteczka języka — dostaje wersję dwujęzyczną (PL + EN).
+  const hasCookie = (await cookies()).has(LANGUAGE_COOKIE_NAME);
+  const title = !hasCookie
+    ? 'Atelier OS — dziennik rysowania i społeczność artystów'
+    : isPl
+      ? 'Atelier OS — dziennik rysowania i społeczność artystów'
+      : 'Atelier OS — drawing practice journal & artist community';
+  const description = !hasCookie
+    ? 'Codzienny rysunek dnia z timerem, dziennik praktyki z serią dni, krytyka od innych artystów i Ściana prac. Drawing journal, daily prompt and peer critique — bez filtrów, bez AI w społeczności.'
+    : isPl
+      ? 'Codzienny rysunek dnia z timerem, dziennik praktyki z serią dni, krytyka od innych artystów i Ściana prac — bez filtrów, bez AI w społeczności.'
+      : 'A daily drawing prompt with a timer, a practice journal with streaks, peer critique and a public wall of works — no filters, no AI in the community.';
 
   return {
     metadataBase: resolveBaseUrl(),
-    title,
+    title: { default: title, template: '%s' },
     description,
+    keywords: ['rysowanie', 'dziennik rysowania', 'rysunek dnia', 'społeczność artystów', 'krytyka prac', 'drawing practice', 'daily drawing prompt', 'artist community'],
     applicationName: 'Atelier OS',
     // Manifest PWA jako STATYCZNY plik z `public/manifest-app.json`.
     //
@@ -141,11 +177,6 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'default',
     },
     icons: {
-      icon: [
-        { url: '/icons/atelier.svg', sizes: 'any', type: 'image/svg+xml' },
-        { url: '/icons/atelier-192.png', sizes: '192x192', type: 'image/png' },
-        { url: '/icons/atelier-512.png', sizes: '512x512', type: 'image/png' },
-      ],
       apple: [{ url: '/icons/atelier-apple-180.png', sizes: '180x180', type: 'image/png' }],
     },
     formatDetection: { telephone: false, email: false, address: false },
@@ -178,6 +209,10 @@ export default async function RootLayout({
     <html lang={language} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
       </head>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${cormorant.variable} ${cormorantCard.variable} ${spaceGrotesk.variable} ${zenMaru.variable} min-h-screen`}
