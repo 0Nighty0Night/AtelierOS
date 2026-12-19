@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Atelier OS — dziennik rysowania i społeczność artystów';
+export const alt = 'Atelier OS — drawing practice journal & artist community';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -22,14 +22,14 @@ export default function Image() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
           <div style={{ fontSize: 26, letterSpacing: 6, color: '#8a7f73', display: 'flex' }}>
-            PRACOWNIA DLA ARTYSTÓW
+            A STUDIO FOR ARTISTS
           </div>
           <div style={{ fontSize: 132, lineHeight: 1.02, marginTop: 24, display: 'flex' }}>Atelier OS</div>
           <div style={{ fontSize: 42, fontStyle: 'italic', color: '#7d5a34', marginTop: 28, display: 'flex' }}>
-            Rysuj po trochu. Codziennie. Wśród ludzi.
+            Draw a little. Every day. Among people.
           </div>
           <div style={{ fontSize: 28, color: '#8a7f73', marginTop: 48, display: 'flex' }}>
-            Rysunek dnia · dziennik serii · krytyka · Ściana prac
+            Daily prompt · streak journal · critique · The Wall
           </div>
         </div>
         <div

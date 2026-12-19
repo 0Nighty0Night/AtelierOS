@@ -117,7 +117,7 @@ const jsonLd = {
       '@id': 'https://atelieros.dev/#site',
       url: 'https://atelieros.dev/',
       name: 'Atelier OS',
-      alternateName: ['AtelierOS', 'Atelier OS — dziennik rysowania'],
+      alternateName: ['AtelierOS'],
       inLanguage: ['pl', 'en'],
     },
     {
@@ -127,7 +127,7 @@ const jsonLd = {
       applicationCategory: 'DesignApplication',
       operatingSystem: 'Web, iOS, Android (PWA)',
       description:
-        'Dziennik praktyki rysunkowej, rysunek dnia z timerem, krytyka od innych artystów i Ściana prac.',
+        'Drawing practice journal, a daily prompt with a timer, peer critique and a public wall of works.',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'PLN' },
     },
   ],
@@ -140,12 +140,12 @@ export async function generateMetadata(): Promise<Metadata> {
   // Robot wyszukiwarki nie ma ciasteczka języka — dostaje wersję dwujęzyczną (PL + EN).
   const hasCookie = (await cookies()).has(LANGUAGE_COOKIE_NAME);
   const title = !hasCookie
-    ? 'Atelier OS — dziennik rysowania i społeczność artystów'
+    ? 'Atelier OS — drawing practice journal & artist community'
     : isPl
       ? 'Atelier OS — dziennik rysowania i społeczność artystów'
       : 'Atelier OS — drawing practice journal & artist community';
   const description = !hasCookie
-    ? 'Codzienny rysunek dnia z timerem, dziennik praktyki z serią dni, krytyka od innych artystów i Ściana prac. Drawing journal, daily prompt and peer critique — bez filtrów, bez AI w społeczności.'
+    ? 'A daily drawing prompt with a timer, a practice journal with streaks, peer critique and a public wall of works — no filters, no AI in the community. Po polsku: dziennik rysowania i społeczność artystów.'
     : isPl
       ? 'Codzienny rysunek dnia z timerem, dziennik praktyki z serią dni, krytyka od innych artystów i Ściana prac — bez filtrów, bez AI w społeczności.'
       : 'A daily drawing prompt with a timer, a practice journal with streaks, peer critique and a public wall of works — no filters, no AI in the community.';
@@ -154,7 +154,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: resolveBaseUrl(),
     title: { default: title, template: '%s' },
     description,
-    keywords: ['rysowanie', 'dziennik rysowania', 'rysunek dnia', 'społeczność artystów', 'krytyka prac', 'drawing practice', 'daily drawing prompt', 'artist community'],
+    keywords: ['drawing practice', 'daily drawing prompt', 'drawing journal', 'artist community', 'art critique', 'rysowanie', 'rysunek dnia', 'dziennik rysowania'],
     applicationName: 'Atelier OS',
     // Manifest PWA jako STATYCZNY plik z `public/manifest-app.json`.
     //
