@@ -19,6 +19,7 @@ import { StatBar } from '@/components/stat-bar';
 import { ProfileIdentity } from '@/components/profile-identity';
 import { AtelierMark } from '@/components/atoms/atelier-mark';
 import { ProfileCustomizer } from '@/components/profile-customizer';
+import { PortfolioShare } from '@/components/portfolio-share';
 import { ThoughtEditor } from '@/components/thought-editor';
 import { getRank } from '@/lib/ranks';
 import { getStreakStatus, StreakStatus } from '@/lib/streak';
@@ -432,6 +433,8 @@ export default function ProfilePage() {
           </div>
         </section>
       )}
+
+      <PortfolioShare />
 
       <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
         <div className="mb-6 flex items-baseline justify-between gap-2">
