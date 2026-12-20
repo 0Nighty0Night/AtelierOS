@@ -24,6 +24,7 @@ import {
   UsersPanel,
 } from '@/components/admin/admin-panels';
 import { useI18n } from '@/lib/i18n/context';
+import { ContestsPanel } from '@/components/admin/contests-panel';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import {
   AdminOverviewBanned,
@@ -50,13 +51,14 @@ import {
   type EditorialMap,
 } from '@/lib/editorial-client';
 
-type Tab = 'overview' | 'users' | 'moderation' | 'content' | 'announcements' | 'editorial';
+type Tab = 'overview' | 'users' | 'moderation' | 'content' | 'announcements' | 'contests' | 'editorial';
 const TABS: [Tab, TranslationKey][] = [
   ['overview', 'admin2.tabOverview'],
   ['users', 'admin2.tabUsers'],
   ['moderation', 'admin2.tabModeration'],
   ['content', 'admin2.tabContent'],
   ['announcements', 'admin2.tabAnnouncements'],
+  ['contests', 'admin2.tabContests'],
   ['editorial', 'admin2.tabEditorial'],
 ];
 
@@ -683,6 +685,12 @@ export default function AdminPage() {
       {tab === 'announcements' && (
         <div className="space-y-8">
           <AnnouncementsPanel notify={(kind, text) => setToast({ kind, text })} />
+        </div>
+      )}
+
+      {tab === 'contests' && (
+        <div className="space-y-8">
+          <ContestsPanel notify={(kind, text) => setToast({ kind, text })} />
         </div>
       )}
 
