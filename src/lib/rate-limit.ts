@@ -44,6 +44,10 @@ interface RateLimitsMap {
   communityWorks: RateLimitRule;
   communityRate: RateLimitRule;
   workNotes: RateLimitRule;
+  /** `POST /api/contests/[slug]/entries` — zgłoszenie pracy do konkursu. */
+  contestEntries: RateLimitRule;
+  /** `POST|DELETE /api/contests/entries/[id]/vote` — gwiazdki w konkursie. */
+  contestVotes: RateLimitRule;
   /** `GET /api/settings/export` — eksport danych konta. */
   accountExport: RateLimitRule;
   /** `POST /api/settings/delete-account` — usunięcie konta. */
@@ -104,6 +108,10 @@ export const RATE_LIMITS: RateLimitsMap = {
   communityRate: { policies: [{ windowMs: HOUR, max: 25 }] },
   /** Adnotacje na marginesie (#13). */
   workNotes: { policies: [{ windowMs: HOUR, max: 60 }] },
+  /** Jedna praca na konkurs, ale wycofanie i ponowne wysłanie bywa potrzebne. */
+  contestEntries: { policies: [{ windowMs: HOUR, max: 10 }] },
+  /** Przeglądanie galerii i klikanie gwiazdek — hojnie, tylko hamulec na skrypty. */
+  contestVotes: { policies: [{ windowMs: HOUR, max: 200 }] },
   /** Eksport składa wszystkie dane konta w pamięci — kilka razy na godzinę wystarczy. */
   accountExport: { policies: [{ windowMs: HOUR, max: 5 }] },
   /** Usunięcie konta; limit chroni przed zgadywaniem adresu w potwierdzeniu. */
