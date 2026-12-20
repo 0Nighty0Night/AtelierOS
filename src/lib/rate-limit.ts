@@ -44,6 +44,10 @@ interface RateLimitsMap {
   communityWorks: RateLimitRule;
   communityRate: RateLimitRule;
   workNotes: RateLimitRule;
+  /** `GET /api/settings/export` — eksport danych konta. */
+  accountExport: RateLimitRule;
+  /** `POST /api/settings/delete-account` — usunięcie konta. */
+  accountDelete: RateLimitRule;
   /** `POST /api/auth/register` — keyed per IP. */
   authRegister: RateLimitRule;
   /** `POST /api/auth/resend-confirmation` — keyed per IP. */
@@ -100,6 +104,10 @@ export const RATE_LIMITS: RateLimitsMap = {
   communityRate: { policies: [{ windowMs: HOUR, max: 25 }] },
   /** Adnotacje na marginesie (#13). */
   workNotes: { policies: [{ windowMs: HOUR, max: 60 }] },
+  /** Eksport składa wszystkie dane konta w pamięci — kilka razy na godzinę wystarczy. */
+  accountExport: { policies: [{ windowMs: HOUR, max: 5 }] },
+  /** Usunięcie konta; limit chroni przed zgadywaniem adresu w potwierdzeniu. */
+  accountDelete: { policies: [{ windowMs: HOUR, max: 5 }] },
   /** Zgłoszenia treści — jedno na post na osobę, więc 20/h to dużo. */
   reports: { policies: [{ windowMs: HOUR, max: 20 }] },
   /** Account creation sends mail — the most expensive public action. */
