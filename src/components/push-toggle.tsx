@@ -2,78 +2,39 @@
 
 import { useEffect, useState } from 'react';
 import { useI18n } from '@/lib/i18n/context';
-
-const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-
-function keyToBytes(b64url: string): Uint8Array<ArrayBuffer> {
-  const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
-  const raw = atob((b64url + pad).replace(/-/g, '+').replace(/_/g, '/'));
-  const out = new Uint8Array(new ArrayBuffer(raw.length));
-  for (let i = 0; i < raw.length; i += 1) out[i] = raw.charCodeAt(i);
-  return out;
-}
+import {
+  disablePush,
+  enablePush,
+  getPushState,
+  pushSupported,
+  type PushState,
+} from '@/lib/push-client';
 
 /** Zgoda na powiadomienia push w Ustawieniach (#39). Ukryte, dopóki serwer nie ma kluczy VAPID. */
 export function PushToggle() {
   const { t } = useI18n();
   const [supported, setSupported] = useState(false);
-  const [state, setState] = useState<'off' | 'on' | 'denied'>('off');
+  const [state, setState] = useState<PushState>('off');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!PUBLIC_KEY || !('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!pushSupported()) return;
     setSupported(true);
-    if (Notification.permission === 'denied') {
-      setState('denied');
-      return;
-    }
-    navigator.serviceWorker.ready
-      .then((reg) => reg.pushManager.getSubscription())
-      .then((sub) => setState(sub ? 'on' : 'off'))
-      .catch(() => {});
+    void getPushState().then(setState);
   }, []);
 
   if (!supported) return null;
 
   async function enable() {
     setBusy(true);
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        setState('denied');
-        return;
-      }
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: keyToBytes(PUBLIC_KEY!),
-      });
-      const res = await fetch('/api/push/subscribe', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(sub.toJSON()),
-      });
-      setState(res.ok ? 'on' : 'off');
-    } catch {
-      setState('off');
-    } finally {
-      setBusy(false);
-    }
+    setState(await enablePush());
+    setBusy(false);
   }
 
   async function disable() {
     setBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
-      if (sub) {
-        await fetch('/api/push/subscribe', {
-          method: 'DELETE',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ endpoint: sub.endpoint }),
-        });
-        await sub.unsubscribe();
-      }
+      await disablePush();
       setState('off');
     } finally {
       setBusy(false);
@@ -83,7 +44,9 @@ export function PushToggle() {
   return (
     <div className="card-atelier space-y-2 border border-line bg-surface/70 p-4">
       <p className="eyebrow">{t('push.title')}</p>
-      <p className="text-sm text-ink-muted">{state === 'denied' ? t('push.denied') : t('push.hint')}</p>
+      <p className="text-sm text-ink-muted">
+        {state === 'denied' ? t('push.denied') : t('push.hint')}
+      </p>
       {state !== 'denied' && (
         <button
           type="button"

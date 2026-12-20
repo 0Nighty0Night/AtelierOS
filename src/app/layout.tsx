@@ -14,7 +14,7 @@ import { StatusProvider } from '@/components/status-provider';
 import { SessionProvider } from '@/components/session-provider';
 import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
-import { PwaInstallButton } from '@/components/pwa-install-button';
+import { PwaPrompts } from '@/components/pwa-prompts';
 import { AnnouncementBar } from '@/components/announcement-bar';
 import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { AiFreeNote } from '@/components/community/ai-free-note';
@@ -329,10 +329,10 @@ export default async function RootLayout({
                 </div>
               </StatusProvider>
             </ThemeProvider>
+            {/* Po zalogowaniu: zachęta do instalacji PWA, w PWA: prośba o powiadomienia. */}
+            <PwaPrompts />
           </SessionProvider>
         </I18nProvider>
-        {/* Widoczny przycisk „Zainstaluj aplikację” (tylko gdy prompt dostępny). */}
-        <PwaInstallButton />
         {/* Rejestracja service workera + diagnostyka `[pwa]` w konsoli. */}
         <RegisterServiceWorker />
       </body>
