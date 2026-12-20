@@ -436,7 +436,10 @@ export default function ProfilePage() {
 
       <PortfolioShare />
 
-      <section className="rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8">
+      <section
+        id="works"
+        className="scroll-mt-24 rounded-3xl border border-line bg-surface/70 p-6 backdrop-blur-sm sm:p-8"
+      >
         <div className="mb-6 flex items-baseline justify-between gap-2">
           <h2 className="font-serif text-2xl text-ink">
             {t('profile.yourPosts')}

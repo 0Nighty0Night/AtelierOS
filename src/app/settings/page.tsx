@@ -1004,6 +1004,9 @@ export default function SettingsPage() {
               <p className="mt-0.5 text-xs text-ink-muted">
                 {t('settings.resetStreakDesc')}
               </p>
+              <p className="mt-1 text-xs text-ink-muted">
+                {t('wsw.gentleStreak')}
+              </p>
             </div>
           </button>
 

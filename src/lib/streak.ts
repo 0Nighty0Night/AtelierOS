@@ -23,6 +23,23 @@ export function yesterdayYmd(): string {
   return dateToYmd(d);
 }
 
+/** Łagodna seria: jeden opuszczony dzień nie zrywa serii (tylko dwa i więcej). */
+export const STREAK_GRACE_DAYS = 1;
+
+export function daysAgoYmd(n: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return dateToYmd(d);
+}
+
+/** Czy seria trwa, jeśli ostatni dzień to `lastDate` (wczoraj lub w okresie łaski). */
+export function isStreakContinued(lastDate: string): boolean {
+  for (let n = 1; n <= 1 + STREAK_GRACE_DAYS; n++) {
+    if (lastDate === daysAgoYmd(n)) return true;
+  }
+  return false;
+}
+
 export function loadStreak(): StreakState {
   if (typeof window === 'undefined') return { count: 0, lastDate: '' };
   try {
@@ -49,14 +66,12 @@ export function saveStreak(state: StreakState): void {
 export function bumpStreak(): StreakState {
   const current = loadStreak();
   const today = todayYmd();
-  const yesterday = yesterdayYmd();
 
   if (current.lastDate === today) return current;
 
-  const next: StreakState =
-    current.lastDate === yesterday
-      ? { count: current.count + 1, lastDate: today }
-      : { count: 1, lastDate: today };
+  const next: StreakState = isStreakContinued(current.lastDate)
+    ? { count: current.count + 1, lastDate: today }
+    : { count: 1, lastDate: today };
 
   saveStreak(next);
   return next;
@@ -65,9 +80,8 @@ export function bumpStreak(): StreakState {
 export function getStreakStatus(state: StreakState): StreakStatus {
   if (state.count === 0) return 'empty';
   const today = todayYmd();
-  const yesterday = yesterdayYmd();
   if (state.lastDate === today) return 'active';
-  if (state.lastDate === yesterday) return 'risk';
+  if (isStreakContinued(state.lastDate)) return 'risk';
   return 'broken';
 }
 

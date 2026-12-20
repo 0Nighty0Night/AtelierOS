@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Users } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useSession } from '@/components/session-provider';
@@ -255,6 +256,17 @@ export function AtelierInfo() {
           {error}
         </p>
       )}
+
+      <div className="space-y-1 border-t border-line pt-3">
+        <p className="text-sm text-ink">{t('wsw.myWorks')}</p>
+        <p className="text-xs text-ink-muted">{t('wsw.myWorksHint')}</p>
+        <Link
+          href="/profile#works"
+          className="inline-block text-sm text-primary underline-offset-4 hover:underline"
+        >
+          {t('wsw.myWorksLink')}
+        </Link>
+      </div>
     </section>
   );
 }

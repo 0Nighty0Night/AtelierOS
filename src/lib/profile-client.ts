@@ -4,7 +4,7 @@ import { createClient } from '@/lib/supabase/client';
 import { DEFAULT_SKILLS } from './defaults';
 import { parseSkillLines } from './markdown';
 import { Skill } from './types';
-import { todayYmd, yesterdayYmd } from './streak';
+import { isStreakContinued, todayYmd } from './streak';
 import {
   DrawingProfile,
   sanitizeDrawingProfile,
@@ -439,7 +439,6 @@ export async function bumpStreakInDb(): Promise<{
     .maybeSingle();
 
   const today = todayYmd();
-  const yesterday = yesterdayYmd();
 
   if (!data) {
     await supabase
@@ -457,7 +456,7 @@ export async function bumpStreakInDb(): Promise<{
   }
 
   const nextCount =
-    data.streak_last_date === yesterday ? data.streak_count + 1 : 1;
+    isStreakContinued(data.streak_last_date) ? data.streak_count + 1 : 1;
 
   await supabase
     .from('profiles')
