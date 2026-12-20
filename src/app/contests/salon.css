@@ -1,0 +1,232 @@
+.salon {
+  max-width: 72rem;
+  margin: auto;
+  padding: clamp(12px, 3vw, 40px) 0 6rem;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.salon-poster,
+.salon-top li,
+.salon-submit form {
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  padding: clamp(16px, 4cqw, 52px);
+}
+.salon-poster {
+  display: grid;
+  align-items: center;
+  gap: 2rem;
+  border-top: 4px double var(--c-primary);
+}
+.salon-label {
+  font:
+    0.78rem var(--font-geist-mono),
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--c-primary);
+}
+.salon-poster :is(h1, h2) {
+  font-size: clamp(2.6rem, 7cqw, 6rem);
+  font-family: var(--font-serif), serif;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  margin: 1.3rem 0;
+  text-wrap: balance;
+}
+.salon-art {
+  padding: 9px;
+  background: var(--c-canvas);
+  transform: rotate(3deg);
+  box-shadow: 4px 6px 0 var(--c-line);
+  width: 90%;
+  margin: auto;
+}
+.salon-art img,
+.salon-art div {
+  width: 100%;
+  aspect-ratio: 4/3;
+  object-fit: contain;
+}
+.salon-art div {
+  background:
+    radial-gradient(
+      circle at 68% 32%,
+      var(--c-accent) 0 18%,
+      transparent 18.5%
+    ),
+    linear-gradient(
+      145deg,
+      transparent 52%,
+      var(--c-primary) 52.3% 70%,
+      transparent 70.3%
+    ),
+    repeating-radial-gradient(
+      circle at 0% 100%,
+      var(--c-ink) 0 2px,
+      transparent 3px 8px
+    );
+}
+.salon-dates,
+.salon-top,
+.salon-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 1.4rem;
+}
+.salon-dates {
+  padding: 1.2rem 0;
+  border-bottom: 1px solid var(--c-line);
+}
+.salon-top li {
+  padding: 1rem;
+}
+.salon-rank {
+  font:
+    italic 3rem Georgia,
+    serif;
+  color: var(--c-primary);
+}
+.salon figure img {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: color-mix(in srgb, var(--c-ink) 5%, transparent);
+}
+.salon-grid article {
+  min-width: 0;
+  border-bottom: 1px solid var(--c-line);
+  padding-bottom: 1rem;
+}
+.salon-grid fieldset {
+  margin-top: 1rem;
+  min-width: 0;
+}
+.salon-submit form {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1rem;
+}
+.salon :is(input, textarea, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  background: var(--c-canvas);
+  border: 1px solid var(--c-line);
+  padding: 0.7rem;
+}
+.salon select {
+  width: auto;
+}
+.salon-cta {
+  display: inline-flex;
+  align-items: center;
+  background: var(--c-ink);
+  color: var(--c-canvas);
+  min-height: 48px;
+  padding: 0.65rem 1.3rem;
+  border-radius: 2rem;
+  cursor: pointer;
+}
+.salon :disabled {
+  opacity: 0.55;
+}
+.salon button:enabled {
+  cursor: pointer;
+}
+.salon :focus-visible {
+  outline: 2px solid var(--c-primary);
+  outline-offset: 3px;
+}
+html[data-style='japan'] .salon-poster {
+  border: 0;
+  border-inline-start: 5px solid var(--c-primary);
+}
+html[data-style='japan'] .salon-art {
+  order: -1;
+  border-radius: 50%;
+  box-shadow: none;
+  outline: 1px solid var(--c-primary);
+  outline-offset: 5px;
+  transform: none;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+}
+html[data-style='japan'] .salon-art div {
+  border-radius: 50%;
+  aspect-ratio: 1;
+  background:
+    radial-gradient(
+      circle at 50% 32%,
+      var(--c-primary) 0 22%,
+      transparent 22.5%
+    ),
+    repeating-radial-gradient(
+        ellipse at 50% 115%,
+        var(--c-ink) 0 1px,
+        transparent 2px 8px
+      )
+      bottom/100% 45% no-repeat;
+}
+html[data-style='japan'] .salon-art img {
+  width: 82%;
+}
+html[data-style='japan'] .salon-rank {
+  display: inline-block;
+  font: 1.25rem monospace;
+  margin-bottom: 1rem;
+  border: 2px solid;
+  padding: 0.4rem;
+  transform: rotate(-5deg);
+}
+html[data-style='cyber'] .salon-poster {
+  border: 1px solid var(--c-primary);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 31px,
+      color-mix(in srgb, var(--c-primary) 10%, transparent) 31px 32px
+    ),
+    var(--c-surface);
+}
+html[data-style='cyber'] .salon-poster :is(h1, h2),
+html[data-style='cyber'] .salon-rank {
+  font-family: monospace;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+html[data-style='cyber'] .salon-art {
+  transform: none;
+  box-shadow: none;
+}
+html[data-style='cyber'] .salon-art div {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--c-primary) 0 7px,
+    transparent 8px 15px
+  );
+  clip-path: polygon(0 60%, 35% 12%, 48% 49%, 80% 0, 100% 100%, 0 100%);
+}
+html[data-style='cyber'] :is(.salon-cta, .salon-top li) {
+  border-radius: 0;
+  clip-path: polygon(
+    0 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+}
+@container (min-width:44rem) {
+  .salon-poster {
+    grid-template-columns: 1.6fr 1fr;
+  }
+  html[data-style='japan'] .salon-poster {
+    grid-template-columns: 1fr 1.6fr;
+  }
+  .salon-top:has(li:nth-child(3)) {
+    grid-template-columns: 1.2fr 1fr 1fr;
+    align-items: end;
+  }
+}

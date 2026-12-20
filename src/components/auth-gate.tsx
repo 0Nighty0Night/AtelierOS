@@ -22,6 +22,7 @@ const PUBLIC_PREFIXES = [
   '/terms',
   '/auth',
   '/showcase',
+  '/contests/',
   '/today',
   '/portfolio',
 ];
@@ -32,7 +33,7 @@ const PUBLIC_PREFIXES = [
 // panel. Tu chodzi wyłącznie o redakcyjny landing pod `/`.
 //
 // Reguła musi być identyczna w `src/lib/supabase/middleware.ts`.
-const PUBLIC_EXACT = ['/'];
+const PUBLIC_EXACT = ['/', '/contests'];
 
 export function AuthGate({ children }: { children: React.ReactNode }) {
   const { user, loading, workspaceMode } = useSession();
