@@ -1,0 +1,187 @@
+.desk-wave,
+.desk-signal {
+  display: none;
+}
+.desk-print {
+  position: relative;
+  width: min(80%, 19rem);
+  margin: auto;
+  padding: 0.8rem 0.8rem 1rem;
+  background: var(--c-surface);
+  border: 1px solid var(--c-line);
+  box-shadow:
+    0 12px 26px #27120724,
+    6px 6px 0 var(--c-line);
+  transform: rotate(3deg);
+}
+.desk-print::before {
+  content: '';
+  position: absolute;
+  width: 38%;
+  height: 1.75rem;
+  top: -0.75rem;
+  left: 31%;
+  transform: rotate(-8deg);
+  background: color-mix(in srgb, var(--c-accent) 48%, var(--c-surface));
+  opacity: 0.85;
+}
+html[data-style] .desk-print {
+  display: none;
+}
+
+/* Japan: a circular window, a sun and four small seals. */
+html[data-style='japan'] .member-desk {
+  .desk-wave {
+    display: block;
+    position: relative;
+    width: min(92%, 24rem);
+    margin: auto;
+  }
+  .desk-wave img {
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 32% center;
+    border-radius: 50%;
+    border: 5px solid var(--c-canvas);
+    outline: 1px solid var(--c-line);
+  }
+  .desk-wave::before {
+    content: '';
+    position: absolute;
+    inset: 1% 3% auto auto;
+    width: 22%;
+    aspect-ratio: 1;
+    background: var(--c-primary);
+    border-radius: 50%;
+    mix-blend-mode: multiply;
+  }
+  .desk-cover h1 {
+    font-size: clamp(2.2rem, 5.6cqw, 4rem);
+    line-height: 1.16;
+  }
+  .desk-cover h1 + p {
+    font-style: normal;
+    font-size: 1.2rem;
+    line-height: 1.55;
+    border: 0;
+    padding: 0;
+  }
+  > header {
+    border-color: var(--c-line);
+  }
+  > nav {
+    border: 0;
+    gap: 12px;
+  }
+  > nav a {
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-radius: 32px 4px;
+    align-items: center;
+    text-align: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding-inline: 0.5rem;
+  }
+  > nav a:hover {
+    border-color: var(--c-primary);
+  }
+  > nav span:first-child {
+    color: var(--c-ink);
+    border: 1px solid var(--c-primary);
+    padding: 4px 6px;
+    transform: rotate(-5deg);
+  }
+  > nav svg {
+    display: none;
+  }
+  > nav span:last-child {
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .paper-section {
+    border: 0;
+    border-radius: 3rem 0.25rem;
+  }
+  @container (min-width:42rem) {
+    .desk-wave {
+      grid-area: 1/1;
+    }
+    .desk-cover > div {
+      grid-area: 1/2;
+    }
+  }
+}
+
+/* Cyber: instrument panel with a vector horizon. */
+html[data-style='cyber'] .member-desk {
+  .desk-signal {
+    display: block;
+    width: 100%;
+    overflow: hidden;
+  }
+  > header {
+    border-color: var(--c-primary);
+    font-family: var(--font-geist-mono);
+  }
+  > header p:first-child {
+    font: inherit;
+    text-transform: uppercase;
+  }
+  > header p:first-child::before {
+    content: '> ';
+    color: var(--c-primary);
+  }
+  .desk-cover {
+    background: var(--c-surface);
+    padding: clamp(0.85rem, 3cqw, 2rem);
+    margin-block: 1.25rem;
+    border-inline: 1px solid var(--c-line);
+  }
+  .desk-cover h1 {
+    font-size: clamp(2rem, 5.6cqw, 4rem);
+    letter-spacing: -0.04em;
+    line-height: 1.05;
+  }
+  .desk-cover h1 + p {
+    font-style: normal;
+    font-size: 1.15rem;
+    line-height: 1.4;
+  }
+  > nav {
+    gap: 8px;
+    border: 0;
+  }
+  > nav a {
+    background: var(--c-surface);
+    border: 1px solid var(--c-line);
+    border-top: 3px solid var(--c-primary);
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% calc(100% - 14px),
+      calc(100% - 14px) 100%,
+      0 100%
+    );
+  }
+  > nav a:hover,
+  > nav a:focus-visible {
+    border-color: var(--c-accent);
+    background: var(--c-surface-2);
+  }
+  > nav span:last-child {
+    font:
+      500 0.875rem/1.35 var(--font-geist-mono),
+      monospace;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+  }
+  .paper-section {
+    border: 1px solid var(--c-line);
+    border-top: 3px solid var(--c-primary);
+  }
+  summary {
+    font-style: normal;
+    font-size: 1rem;
+  }
+}

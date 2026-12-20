@@ -39,6 +39,14 @@ const en = {
   'time.day': '{n} d',
 
   // ---- Home page (strona główna) ----
+  'desk.draw': "Start sketching",
+  'desk.studio': "Your studio",
+  'desk.wave': "The Great Wave",
+  'desk.alt': "A towering wave over fishing boats, with Mount Fuji in the distance.",
+  'desk.journal': "Open journal",
+  'desk.post': "Share a sketch",
+  'desk.feedback': "Get feedback",
+  'desk.progress': "View progress",
   'home.eyebrow': 'Atelier OS',
   'home.issuePrefix': 'Issue',
   'home.greetingMorning': 'Good morning',

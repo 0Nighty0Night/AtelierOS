@@ -35,6 +35,14 @@ export const plDictionary: Dictionary = {
   'time.day': '{n} d',
 
   // ---- Home page (strona główna) ----
+  'desk.draw': "Zacznij szkic",
+  'desk.studio': "Twoja pracownia",
+  'desk.wave': "Wielka fala w Kanagawie",
+  'desk.alt': "Wysoka fala nad łodziami rybackimi, w oddali góra Fudżi.",
+  'desk.journal': "Otwórz dziennik",
+  'desk.post': "Pokaż szkic",
+  'desk.feedback': "Poproś o opinię",
+  'desk.progress': "Zobacz postępy",
   'home.eyebrow': 'Atelier OS',
   'home.issuePrefix': 'Wydanie',
   'home.greetingMorning': 'Dzień dobry',
@@ -51,7 +59,7 @@ export const plDictionary: Dictionary = {
   'home.todayEyebrow': 'Dziś w atelier',
   'home.promptEyebrow': 'Prompt dnia',
   'home.promptHint': 'Skopiuj i zacznij szkic.',
-  'home.promptCopy': 'Kopiuj prompt',
+  'home.promptCopy': 'Kopiuj temat',
   'home.promptCopied': 'Skopiowano ✓',
 
   'home.prompt.1': 'Narysuj ręce w ruchu — uchwyć gest, nie kształt.',
@@ -129,7 +137,7 @@ export const plDictionary: Dictionary = {
   'home.notes.item2Tag': 'nawyk',
   'home.notes.item3Title': 'Kopiuj starych mistrzów',
   'home.notes.item3Body':
-    'Nie żeby ich dorównać — żeby poczuć, gdzie ich ręka się zawahała. Błędy w kopii są Twoje.',
+    'Nie żeby im dorównać — żeby poczuć, gdzie ich ręka się zawahała. Błędy w kopii są Twoje.',
   'home.notes.item3Tag': 'studium',
 
   'home.manifestoEyebrow': 'Manifest',
