@@ -1,29 +1,56 @@
 'use client';
 
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Pencil } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
+import { dailyPrompt, dayNumber } from '@/lib/daily-prompt';
 
-/** Zajawka tematu dnia: duży cytat w stylu kartki z dziennika. */
 export function LandingPrompt() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const [day, setDay] = useState<number>();
+  useEffect(() => {
+    const refresh = () => setDay(dayNumber(new Date()));
+    refresh();
+    const id = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+  const prompt =
+    day === undefined ? null : dailyPrompt(new Date(day * 86400000), language);
   return (
-    <section className="grid items-center gap-8 md:grid-cols-[1fr_1.1fr] md:gap-14">
-      <div className="space-y-3">
-        <p className="eyebrow">{t('lpx.promptEyebrow')}</p>
-        <h2 className="font-serif text-3xl tracking-tight text-ink sm:text-5xl">
-          {t('lpx.promptTitle')}
-        </h2>
-        <p className="max-w-md text-base leading-relaxed text-ink-muted">
-          {t('lpx.promptBody')}
-        </p>
-      </div>
-      <figure className="relative -rotate-1 border border-line bg-surface p-7 shadow-[0_20px_40px_-28px_rgba(0,0,0,.35)] sm:p-9">
-        <figcaption className="font-mono text-[11px] uppercase tracking-[.2em] text-accent">
+    <nav
+      aria-label={t('lpx.promptTag')}
+      className="flex flex-wrap items-center justify-between gap-x-4 border-y border-line bg-surface/60 px-3 sm:px-5"
+    >
+      <Link
+        href="/today"
+        prefetch={false}
+        className="group flex min-h-14 flex-1 items-center gap-2 text-sm font-medium text-ink"
+      >
+        <Pencil aria-hidden size={16} className="text-accent" />
+        <span className="whitespace-nowrap group-hover:underline">
           {t('lpx.promptTag')}
-        </figcaption>
-        <blockquote className="mt-4 font-serif text-2xl italic leading-snug text-ink sm:text-3xl">
-          {t('home.prompt.1')}
-        </blockquote>
-      </figure>
-    </section>
+        </span>
+        <span className="hidden border-l border-line pl-4 ml-2 font-serif text-xl italic md:block">
+          {prompt?.subject}
+        </span>
+        <ArrowRight
+          aria-hidden
+          size={16}
+          className="transition-transform motion-safe:group-hover:translate-x-1"
+        />
+      </Link>
+      <Link
+        href="/today#history"
+        prefetch={false}
+        className="inline-flex min-h-11 items-center text-sm text-ink underline underline-offset-4 decoration-accent"
+      >
+        {t('today.archive')}
+      </Link>
+    </nav>
   );
 }

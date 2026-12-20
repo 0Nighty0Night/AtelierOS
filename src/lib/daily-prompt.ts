@@ -76,3 +76,13 @@ export function dailyPrompt(d: Date, lang: Lang): { subject: string; twist: stri
     n,
   };
 }
+
+// One full cycle of distinct exercises, including today.
+export const PROMPT_WINDOW = 600;
+export const promptDate = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
+
+export function selectedPromptDay(value: string | string[] | undefined, today: number) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return today;
+  const day = dayNumber(new Date(value));
+  return day <= today && day > today - PROMPT_WINDOW && promptDate(day) === value ? day : today;
+}

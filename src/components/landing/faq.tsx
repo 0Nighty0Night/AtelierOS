@@ -8,6 +8,7 @@ const QA: ReadonlyArray<[TranslationKey, TranslationKey]> = [
   ['lpx.q2', 'lpx.a2'],
   ['lpx.q3', 'lpx.a3'],
   ['lpx.q4', 'lpx.a4'],
+  ['lpx.q5', 'lpx.a5'],
 ];
 
 /** Uczciwe FAQ: natywne <details>, bez JS. */

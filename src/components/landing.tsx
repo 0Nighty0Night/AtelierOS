@@ -13,11 +13,13 @@ import { LandingFooter } from './landing/footer';
 export function Landing() {
   return (
     <div className="space-y-20 sm:space-y-28">
-      <LandingHero />
+      <div>
+        <LandingPrompt />
+        <LandingHero />
+      </div>
       <LandingFeatures />
       <LandingSteps />
       <LandingAteliers />
-      <LandingPrompt />
       <LandingFaq />
       <LandingFinalCta />
       <LandingFooter />

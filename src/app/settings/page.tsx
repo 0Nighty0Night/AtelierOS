@@ -88,7 +88,7 @@ const GROQ_MODELS = [
 export default function SettingsPage() {
   const { theme, themeId, themes, custom, setTheme, updateCustom } = useTheme();
   const { t } = useI18n();
-  const { isAdmin, workspaceMode } = useSession();
+  const { isAdmin, workspaceMode, user, signOut } = useSession();
   const community = workspaceMode === 'community';
   const [tab, setTab] = useState<'general' | 'look' | 'mentor' | 'reset'>('general');
 
@@ -938,6 +938,16 @@ export default function SettingsPage() {
           </h2>
         </div>
         <ChangePasswordForm />
+      </section>
+
+      <section className={`space-y-3 rounded-2xl border border-line bg-surface/70 p-4 backdrop-blur-sm sm:p-5 ${tab === 'general' ? '' : 'hidden'}`}>
+        <h2 className="font-serif text-xl text-ink">{t('wsw.accountTitle')}</h2>
+        <p className="text-sm text-ink-muted">
+          {t('wsw.accountEmail')} <span className="text-ink">{user?.email}</span>
+        </p>
+        <button type="button" onClick={() => void signOut()} className="rounded-full border border-line px-4 py-2 text-sm text-ink-muted transition hover:text-ink">
+          {t('wsw.signOut')}
+        </button>
       </section>
 
       <section className={`space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.04] p-4 backdrop-blur-sm sm:p-5 ${tab === 'reset' ? '' : 'hidden'}`}>
