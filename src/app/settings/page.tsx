@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '@/components/atoms/page-header';
 import { UiStylePicker } from '@/components/ui-style-picker';
+import { AccountData } from '@/components/account-data';
 import { PushToggle } from '@/components/push-toggle';
 import { PencilCursorToggle } from '@/components/pencil-cursor';
 import { useTheme } from '@/components/theme-provider';
@@ -948,6 +949,7 @@ export default function SettingsPage() {
         <button type="button" onClick={() => void signOut()} className="rounded-full border border-line px-4 py-2 text-sm text-ink-muted transition hover:text-ink">
           {t('wsw.signOut')}
         </button>
+        <AccountData />
       </section>
 
       <section className={`space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.04] p-4 backdrop-blur-sm sm:p-5 ${tab === 'reset' ? '' : 'hidden'}`}>
