@@ -177,6 +177,9 @@ export async function generateMetadata(): Promise<Metadata> {
       statusBarStyle: 'default',
     },
     icons: {
+      icon: [
+        { url: '/icon.png', sizes: '192x192', type: 'image/png' },
+      ],
       apple: [{ url: '/icons/atelier-apple-180.png', sizes: '180x180', type: 'image/png' }],
     },
     formatDetection: { telephone: false, email: false, address: false },

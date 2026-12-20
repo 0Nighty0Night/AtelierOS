@@ -1207,3 +1207,12 @@ a.card-atelier {
 .lp-float { animation: lpFloat 7s ease-in-out infinite; }
 .lp-rise { animation: lpRise .8s cubic-bezier(.2,.7,.2,1) both; }
 @media (prefers-reduced-motion: reduce) { .lp-float, .lp-rise { animation: none; } }
+
+/* ---- Landing: sekcje środkowe (lp-sec-) ---- */
+.lp-sec-card { transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+.lp-sec-card:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--c-primary) 45%, var(--c-line)); box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--c-primary) 55%, transparent); }
+.lp-sec-card-lead { background-image: radial-gradient(60% 90% at 100% 0%, color-mix(in srgb, var(--c-primary) 12%, transparent), transparent 70%); }
+@media (min-width: 640px) {
+  .lp-sec-steps::before { content: ''; position: absolute; left: 1.5rem; right: 1.5rem; top: 1.5rem; border-top: 1px dashed var(--c-line); }
+}
+@media (prefers-reduced-motion: reduce) { .lp-sec-card { transition: none; } .lp-sec-card:hover { transform: none; } }
