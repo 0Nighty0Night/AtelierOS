@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeImageDataUrl } from '@/lib/image-data-url';
 import { GALLERY_IMAGE_MAX_CHARS } from '@/lib/constants';
 
 /**
@@ -456,7 +457,7 @@ export const createEntryBodySchema = z
     imageData: z
       .string()
       .max(GALLERY_IMAGE_MAX_CHARS)
-      .refine((v) => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(v), 'unsupported image payload')
+      .refine(isSafeImageDataUrl, 'unsupported image payload')
       .optional(),
   })
   .refine((v) => !!v.galleryItemId !== !!v.imageData, 'exactly_one_image');

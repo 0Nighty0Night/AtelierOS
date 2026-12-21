@@ -43,7 +43,9 @@ export async function requireAdmin(): Promise<AdminGate> {
       .maybeSingle();
 
     if (error) {
-      return { ok: false, status: 500, error: error.message };
+      // Never echo raw PostgREST/Postgres messages to the client.
+      console.error('[requireAdmin] profile lookup failed', error);
+      return { ok: false, status: 500, error: 'Błąd serwera' };
     }
     if (!data?.is_admin) {
       return { ok: false, status: 403, error: 'Brak uprawnień.' };
@@ -51,11 +53,8 @@ export async function requireAdmin(): Promise<AdminGate> {
 
     return { ok: true, userId: user.id };
   } catch (e) {
-    return {
-      ok: false,
-      status: 500,
-      error: e instanceof Error ? e.message : 'Błąd serwera',
-    };
+    console.error('[requireAdmin] failed', e);
+    return { ok: false, status: 500, error: 'Błąd serwera' };
   }
 }
 

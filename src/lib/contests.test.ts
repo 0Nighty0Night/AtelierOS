@@ -99,7 +99,7 @@ describe('schematy', () => {
     });
   });
   it('zgłoszenie: dokładnie jedno źródło obrazu', () => {
-    const img = 'data:image/png;base64,AAAA';
+    const img = 'data:image/png;base64,iVBORw0KGgo=';
     const gid = '7f0c2a52-6a7e-4c41-9a43-2f1f1b0d8a11';
     expect(createEntryBodySchema.safeParse({ imageData: img }).success).toBe(true);
     expect(createEntryBodySchema.safeParse({ galleryItemId: gid }).success).toBe(true);

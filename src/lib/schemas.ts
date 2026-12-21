@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isSafeImageDataUrl } from '@/lib/image-data-url';
 import {
   CHAT_ALLOWED_MIME_TYPES,
   CHAT_IMAGE_MAX_BASE64_CHARS,
@@ -118,7 +119,8 @@ export const messageImageSchema = z
   .max(MESSAGE_IMAGE_MAX_CHARS)
   .refine(
     (value) =>
-      MESSAGE_IMAGE_PREFIXES.some((prefix) => value.startsWith(prefix)),
+      MESSAGE_IMAGE_PREFIXES.some((prefix) => value.startsWith(prefix)) &&
+      isSafeImageDataUrl(value),
     'unsupported image payload'
   );
 
@@ -200,7 +202,7 @@ const galleryImageDataUrlSchema = z
   .string()
   .max(GALLERY_IMAGE_MAX_CHARS)
   .refine(
-    (value) => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value),
+    isSafeImageDataUrl,
     'unsupported image payload'
   );
 
@@ -238,7 +240,7 @@ export const createPostBodySchema = z.object({
     .string()
     .max(MESSAGE_IMAGE_MAX_CHARS)
     .refine(
-      (value) => /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(value),
+      isSafeImageDataUrl,
       'unsupported image payload'
     ),
   mentorHeader: z.string().max(2000).nullable().optional(),

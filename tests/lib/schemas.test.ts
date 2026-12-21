@@ -398,7 +398,7 @@ describe('thoughtsQuerySchema', () => {
 });
 
 describe('createPostBodySchema', () => {
-  const image = 'data:image/png;base64,AAAA';
+  const image = 'data:image/png;base64,iVBORw0KGgo=';
 
   it('przyjmuje minimalny post i ustawia domyślne tablice', () => {
     const r = createPostBodySchema.parse({ imageDataUrl: image });
