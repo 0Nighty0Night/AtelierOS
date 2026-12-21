@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/context';
 import { loadContests, type ContestListItem } from '@/lib/contests-client';
+import { ResultNote } from './conditions';
 import { Poster, Podium } from './poster';
 
 export default function Contests() {
@@ -42,7 +43,12 @@ export default function Contests() {
             >
               <Poster c={c} compact />
             </Link>
-            {c.winners.length > 0 && <Podium entries={c.winners} />}
+            {c.phase === 'finished' &&
+              (c.winners.length ? (
+                <Podium c={c} entries={c.winners} />
+              ) : (
+                <ResultNote c={c} />
+              ))}
           </article>
         ))
       )}

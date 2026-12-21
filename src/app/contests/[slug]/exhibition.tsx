@@ -15,6 +15,8 @@ import {
   unvoteContestEntry,
   type ContestResult,
 } from '@/lib/contests-client';
+import { GalleryPicker } from '@/components/gallery-picker';
+import { Conditions, feedback, ResultNote } from '../conditions';
 import { Poster, Podium, Artwork } from '../poster';
 
 type Detail = NonNullable<Awaited<ReturnType<typeof loadContest>>['data']>;
@@ -27,19 +29,23 @@ export default function Exhibition({ slug }: { slug: string }) {
   const [view, setView] = useState<{ detail: Detail; page: Page } | null>(null);
   const [revision, refresh] = useState(0);
   const [offset, setOffset] = useState(0);
-  const [sort, setSort] = useState<'new' | 'top'>('new');
+  const [sort, setSort] = useState<Page['sort'] | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [image, setImage] = useState('');
+  const [galleryId, setGalleryId] = useState('');
+  const [picker, setPicker] = useState(false);
   const notice = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let current = true;
     async function read() {
-      const [info, works] = await Promise.all([
-        loadContest(slug),
-        loadContestEntries(slug, sort, offset, size),
-      ]);
+      const info = await loadContest(slug);
+      if (!current) return;
+      const order =
+        sort ??
+        (info.data?.contest.results_state === 'final' ? 'top' : 'random');
+      const works = await loadContestEntries(slug, order, offset, size);
       if (!current) return;
       if (!info.data?.contest || !works.data?.entries) {
         setView(null);
@@ -77,12 +83,17 @@ export default function Exhibition({ slug }: { slug: string }) {
     const res = await action;
     if (!res.ok) {
       setBusy(false);
-      setError(res.error || tr('Spróbuj ponownie.', 'Try again.'));
+      setError(
+        feedback(res.code, language === 'pl') ||
+          res.error ||
+          tr('Spróbuj ponownie.', 'Try again.')
+      );
       notice.current?.scrollIntoView({ block: 'center' });
       return;
     }
     if (reset) {
       setImage('');
+      setGalleryId('');
       setOffset(0);
       setSort('new');
     }
@@ -91,6 +102,7 @@ export default function Exhibition({ slug }: { slug: string }) {
   }
   async function pick(file?: File) {
     setImage('');
+    setGalleryId('');
     setError('');
     setMessage('');
     if (!file) return;
@@ -168,6 +180,7 @@ export default function Exhibition({ slug }: { slug: string }) {
         ))}
       </dl>
       <p className="my-5 max-w-prose whitespace-pre-line">{c.description}</p>
+      <Conditions c={c} v={v} />
       {c.rules && (
         <details className="mb-6">
           <summary className="cursor-pointer font-semibold">
@@ -194,8 +207,24 @@ export default function Exhibition({ slug }: { slug: string }) {
       )}
       {v.myEntryId && (
         <div>
-          {tr('Twoja praca jest w galerii.', 'Your work is in the gallery.')}{' '}
-          {c.phase === 'open' && (
+          {v.myEntryDisqualified
+            ? tr(
+                'Twoja praca została zdyskwalifikowana. Sprawdź powód na karcie pracy.',
+                'Your entry was disqualified. See the entry for details.'
+              )
+            : tr('Twoja praca jest w galerii.', 'Your work is in the gallery.')}
+          {v.myStanding &&
+            !v.myEntryDisqualified &&
+            ['live', 'final'].includes(c.results_state) && (
+              <strong className="block">
+                {v.myStanding.rank
+                  ? tr('Miejsce', 'Place') + ' · ' + v.myStanding.rank
+                  : tr('Do progu brakuje ocen', 'Ratings short of threshold') +
+                    ' · ' +
+                    v.myStanding.votes_needed}
+              </strong>
+            )}{' '}
+          {v.canWithdraw && (
             <button
               className="underline"
               disabled={busy}
@@ -220,7 +249,9 @@ export default function Exhibition({ slug }: { slug: string }) {
                 submitContestEntry(slug, {
                   title: String(data.get('title')),
                   note: String(data.get('note')),
-                  imageData: image,
+                  ...(galleryId
+                    ? { galleryItemId: galleryId }
+                    : { imageData: image }),
                 }),
                 tr('Praca zgłoszona.', 'Entry submitted.'),
                 true
@@ -233,16 +264,45 @@ export default function Exhibition({ slug }: { slug: string }) {
                 'One entry per person. Your submission will be public.'
               )}
             </p>
-            <label>
-              JPG, PNG, WebP · 15 MB
-              <input
-                required
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
+            {c.settings.anonymous_entries && (
+              <p>
+                {tr(
+                  'Nie podpisuj pracy w tytule ani opisie.',
+                  'Leave your name out of the title and note.'
+                )}
+              </p>
+            )}
+            {!c.settings.allow_withdraw && (
+              <strong>
+                {tr(
+                  'Po publikacji nie można wycofać pracy.',
+                  'You cannot withdraw after posting.'
+                )}
+              </strong>
+            )}
+            {c.settings.entry_source !== 'upload' && (
+              <button
+                type="button"
+                className="justify-self-start underline"
                 disabled={busy}
-                onChange={(e) => pick(e.target.files?.[0])}
-              />
-            </label>
+                onClick={() => setPicker(true)}
+              >
+                {tr('Wybierz z galerii', 'Choose from gallery')}
+              </button>
+            )}
+            {c.settings.entry_source !== 'gallery' && (
+              <label>
+                JPG, PNG, WebP · 15 MB
+                <input
+                  key={galleryId}
+                  required={!galleryId}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={busy}
+                  onChange={(e) => pick(e.target.files?.[0])}
+                />
+              </label>
+            )}
             {image && (
               <img
                 className="max-h-60"
@@ -264,40 +324,55 @@ export default function Exhibition({ slug }: { slug: string }) {
           </form>
         </details>
       )}
+      {picker && (
+        <GalleryPicker
+          open
+          maxSelect={1}
+          onClose={() => setPicker(false)}
+          onSelect={([item]) => {
+            if (item) {
+              setGalleryId(item.id);
+              setImage(item.dataUrl);
+              setError('');
+            }
+          }}
+        />
+      )}
       <div ref={notice} role="status">
         {message}
       </div>
       {error && <p role="alert">{error}</p>}
-      {!c.scores_visible ? (
-        <p className="my-8">
-          {tr(
-            'Wyniki poznamy po zakończeniu głosowania.',
-            'Results will appear after voting closes.'
-          )}
-        </p>
-      ) : top3.length > 0 ? (
-        <Podium entries={top3} />
-      ) : null}
+      {c.scores_visible &&
+      ['live', 'final'].includes(c.results_state) &&
+      top3.length ? (
+        <Podium c={c} entries={top3} />
+      ) : (
+        <ResultNote c={c} />
+      )}
       <section aria-busy={busy} className="mt-10 border-t border-line pt-5">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-serif text-4xl">
             {tr('Galeria', 'Gallery')} · {page.total}
           </h2>
-          {c.scores_visible && page.total > 0 && (
+          {page.total > 0 && (
             <select
               aria-label={tr('Kolejność', 'Sort')}
               disabled={busy}
-              value={sort}
+              value={page.sort}
               onChange={(e) => {
-                setSort(e.target.value === 'top' ? 'top' : 'new');
+                setSort(e.target.value as Page['sort']);
                 setOffset(0);
                 reload();
               }}
             >
+              <option value="random">{tr('Losowo', 'Random')}</option>
               <option value="new">{tr('Najnowsze', 'Newest')}</option>
-              <option value="top">
-                {tr('Najwyżej oceniane', 'Top rated')}
-              </option>
+              {c.scores_visible &&
+                ['live', 'final'].includes(c.results_state) && (
+                  <option value="top">
+                    {tr('Najwyżej oceniane', 'Top rated')}
+                  </option>
+                )}
             </select>
           )}
         </div>
@@ -305,17 +380,31 @@ export default function Exhibition({ slug }: { slug: string }) {
         <div className="salon-grid">
           {page.entries.map((entry) => (
             <article key={entry.id}>
-              <Artwork entry={entry} />
+              <Artwork entry={entry} c={c} />
               <p className="whitespace-pre-line">{entry.note}</p>
               {entry.is_mine ? (
                 <strong>{tr('Twoja praca', 'Your entry')}</strong>
               ) : (
-                v.canVote && (
-                  <fieldset disabled={busy}>
+                v.canVote &&
+                !entry.disqualified && (
+                  <fieldset
+                    disabled={
+                      busy ||
+                      (!c.settings.allow_vote_change && !!entry.my_stars)
+                    }
+                  >
                     <legend>
                       {tr('Twoja ocena', 'Your rating')}{' '}
                       {entry.my_stars && entry.my_stars + '/5'}
                     </legend>
+                    {!c.settings.allow_vote_change && (
+                      <p className="text-sm">
+                        {tr(
+                          'Oceny nie można zmienić ani cofnąć.',
+                          'Ratings cannot be changed or undone.'
+                        )}
+                      </p>
+                    )}
                     <div className="flex flex-wrap">
                       {[1, 2, 3, 4, 5].map((n) => (
                         <button
@@ -323,6 +412,15 @@ export default function Exhibition({ slug }: { slug: string }) {
                           aria-label={n + '/5'}
                           aria-pressed={entry.my_stars === n}
                           onClick={() =>
+                            (c.settings.allow_vote_change ||
+                              window.confirm(
+                                tr(
+                                  'Zapisać ostateczną ocenę ',
+                                  'Submit final rating of '
+                                ) +
+                                  n +
+                                  '/5?'
+                              )) &&
                             save(
                               voteContestEntry(entry.id, n),
                               tr('Zapisano ocenę.', 'Rating saved.')
@@ -341,7 +439,7 @@ export default function Exhibition({ slug }: { slug: string }) {
                         </button>
                       ))}
                     </div>
-                    {entry.my_stars && (
+                    {c.settings.allow_vote_change && entry.my_stars && (
                       <button
                         className="underline"
                         onClick={() =>

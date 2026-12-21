@@ -43,8 +43,15 @@ export function Poster({
   );
 }
 
-export function Artwork({ entry }: { entry: ContestEntry }) {
+export function Artwork({
+  entry,
+  c,
+}: {
+  entry: ContestEntry;
+  c: ContestSummary;
+}) {
   const { language } = useI18n();
+  const pl = language === 'pl';
   const name = entry.title || (language === 'pl' ? 'Bez tytułu' : 'Untitled');
   return (
     <figure>
@@ -53,34 +60,97 @@ export function Artwork({ entry }: { entry: ContestEntry }) {
         <strong className="block font-serif text-2xl leading-tight">
           {name}
         </strong>
-        {entry.author.display_name || '—'}
-        {entry.avg_stars != null &&
-          entry.vote_count !== null &&
-          entry.vote_count > 0 && (
-            <span className="block text-sm">
-              ★ {entry.avg_stars.toFixed(2)} / 5 ·{' '}
-              {language === 'pl' ? 'Głosy' : 'Votes'} {entry.vote_count}
-            </span>
-          )}
+        {entry.anonymous
+          ? pl
+            ? 'Autor anonimowy'
+            : 'Anonymous artist'
+          : entry.author.display_name || '—'}
+        {entry.disqualified ? (
+          <strong className="block">
+            {pl ? 'Dyskwalifikacja' : 'Disqualified'} ·{' '}
+            {entry.disqualified_reason}
+          </strong>
+        ) : (
+          <>
+            {entry.award && (
+              <strong className="block text-primary">{entry.award}</strong>
+            )}
+            {c.results_state === 'final' && entry.is_winner && entry.rank && (
+              <strong className="block">
+                {pl ? 'Miejsce' : 'Place'} {entry.rank}{' '}
+                {c.prizes[entry.rank - 1] && '· ' + c.prizes[entry.rank - 1]}
+              </strong>
+            )}
+            {['live', 'final'].includes(c.results_state) && (
+              <>
+                {entry.avg_stars != null &&
+                  entry.vote_count !== null &&
+                  entry.vote_count > 0 && (
+                    <span className="block text-sm">
+                      ★ {entry.avg_stars.toFixed(2)} / 5 ·{' '}
+                      {language === 'pl' ? 'Głosy' : 'Votes'} {entry.vote_count}
+                    </span>
+                  )}
+                {entry.rank !== null && entry.score !== null && (
+                  <span className="block text-sm">
+                    {pl ? 'Miejsce' : 'Rank'} {entry.rank} ·{' '}
+                    {pl ? 'Wynik' : 'Score'} ·{' '}
+                    {entry.score.toLocaleString(language, {
+                      maximumFractionDigits: 4,
+                    })}
+                  </span>
+                )}
+                {!!entry.votes_needed && (
+                  <strong className="block text-sm">
+                    {c.results_state === 'final'
+                      ? pl
+                        ? 'Do progu zabrakło ocen'
+                        : 'Ratings short of threshold'
+                      : pl
+                        ? 'Brakujące oceny do progu'
+                        : 'Ratings needed to qualify'}{' '}
+                    · {entry.votes_needed}
+                  </strong>
+                )}
+              </>
+            )}
+          </>
+        )}
       </figcaption>
     </figure>
   );
 }
-export function Podium({ entries }: { entries: ContestEntry[] }) {
+export function Podium({
+  entries,
+  c,
+}: {
+  entries: ContestEntry[];
+  c: ContestSummary;
+}) {
   const { language } = useI18n();
   return (
     <section className="my-10">
-      <h2 className="font-serif text-4xl">Top 3</h2>
+      <h2 className="font-serif text-4xl">
+        Top {Math.min(3, c.winners_count)}
+      </h2>
       <p className="mb-5 text-sm">
-        {language === 'pl'
-          ? 'O miejscu decyduje średnia skorygowana o liczbę głosów.'
-          : 'Ranking adjusts the average for the number of votes.'}
+        {c.results_state === 'final'
+          ? language === 'pl'
+            ? 'Wyniki końcowe'
+            : 'Final results'
+          : language === 'pl'
+            ? 'Aktualna klasyfikacja'
+            : 'Live standings'}
+        {c.winners_count > 3 &&
+          (language === 'pl'
+            ? ' · Pełny ranking w galerii konkursu'
+            : ' · Full standings in the contest gallery')}
       </p>
       <ol className="salon-top">
         {entries.map((entry, i) => (
           <li key={entry.id}>
             <span className="salon-rank">0{i + 1}</span>
-            <Artwork entry={entry} />
+            <Artwork entry={entry} c={c} />
           </li>
         ))}
       </ol>
