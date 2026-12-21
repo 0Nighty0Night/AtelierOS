@@ -56,12 +56,21 @@ export interface ContestRow extends ContestRules {
 
 /** Zalogowany użytkownik albo null (strony konkursu są też dla gości). */
 export async function optionalUserId(): Promise<string | null> {
+  return (await optionalAuthUser())?.id ?? null;
+}
+
+/**
+ * Verified auth user (id + account creation time from `auth.users`).
+ * `profiles.created_at` must not be used for account-age limits: clients
+ * could historically write it through PostgREST.
+ */
+async function optionalAuthUser(): Promise<{ id: string; createdAt: string | null } | null> {
   try {
     const supabase = await createServerSupabaseClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    return user?.id ?? null;
+    return user ? { id: user.id, createdAt: user.created_at ?? null } : null;
   } catch {
     return null;
   }
@@ -81,14 +90,11 @@ export interface Viewer {
 }
 
 export async function loadViewer(db: SupabaseClient): Promise<Viewer> {
-  const id = await optionalUserId();
-  if (!id) return { id: null, isAdmin: false, joinedAt: null };
-  const { data } = await db
-    .from('profiles')
-    .select('is_admin, created_at')
-    .eq('id', id)
-    .maybeSingle();
-  return { id, isAdmin: !!data?.is_admin, joinedAt: (data?.created_at as string) ?? null };
+  const authUser = await optionalAuthUser();
+  if (!authUser) return { id: null, isAdmin: false, joinedAt: null };
+  const { id, createdAt } = authUser;
+  const { data } = await db.from('profiles').select('is_admin').eq('id', id).maybeSingle();
+  return { id, isAdmin: !!data?.is_admin, joinedAt: createdAt };
 }
 
 /** Czy konto jest starsze niż `days` dni (0 = brak progu). */
