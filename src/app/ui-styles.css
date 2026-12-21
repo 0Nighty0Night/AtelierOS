@@ -456,6 +456,14 @@ html[data-style='japan'] .page-header::after {
   transform: rotate(6deg);
   opacity: 0.9;
 }
+/* Keep the vertical module label in one column, clear of the title. */
+@media (min-width: 640px) {
+  html[data-style='japan'] .page-header { min-height: 7rem; }
+  html[data-style='japan'] .page-header .eyebrow {
+    white-space: nowrap;
+    letter-spacing: 0.16em;
+  }
+}
 /* Telefon: etykieta pozioma i mniejsza pieczęć — pionowy napis zjadał 5 rem szerokości. */
 @media (max-width: 639px) {
   html[data-style='japan'] .page-header { padding-left: 0; padding-right: 0; }
@@ -463,6 +471,7 @@ html[data-style='japan'] .page-header::after {
     position: static;
     writing-mode: horizontal-tb;
     letter-spacing: 0.2em;
+    padding-right: 2rem;
   }
   html[data-style='japan'] .page-header::after {
     width: 1.6rem;
