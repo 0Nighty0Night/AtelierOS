@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Wystawa — Atelier OS',
+  title: 'The Wall — Atelier OS',
   alternates: { canonical: '/showcase' },
-  openGraph: { title: 'Wystawa — Atelier OS', url: '/showcase', type: 'website' },
+  openGraph: { title: 'The Wall — Atelier OS', url: '/showcase', type: 'website' },
   description:
-    'Prace wybrane przez społeczność Atelier OS: rysunki z codziennej praktyki, bez filtrów i bez AI.',
+    'Works picked by the Atelier OS community: drawings from daily practice, no filters and no AI.',
 };
 
 export default function ShowcaseLayout({ children }: { children: React.ReactNode }) {

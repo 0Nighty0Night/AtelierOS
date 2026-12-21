@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: 'Rysunek dnia — Atelier OS',
+  title: 'Daily drawing — Atelier OS',
   alternates: { canonical: '/today' },
-  openGraph: { title: 'Rysunek dnia — Atelier OS', url: '/today', type: 'website' },
+  openGraph: { title: 'Daily drawing — Atelier OS', url: '/today', type: 'website' },
   description:
-    'Codzienne zadanie rysunkowe z timerem: temat i jedno ograniczenie, to samo dla wszystkich. Dzień po dniu, bez AI.',
+    'A daily drawing prompt with a timer: one subject and one constraint, the same for everyone. Day after day, no AI.',
 };
 
 export default function TodayLayout({ children }: { children: React.ReactNode }) {

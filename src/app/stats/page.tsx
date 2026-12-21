@@ -69,25 +69,25 @@ const ARTIST_CARD_HREF = '/artist-card';
 const AI_ACTIONS: ReadonlyArray<{
   id: string;
   labelKey: TranslationKey;
-  prompt: string;
+  promptKey: TranslationKey;
   icon: typeof Sparkles;
 }> = [
   {
     id: 'task',
     labelKey: 'stats.actionTask',
-    prompt: 'Daj zadanie na dziś',
+    promptKey: 'chat.suggestionTask',
     icon: Sparkles,
   },
   {
     id: 'wip',
     labelKey: 'stats.actionWip',
-    prompt: 'Przegląd WIP',
+    promptKey: 'chat.suggestionWip',
     icon: Eye,
   },
   {
     id: 'idea',
     labelKey: 'stats.actionIdea',
-    prompt: 'Pomysł na postać',
+    promptKey: 'chat.suggestionIdea',
     icon: Lightbulb,
   },
 ];
@@ -791,7 +791,7 @@ function MentorStats() {
             return (
               <button
                 key={action.id}
-                onClick={() => runQuickAction(action.prompt)}
+                onClick={() => runQuickAction(t(action.promptKey))}
                 className="group flex flex-col items-start gap-2 rounded-2xl border border-line bg-surface/70 p-4 text-left backdrop-blur-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:bg-surface-2/70"
               >
                 <span

@@ -124,7 +124,7 @@ export function ProfileCustomizer({
       const dataUrl = await fileToResizedDataUrl(file, 400, 0.85);
       setAvatarUrl(dataUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd uploadu');
+      setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setAvatarBusy(false);
       if (avatarInput.current) avatarInput.current.value = '';
@@ -140,7 +140,7 @@ export function ProfileCustomizer({
       const dataUrl = await fileToResizedDataUrl(file, 1600, 0.82);
       setBannerUrl(dataUrl);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Błąd uploadu');
+      setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
       setBannerBusy(false);
       if (bannerInput.current) bannerInput.current.value = '';

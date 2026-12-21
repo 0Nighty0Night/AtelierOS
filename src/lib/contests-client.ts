@@ -42,7 +42,7 @@ async function call<T>(url: string, method = 'GET', body?: unknown): Promise<Con
     }
     return { ok: true, data: data as T };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : 'Błąd sieci' };
+    return { ok: false, error: e instanceof Error ? e.message : 'Network error' };
   }
 }
 
