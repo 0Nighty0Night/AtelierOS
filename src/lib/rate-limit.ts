@@ -228,17 +228,27 @@ export function checkRateLimit(
 /**
  * Best-effort client address, used for the `auth*` scopes.
  *
- * Every header here can be spoofed by the caller, so treat the value as a
- * hint. It only needs to be stable enough to stop a single script from
- * sending hundreds of mails, not to identify a person.
+ * Production runs behind Cloudflare (Tunnel) -> nginx -> Next. Cloudflare
+ * always overwrites `CF-Connecting-IP` with the real peer address, so it is
+ * the only header a caller cannot forge while the origin is reachable only
+ * through the tunnel. `X-Forwarded-For` is NOT trustworthy: Cloudflare
+ * appends to whatever the caller sent, so its FIRST value is attacker
+ * controlled - keying on it let one script rotate fake IPs and bypass the
+ * register / resend / forgot-password limits (mail bombing).
+ *
+ * Fallbacks (local dev, other proxies): the LAST `X-Forwarded-For` hop,
+ * which is the one appended by the nearest proxy, then `X-Real-IP`.
  */
 export function clientIp(req: Request): string {
-  const first = (value: string | null) => value?.split(',')[0]?.trim() || null;
-  return (
-    first(req.headers.get('x-forwarded-for')) ??
-    first(req.headers.get('x-real-ip')) ??
-    'unknown'
-  );
+  const cf = req.headers.get('cf-connecting-ip')?.trim();
+  if (cf) return cf;
+  const xff = req.headers
+    .get('x-forwarded-for')
+    ?.split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (xff && xff.length > 0) return xff[xff.length - 1];
+  return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }
 
 /** Test-only hook — clears all buckets between test cases. */

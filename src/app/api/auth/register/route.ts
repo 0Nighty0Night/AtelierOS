@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { User } from '@supabase/supabase-js';
 import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getOrigin } from '@/lib/request-origin';
-import { sendConfirmEmail } from '@/lib/mail';
+import { sendConfirmEmail, sendResetEmail } from '@/lib/mail';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 
 // nodemailer wymaga Node runtime (nie działa na edge).
@@ -93,8 +93,8 @@ export async function POST(req: Request) {
   // `generateLink({ type: 'signup' })` na istniejący adres zwraca błąd, ale
   // nie mówi, czy konto jest potwierdzone, czy nie. Sprawdzamy to jawnie,
   // żeby:
-  //   - niepotwierdzonym kontom zaktualizować hasło i wysłać maila powtórnie
-  //     (dziś traciły hasło z drugiej próby i dostawały mylące 400),
+  //   - niepotwierdzonym kontom wysłać link do ustawienia hasła (bez zmiany
+  //     hasła tutaj - patrz komentarz SECURITY niżej),
   //   - potwierdzonym NIE zmieniać hasła po cichu — to byłby obejściowy
   //     reset hasła; do tego jest tylko `/forgot-password`.
   //
@@ -114,40 +114,38 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'email_exists' }, { status: 400 });
     }
 
-    // Konto istnieje, ale niepotwierdzone — traktujemy ponowną rejestrację
-    // jak reset hasła na koncie „w zawieszeniu”: ustawiamy nowe hasło i
-    // wysyłamy świeży link (magiclink, tak jak w resend).
-    const { error: updateErr } = await admin.auth.admin.updateUserById(
-      existingUser.id,
-      { password }
-    );
-    if (updateErr) {
-      console.error('[register] updateUserById failed', updateErr);
-      return NextResponse.json({ error: 'unavailable' }, { status: 500 });
-    }
-
+    // The account exists but is unconfirmed. SECURITY: the caller has not
+    // proven they own this inbox, so we must NOT set their password here.
+    // Doing so let anyone who registered the same address after the victim
+    // (but before the victim clicked the link) choose the password the
+    // victim then "confirms" - a full account takeover.
+    //
+    // Instead we mail a password-setup (recovery) link to the inbox. Only the
+    // real owner can use it; verifying it also confirms the address, and the
+    // new password they pick replaces any password set by an earlier
+    // pre-registration from someone else.
     const { data: linkData, error: linkErr } =
       await admin.auth.admin.generateLink({
-        type: 'magiclink',
+        type: 'recovery',
         email,
-        options: { redirectTo: `${origin}${NEXT_PATH}` },
+        options: { redirectTo: `${origin}/forgot-password` },
       });
 
     const token = linkData?.properties?.hashed_token;
     if (linkErr || !token) {
-      console.error('[register] generateLink(magiclink) failed', linkErr);
+      console.error('[register] generateLink(recovery) failed', linkErr);
       return NextResponse.json({ error: 'unavailable' }, { status: 500 });
     }
 
     const link =
-      `${origin}/auth/callback?token_hash=${encodeURIComponent(token)}` +
-      `&type=magiclink&next=${encodeURIComponent(NEXT_PATH)}`;
+      `${origin}/forgot-password?token_hash=${encodeURIComponent(token)}` +
+      `&type=recovery`;
 
     try {
-      await sendConfirmEmail(email, link);
+      await sendResetEmail(email, link);
     } catch (err) {
-      // Konto istniało wcześniej — NIE kasujemy go przy błędzie mailera.
-      console.error('[register] sendConfirmEmail failed (existing)', err);
+      // The account existed before this request - never delete it here.
+      console.error('[register] sendResetEmail failed (existing)', err);
       return NextResponse.json({ error: 'send_failed' }, { status: 502 });
     }
 
