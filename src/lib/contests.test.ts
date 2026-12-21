@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  computeStandings,
   contestColumns,
+  entryScore,
+  resultsState,
   contestPhase,
   createContestBodySchema,
   createEntryBodySchema,
@@ -107,5 +110,94 @@ describe('schematy', () => {
     expect(voteBodySchema.safeParse({ stars: 5 }).success).toBe(true);
     expect(voteBodySchema.safeParse({ stars: 6 }).success).toBe(false);
     expect(voteBodySchema.safeParse({ stars: 2.5 }).success).toBe(false);
+  });
+});
+
+describe('contest rules (0047)', () => {
+  const row = (id: string, votes: number, sum: number, created = '2026-12-02T00:00:00Z', disqualified = false) => ({
+    entry_id: id,
+    vote_count: votes,
+    score: 0,
+    sum_stars: sum,
+    created_at: created,
+    disqualified,
+  });
+
+  it('entryScore: weighted pulls few ratings towards 3★, average and total are plain', () => {
+    const one = row('a', 1, 5);
+    expect(entryScore(one, 'weighted')).toBe(3.5);
+    expect(entryScore(one, 'average')).toBe(5);
+    expect(entryScore(one, 'total')).toBe(5);
+    expect(entryScore(row('z', 0, 0), 'average')).toBe(0);
+  });
+
+  it('computeStandings: a single 10★-style vote cannot beat many good ratings', () => {
+    const st = computeStandings(
+      [row('lucky', 1, 5), row('solid', 20, 92), row('few', 2, 10)],
+      { ranking_method: 'average', min_votes_to_win: 3 }
+    );
+    expect(st.get('solid')).toMatchObject({ rank: 1, eligible: true, votes_needed: 0 });
+    expect(st.get('lucky')).toMatchObject({ rank: null, eligible: false, votes_needed: 2 });
+    expect(st.get('few')).toMatchObject({ rank: null, votes_needed: 1 });
+  });
+
+  it('computeStandings: threshold is at least 1, disqualified get no place, ties go to more votes then earlier entry', () => {
+    const st = computeStandings(
+      [
+        row('none', 0, 0),
+        row('dq', 10, 50, undefined, true),
+        row('late', 4, 16, '2026-12-05T00:00:00Z'),
+        row('early', 4, 16, '2026-12-03T00:00:00Z'),
+        row('more', 8, 32),
+      ],
+      { ranking_method: 'average', min_votes_to_win: 0 }
+    );
+    expect(st.get('none')?.rank).toBeNull();
+    expect(st.get('dq')).toMatchObject({ rank: null, eligible: false, votes_needed: 0 });
+    expect(st.get('more')?.rank).toBe(1);
+    expect(st.get('early')?.rank).toBe(2);
+    expect(st.get('late')?.rank).toBe(3);
+  });
+
+  it('resultsState: hidden/live during, pending until announced in manual mode, void below minimum entries', () => {
+    expect(resultsState({ hide_scores: true }, 'voting', 5)).toBe('hidden');
+    expect(resultsState({ hide_scores: false }, 'open', 5)).toBe('live');
+    const manual = { hide_scores: false, results_mode: 'manual' as const, results_published_at: null };
+    expect(resultsState(manual, 'finished', 5)).toBe('pending');
+    expect(resultsState({ ...manual, results_published_at: '2026-12-16T00:00:00Z' }, 'finished', 5)).toBe('final');
+    expect(resultsState({ hide_scores: false, min_entries: 10 }, 'finished', 9)).toBe('void');
+    expect(resultsState({ hide_scores: false, min_entries: 10 }, 'finished', 10)).toBe('final');
+  });
+
+  it('scoresVisible: manual results stay hidden for the public, admin always sees', () => {
+    const manual = { hide_scores: false, results_mode: 'manual' as const, results_published_at: null };
+    expect(scoresVisible(manual, 'finished')).toBe(false);
+    expect(scoresVisible(manual, 'finished', true)).toBe(true);
+    expect(scoresVisible({ ...manual, results_published_at: '2026-12-16T00:00:00Z' }, 'finished')).toBe(true);
+  });
+
+  it('create schema fills rule defaults and trims trailing empty prizes', () => {
+    const base = { title: 'Zima', submissionsEndAt: dates.submissions_end_at, votingEndAt: dates.voting_end_at };
+    const v = createContestBodySchema.parse({ ...base, prizes: ['Plakat', '', ''] });
+    expect(v).toMatchObject({
+      rankingMethod: 'weighted',
+      minVotesToWin: 3,
+      winnersCount: 3,
+      maxEntries: null,
+      votingAudience: 'everyone',
+      resultsMode: 'auto',
+      prizes: ['Plakat'],
+    });
+    expect(createContestBodySchema.safeParse({ ...base, winnersCount: 11 }).success).toBe(false);
+    expect(createContestBodySchema.safeParse({ ...base, maxEntries: 0 }).success).toBe(false);
+  });
+
+  it('contestColumns maps rules and resultsPublished', () => {
+    const cols = contestColumns(
+      updateContestBodySchema.parse({ minVotesToWin: 5, anonymousEntries: true, maxEntries: null, resultsPublished: true })
+    );
+    expect(cols).toMatchObject({ min_votes_to_win: 5, anonymous_entries: true, max_entries: null });
+    expect(typeof cols.results_published_at).toBe('string');
+    expect(contestColumns({ resultsPublished: false }).results_published_at).toBeNull();
   });
 });

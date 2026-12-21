@@ -3,6 +3,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import Exhibition from '@/app/contests/[slug]/exhibition';
 import { ContestBanner } from '@/components/contest-banner';
 import * as api from '@/lib/contests-client';
+import { DEFAULT_RULES } from '@/lib/contests';
 
 vi.mock('@/lib/i18n/context', () => ({
   useI18n: () => ({ language: 'pl', t: (key: string) => key }),
@@ -31,6 +32,10 @@ const c = {
   voting_end_at: '2026-03-01',
   hide_scores: false,
   scores_visible: true,
+  winners_count: 3,
+  prizes: [] as string[],
+  results_state: 'live',
+  settings: DEFAULT_RULES,
 } as const;
 const entry = {
   id: 'b',
@@ -41,6 +46,13 @@ const entry = {
   avg_stars: 4,
   score: 4,
   rank: 1,
+  eligible: true,
+  votes_needed: 0,
+  is_winner: false,
+  award: null,
+  anonymous: false,
+  disqualified: false,
+  disqualified_reason: null,
   is_mine: false,
   my_stars: null,
   image: '/sun.jpg',
@@ -55,8 +67,13 @@ function show(mine: boolean, visible: boolean) {
         loggedIn: true,
         isAdmin: false,
         myEntryId: mine ? 'b' : null,
+        myEntryDisqualified: false,
+        myStanding: null,
         canSubmit: !mine,
         canVote: true,
+        canWithdraw: mine,
+        submitBlock: mine ? 'already_entered' : null,
+        voteBlock: null,
       },
       top3: visible ? [entry] : [],
     },

@@ -5,6 +5,11 @@ import type {
   ContestDetail,
   ContestEntry,
   ContestSummary,
+  EntrySource,
+  RankingMethod,
+  ResultsMode,
+  ResultsState,
+  VotingAudience,
 } from '@/lib/contests';
 
 /**
@@ -49,9 +54,20 @@ export interface ContestViewer {
   loggedIn: boolean;
   isAdmin: boolean;
   myEntryId: string | null;
+  /** moja praca została zdyskwalifikowana (powód w karcie pracy) */
+  myEntryDisqualified: boolean;
+  /** miejsce mojej pracy albo ile ocen brakuje do progu (null przy ukrytych ocenach) */
+  myStanding: { rank: number | null; votes_needed: number } | null;
   canSubmit: boolean;
   canVote: boolean;
+  canWithdraw: boolean;
+  /** dlaczego nie mogę wysłać pracy: login | phase | already_entered | account_too_new | contest_full */
+  submitBlock: string | null;
+  /** dlaczego nie mogę głosować: login | phase | account_too_new | entrants_only */
+  voteBlock: string | null;
 }
+
+export type EntrySort = 'top' | 'new' | 'random';
 
 export const loadContests = () => call<{ contests: ContestListItem[] }>('/api/contests');
 
@@ -63,8 +79,8 @@ export const loadContest = (slug: string) =>
     `/api/contests/${encodeURIComponent(slug)}`
   );
 
-export const loadContestEntries = (slug: string, sort: 'top' | 'new' = 'new', offset = 0, limit = 24) =>
-  call<{ entries: ContestEntry[]; sort: 'top' | 'new'; total: number; nextOffset: number | null }>(
+export const loadContestEntries = (slug: string, sort: EntrySort = 'new', offset = 0, limit = 24) =>
+  call<{ entries: ContestEntry[]; sort: EntrySort; total: number; nextOffset: number | null }>(
     `/api/contests/${encodeURIComponent(slug)}/entries?${new URLSearchParams({
       sort,
       offset: String(offset),
@@ -102,6 +118,20 @@ export interface ContestForm {
   startsAt: string;
   submissionsEndAt: string;
   votingEndAt: string;
+  rankingMethod: RankingMethod;
+  minVotesToWin: number;
+  winnersCount: number;
+  minEntries: number;
+  maxEntries: number | null;
+  entrantMinAccountDays: number;
+  voterMinAccountDays: number;
+  entrySource: EntrySource;
+  allowWithdraw: boolean;
+  votingAudience: VotingAudience;
+  allowVoteChange: boolean;
+  anonymousEntries: boolean;
+  resultsMode: ResultsMode;
+  prizes: string[];
 }
 
 export const adminLoadContests = () =>
@@ -112,7 +142,26 @@ export const adminCreateContest = (form: ContestForm) =>
 
 export const adminUpdateContest = (
   id: string,
-  patch: Partial<ContestForm> & { status?: 'draft' | 'published' | 'closed' }
+  patch: Partial<ContestForm> & {
+    status?: 'draft' | 'published' | 'closed';
+    /** tryb ręczny: true = ogłoś wyniki, false = cofnij do weryfikacji */
+    resultsPublished?: boolean;
+  }
 ) => call<{ contest: AdminContest }>(`/api/admin/contests/${id}`, 'PATCH', patch);
+
+export const adminLoadContestEntries = (id: string, offset = 0, limit = 24) =>
+  call<{
+    entries: ContestEntry[];
+    state: ResultsState;
+    total: number;
+    valid: number;
+    eligible: number;
+    nextOffset: number | null;
+  }>(`/api/admin/contests/${id}/entries?offset=${offset}&limit=${limit}`);
+
+export const adminModerateEntry = (
+  id: string,
+  body: { disqualified?: boolean; reason?: string; award?: string }
+) => call(`/api/admin/contests/entries/${id}`, 'PATCH', body);
 
 export const adminDeleteContest = (id: string) => call(`/api/admin/contests/${id}`, 'DELETE');

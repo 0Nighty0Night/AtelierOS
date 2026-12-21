@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, Flag, ImagePlus, Pencil, Trash2, Trophy, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Eye, EyeOff, Flag, ImagePlus, Megaphone, Pencil, Trash2, Trophy, Undo2, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { fileToDataUrl } from '@/lib/photo-upload';
-import { slugify, type AdminContest, type ContestPhase } from '@/lib/contests';
+import { DEFAULT_RULES, slugify, type AdminContest, type ContestPhase } from '@/lib/contests';
 import {
   adminCreateContest,
   adminDeleteContest,
@@ -15,6 +15,8 @@ import {
   type ContestForm,
   type ContestResult,
 } from '@/lib/contests-client';
+import { ContestRulesFields, rulesToForm } from './contest-rules-fields';
+import { ContestEntriesModeration } from './contest-entries-moderation';
 
 type Notify = (kind: 'ok' | 'error', text: string) => void;
 
@@ -54,7 +56,7 @@ function emptyForm(): ContestForm {
     prize: '',
     coverImage: null,
     showOnLanding: true,
-    hideScores: false,
+    ...rulesToForm(DEFAULT_RULES),
     startsAt: start.toISOString(),
     submissionsEndAt: new Date(start.getTime() + 7 * DAY).toISOString(),
     votingEndAt: new Date(start.getTime() + 10 * DAY).toISOString(),
@@ -72,6 +74,7 @@ function formOf(c: AdminContest): ContestForm {
     prize: c.prize,
     coverImage: c.cover_image,
     showOnLanding: c.show_on_landing,
+    ...rulesToForm(c.settings),
     hideScores: c.hide_scores,
     startsAt: c.starts_at,
     submissionsEndAt: c.submissions_end_at,
@@ -94,6 +97,7 @@ export function ContestsPanel({ notify }: { notify: Notify }) {
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [form, setForm] = useState<ContestForm>(emptyForm);
   const [busy, setBusy] = useState(false);
+  const [moderating, setModerating] = useState<string | null>(null);
 
   const fmt = (iso: string) =>
     new Date(iso).toLocaleString(language === 'pl' ? 'pl-PL' : 'en-GB', {
@@ -131,10 +135,12 @@ export function ContestsPanel({ notify }: { notify: Notify }) {
   const set = <K extends keyof ContestForm>(k: K, v: ContestForm[K]) => setForm((f) => ({ ...f, [k]: v }));
 
   async function save() {
+    // nagrody ponad liczbę miejsc (po zmniejszeniu podium) nie mają sensu
+    const body = { ...form, prizes: form.prizes.slice(0, form.winnersCount) };
     const ok =
       editing === 'new'
-        ? await run(() => adminCreateContest(form), t('contests.admin.created'))
-        : await run(() => adminUpdateContest(editing as string, form), t('admin2.saved'));
+        ? await run(() => adminCreateContest(body), t('contests.admin.created'))
+        : await run(() => adminUpdateContest(editing as string, body), t('admin2.saved'));
     if (ok) setEditing(null);
   }
 
@@ -292,11 +298,13 @@ export function ContestsPanel({ notify }: { notify: Notify }) {
               <input type="checkbox" checked={form.showOnLanding} onChange={(e) => set('showOnLanding', e.target.checked)} />
               {t('contests.admin.fLanding')}
             </label>
-            <label className="flex items-center gap-2 text-xs text-ink" title={t('contests.admin.fHideScoresHint')}>
-              <input type="checkbox" checked={form.hideScores} onChange={(e) => set('hideScores', e.target.checked)} />
-              {t('contests.admin.fHideScores')}
-            </label>
           </div>
+
+          <ContestRulesFields
+            form={form}
+            set={set}
+            live={editing !== 'new' && items.find((c) => c.id === editing)?.status === 'published'}
+          />
 
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-[11px] text-ink-muted">{t('contests.admin.draftNote')}</p>
@@ -338,11 +346,48 @@ export function ContestsPanel({ notify }: { notify: Notify }) {
                 {fmt(c.starts_at)} → {fmt(c.submissions_end_at)} → {fmt(c.voting_end_at)} ·{' '}
                 {t('contests.admin.entries', { count: c.entry_count })}
                 {c.status !== 'draft' && !c.show_on_landing ? ` · ${t('contests.admin.notOnLanding')}` : ''}
+                {c.results_state === 'pending' ? ` · ${t('contests.admin.statePending')}` : ''}
+                {c.results_state === 'void' ? ` · ${t('contests.admin.stateVoid')}` : ''}
               </p>
             </div>
             <Link href={`/contests/${c.slug}`} className={btn}>
               <Eye size={12} /> {c.status === 'draft' ? t('contests.admin.preview') : t('contests.admin.open')}
             </Link>
+            <button
+              type="button"
+              className={btn}
+              aria-expanded={moderating === c.id}
+              onClick={() => setModerating((m) => (m === c.id ? null : c.id))}
+            >
+              {moderating === c.id ? <ChevronUp size={12} /> : <ChevronDown size={12} />} {t('contests.admin.modOpen')}
+            </button>
+            {c.phase === 'finished' && c.settings.results_mode === 'manual' && c.status !== 'draft' && (
+              c.results_published_at ? (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={btn}
+                  onClick={() =>
+                    window.confirm(t('contests.admin.unannounceConfirm')) &&
+                    run(() => adminUpdateContest(c.id, { resultsPublished: false }), t('contests.admin.unannounced'))
+                  }
+                >
+                  <Undo2 size={12} /> {t('contests.admin.unannounce')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className={`${btn} !border-primary/60 !text-primary`}
+                  onClick={() =>
+                    window.confirm(t('contests.admin.announceConfirm')) &&
+                    run(() => adminUpdateContest(c.id, { resultsPublished: true }), t('contests.admin.announced'))
+                  }
+                >
+                  <Megaphone size={12} /> {t('contests.admin.announce')}
+                </button>
+              )
+            )}
             <button
               type="button"
               className={btn}
@@ -397,6 +442,11 @@ export function ContestsPanel({ notify }: { notify: Notify }) {
             >
               <Trash2 size={12} />
             </button>
+            {moderating === c.id && (
+              <div className="w-full rounded-2xl border border-line/60 bg-surface-2/30 p-3">
+                <ContestEntriesModeration contestId={c.id} notify={notify} />
+              </div>
+            )}
           </li>
         ))}
       </ul>

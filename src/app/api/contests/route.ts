@@ -1,11 +1,10 @@
 import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { GENERIC_ERROR, logServerError } from '@/lib/api-errors';
-import { scoresVisible } from '@/lib/contests';
 import {
   CONTEST_COLUMNS,
   entryCounts,
-  optionalUserId,
+  loadViewer,
   toSummary,
   topEntries,
   type ContestRow,
@@ -18,14 +17,14 @@ export const dynamic = 'force-dynamic';
  * Publiczna lista konkursów (także dla gości). Szkice nigdy tu nie trafiają.
  *
  *  - bez parametrów → `{ contests }`: trwające i nadchodzące najpierw, potem
- *    archiwum; zakończone mają `winners` (top 3).
+ *    archiwum; zakończone z ostatecznymi wynikami mają `winners` (top 3).
  *  - `?featured=1` → `{ contest, top3 }` dla banera na landingu: jeden
  *    konkurs z `show_on_landing`, który jeszcze trwa (albo null).
  */
 export async function GET(req: Request) {
   const featured = new URL(req.url).searchParams.get('featured') === '1';
   const db = createServiceClient();
-  const viewerId = await optionalUserId();
+  const viewer = await loadViewer(db);
 
   const { data, error } = await db
     .from('contests')
@@ -48,10 +47,9 @@ export async function GET(req: Request) {
       .sort((a, b) => order[a.s.phase] - order[b.s.phase])[0];
     if (!pick) return NextResponse.json({ contest: null, top3: [] });
     const counts = await entryCounts(db, [pick.r.id]);
-    const show = scoresVisible(pick.r, pick.s.phase);
     return NextResponse.json({
       contest: toSummary(pick.r, counts.get(pick.r.id) ?? 0),
-      top3: await topEntries(db, pick.r.id, viewerId, show),
+      top3: await topEntries(db, pick.r, viewer),
     });
   }
 
@@ -60,7 +58,8 @@ export async function GET(req: Request) {
   const contests = await Promise.all(
     rows.map(async (r) => {
       const s = toSummary(r, counts.get(r.id) ?? 0);
-      const winners = s.phase === 'finished' ? await topEntries(db, r.id, viewerId, true) : [];
+      // archiwum: tylko ostateczne wyniki (nie „w weryfikacji” ani „nie odbył się”)
+      const winners = s.results_state === 'final' ? await topEntries(db, r, viewer) : [];
       return { ...s, winners };
     })
   );

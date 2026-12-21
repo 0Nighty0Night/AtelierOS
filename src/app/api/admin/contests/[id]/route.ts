@@ -12,7 +12,9 @@ export const runtime = 'nodejs';
  *  - `{status:'published'}` — publikacja (strona + baner na landingu),
  *  - `{status:'draft'}`     — z powrotem ukryty,
  *  - `{status:'closed'}`    — zakończenie przed czasem (ranking zamrożony),
- *  - dowolne pola kreatora (tytuł, daty, okładka, opcje…).
+ *  - `{resultsPublished:true|false}` — ogłoszenie / cofnięcie wyników
+ *    (tryb ręczny: po końcu wyniki czekają na weryfikację admina),
+ *  - dowolne pola kreatora (tytuł, daty, okładka, zasady…).
  */
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const gate = await requireAdmin();
@@ -52,7 +54,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const row = data as unknown as ContestRow;
   await logAdminAction(
     gate.userId,
-    parsed.data.status ? `contest_${parsed.data.status}` : 'contest_update',
+    parsed.data.status
+      ? `contest_${parsed.data.status}`
+      : parsed.data.resultsPublished !== undefined
+        ? parsed.data.resultsPublished ? 'contest_results_publish' : 'contest_results_unpublish'
+        : 'contest_update',
     { type: 'contest', id },
     { fields: Object.keys(parsed.data) }
   );
