@@ -115,7 +115,7 @@ async function postJson(
   } catch (e) {
     return {
       ok: false,
-      error: e instanceof Error ? e.message : 'Błąd sieci',
+      error: e instanceof Error ? e.message : 'Network error',
     };
   }
 }

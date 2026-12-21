@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 import { createServiceClient } from '@/lib/supabase/server';
 import { POSTS_TABLE } from '@/lib/admin-server';
 
-export const alt = 'Ściana — Atelier OS';
+export const alt = 'The Wall — Atelier OS';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 export const revalidate = 3600;
@@ -40,11 +40,11 @@ export default async function Image() {
       >
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
           <div style={{ fontSize: 28, letterSpacing: 6, color: '#8a7f73', display: 'flex' }}>
-            ATELIER OS · OTWARTA PRACOWNIA
+            ATELIER OS · OPEN STUDIO
           </div>
-          <div style={{ fontSize: 150, marginTop: 24, display: 'flex' }}>Ściana</div>
+          <div style={{ fontSize: 150, marginTop: 24, display: 'flex' }}>The Wall</div>
           <div style={{ fontSize: 38, fontStyle: 'italic', color: '#7d5a34', display: 'flex' }}>
-            Prawdziwe rysunki. Bez filtrów, bez AI.
+            Real drawings. No filters, no AI.
           </div>
         </div>
         {art && (

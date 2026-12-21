@@ -41,10 +41,11 @@ import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { isWorkType, WorkType } from '@/lib/work-type';
 
-const SUGGESTIONS: ReadonlyArray<{ key: TranslationKey; prompt: string }> = [
-  { key: 'chat.suggestionTask', prompt: 'Daj zadanie na dziś' },
-  { key: 'chat.suggestionWip', prompt: 'Przegląd WIP' },
-  { key: 'chat.suggestionIdea', prompt: 'Pomysł na postać' },
+// The chip label doubles as the prompt, so it is sent in the UI language.
+const SUGGESTIONS: ReadonlyArray<{ key: TranslationKey }> = [
+  { key: 'chat.suggestionTask' },
+  { key: 'chat.suggestionWip' },
+  { key: 'chat.suggestionIdea' },
 ];
 
 const WORK_TYPE_OPTIONS: ReadonlyArray<{
@@ -644,7 +645,7 @@ function ChatInner() {
                 {SUGGESTIONS.map((s) => (
                   <button
                     key={s.key}
-                    onClick={() => send(s.prompt)}
+                    onClick={() => send(t(s.key))}
                     disabled={blocked}
                     className="rounded-full border border-line bg-surface-2/60 px-4 py-1.5 text-xs text-ink-muted transition hover:border-primary/50 hover:bg-surface-2 hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                   >

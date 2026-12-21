@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { ArtistCardSection } from '@/components/artist-card-section';
 
 export const metadata: Metadata = {
-  title: 'Karta artysty · Atelier OS',
+  title: 'Artist card · Atelier OS',
   description:
-    'Twoja artystyczna karta w stylu RPG — ranga, radar umiejętności i klasa postaci z trzech najmocniejszych statystyk.',
+    'Your RPG-style artist card: rank, skill radar and a character class drawn from your three strongest stats.',
 };
 
 export default function ArtistCardPage() {

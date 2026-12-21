@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -17,6 +18,7 @@ import {
   LANGUAGE_STORAGE_KEY,
 } from './types';
 import { translate, type TranslationKey } from './index';
+import { installApiErrorLocalizer } from '@/lib/api-error-i18n';
 
 export interface I18nContextValue {
   language: Language;
@@ -50,6 +52,15 @@ export function I18nProvider({
   const [language, setLanguageState] = useState<Language>(
     initialLanguage ?? DEFAULT_LANGUAGE
   );
+
+  // API errors are Polish on the wire; the fetch wrapper reads the live language.
+  const languageRef = useRef(language);
+  useEffect(() => {
+    languageRef.current = language;
+  }, [language]);
+  useEffect(() => {
+    installApiErrorLocalizer(() => languageRef.current);
+  }, []);
 
   // Keep <html lang> in sync (SSR already set it, this covers client changes).
   useEffect(() => {
