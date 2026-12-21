@@ -39,3 +39,4 @@ test-results/
 *.pem
 .vercel
 .aider*
+src/graphify-out/
