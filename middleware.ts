@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
+import { isCrossSiteMutation } from '@/lib/csrf';
 
 /**
  * Ścieżki, które MUSZĄ być serwowane bezpośrednio z `public/` / route
@@ -42,6 +43,17 @@ export async function middleware(request: NextRequest) {
   // `public/` lub obsługiwany przez route handler, bez żadnej ingerencji.
   if (isPwaAssetPath(request.nextUrl.pathname)) {
     return NextResponse.next();
+  }
+
+  // Reject state-changing API calls sent by another site (CSRF).
+  if (
+    isCrossSiteMutation({
+      method: request.method,
+      pathname: request.nextUrl.pathname,
+      headers: request.headers,
+    })
+  ) {
+    return NextResponse.json({ error: 'forbidden_origin' }, { status: 403 });
   }
 
   return await updateSession(request);

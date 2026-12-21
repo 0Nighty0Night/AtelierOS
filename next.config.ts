@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { NextConfig } from 'next';
+import { SECURITY_HEADERS } from './src/lib/security-headers';
 
 const nextConfig: NextConfig = {
   // Turbopack potrzebuje jawnego roota, gdy projekt nie jest w
@@ -23,8 +24,16 @@ const nextConfig: NextConfig = {
     ).slice(0, 12),
   },
 
+  // Do not advertise the framework version.
+  poweredByHeader: false,
+
   async headers() {
     return [
+      {
+        // Baseline security headers for every response (pages, API, assets).
+        source: '/:path*',
+        headers: SECURITY_HEADERS,
+      },
       {
         // Service worker musi być zawsze świeży i nie może być cache'owany,
         // inaczej aktualizacje apki nie dochodzą do użytkowników.
