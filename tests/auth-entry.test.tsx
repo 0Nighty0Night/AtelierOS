@@ -28,11 +28,11 @@ async function askForCode() {
 }
 
 test('a pasted code signs in at once and returns to where the guest was', async () => {
-  nav.query = 'next=/sketch';
+  nav.query = 'next=/today';
   render(<AuthEntry mode="register" />);
   const field = await askForCode();
   fireEvent.change(field, { target: { value: '482 913' } });
-  await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/sketch'));
+  await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/today'));
   expect(auth.verifyOtp).toHaveBeenCalledTimes(1);
   expect(auth.verifyOtp).toHaveBeenCalledWith({ email: 'ola@example.com', token: '482913', type: 'email' });
 });

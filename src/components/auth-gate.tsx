@@ -24,7 +24,6 @@ const PUBLIC_PREFIXES = [
   '/showcase',
   '/contests/',
   '/today',
-  '/sketch',
   '/portfolio',
 ];
 

@@ -293,9 +293,9 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
                 </Link>
               </p>
             )}
-            {/* Someone who came from the sketch pad has already tried it. */}
-            {!next.startsWith('/sketch') && (
-              <Link href="/sketch" className={TEXT_BUTTON}>
+            {/* Someone who came from the daily exercise has already tried it. */}
+            {!next.startsWith('/today') && (
+              <Link href="/today" className={TEXT_BUTTON}>
                 {t('landing.tryAsGuest')}
               </Link>
             )}

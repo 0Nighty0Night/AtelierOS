@@ -17,7 +17,6 @@ import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { PwaPrompts } from '@/components/pwa-prompts';
 import { AnnouncementBar } from '@/components/announcement-bar';
-import { GuestSketchReminder } from '@/components/guest-sketch-reminder';
 import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { AiFreeNote } from '@/components/community/ai-free-note';
 import { I18nProvider } from '@/lib/i18n/context';
@@ -326,7 +325,6 @@ export default async function RootLayout({
                   */}
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AnnouncementBar />
-                    <GuestSketchReminder />
                     <AuthGate>{children}</AuthGate>
                     <SeasonStamp />
                     <AiFreeNote />

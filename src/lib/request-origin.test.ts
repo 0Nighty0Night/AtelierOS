@@ -4,7 +4,7 @@ import { afterOnboarding, onboardingUrl } from './workspace';
 
 describe('safeNext', () => {
   it('keeps same-site paths with their query', () => {
-    expect(safeNext('/sketch?topic=hands#top')).toBe('/sketch?topic=hands#top');
+    expect(safeNext('/today?topic=hands#top')).toBe('/today?topic=hands#top');
   });
 
   it.each([null, '', 'sketch', 'https://evil.example', '//evil.example', '/\\evil.example', '/\t/evil.example', '/\n/evil.example'])(

@@ -38,16 +38,10 @@ export function LandingHero() {
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Link
-            href="/sketch"
+            href="/today"
             className="inline-flex items-center gap-3 rounded-full bg-ink px-5 py-3.5 text-sm font-medium text-canvas transition-opacity hover:opacity-85"
           >
-            {t('sketch.now')} <ArrowRight size={16} aria-hidden />
-          </Link>
-          <Link
-            href="/today"
-            className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
-          >
-            {t('landing.tryToday')}
+            {t('landing.tryToday')} <ArrowRight size={16} aria-hidden />
           </Link>
           <Link
             href="/showcase"
@@ -56,7 +50,7 @@ export function LandingHero() {
             {t('landing.browseShowcase')}
           </Link>
         </div>
-        <p className="mt-3 text-xs text-ink/75">{t('sketch.nowHint')} · {t('lph.free')}</p>
+        <p className="mt-3 text-xs text-ink/75">{t('landing.noAccountNeeded')} {t('lph.free')}</p>
       </div>
       <figure className="mx-auto w-full max-w-72 md:mx-0 md:max-w-[26rem] md:justify-self-end md:col-start-2 md:row-span-2 md:row-start-1">
         {/* Public domain: https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh,_Self-portrait,_1887_(Google_Arts_%26_Culture).jpg */}
