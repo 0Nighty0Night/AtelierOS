@@ -104,6 +104,14 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
                 {p.twist}
               </p>
             </div>
+            {day === today && (
+              <Link
+                href="/sketch"
+                className="mr-5 mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm text-canvas hover:opacity-85"
+              >
+                {t('sketch.here')} <ArrowRight size={16} aria-hidden />
+              </Link>
+            )}
             <button
               type="button"
               onClick={share}

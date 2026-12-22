@@ -19,6 +19,32 @@ export function LandingHero() {
           <em className="block text-accent">{t('lph.next')}</em>
         </h1>
       </div>
+      <div className="md:self-start">
+        <p className="max-w-[38ch] text-base leading-relaxed text-pretty text-ink/85 lg:text-lg">
+          {t('lph.intro')}
+        </p>
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+          <Link
+            href="/sketch"
+            className="inline-flex items-center gap-3 rounded-full bg-ink px-5 py-3.5 text-sm font-medium text-canvas transition-opacity hover:opacity-85"
+          >
+            {t('sketch.now')} <ArrowRight size={16} aria-hidden />
+          </Link>
+          <Link
+            href="/register"
+            className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
+          >
+            {t('landing.start')}
+          </Link>
+          <Link
+            href="/login"
+            className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
+          >
+            {t('landing.login')}
+          </Link>
+        </div>
+        <p className="mt-3 text-xs text-ink/75">{t('sketch.nowHint')} · {t('lph.free')}</p>
+      </div>
       <figure className="mx-auto w-full max-w-72 md:mx-0 md:max-w-[26rem] md:justify-self-end md:col-start-2 md:row-span-2 md:row-start-1">
         {/* Public domain: https://commons.wikimedia.org/wiki/File:Vincent_van_Gogh,_Self-portrait,_1887_(Google_Arts_%26_Culture).jpg */}
         <Image
@@ -46,26 +72,6 @@ export function LandingHero() {
           </svg>
         </figcaption>
       </figure>
-      <div className="md:self-start">
-        <p className="max-w-[38ch] text-base leading-relaxed text-pretty text-ink/85 lg:text-lg">
-          {t('lph.intro')}
-        </p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <Link
-            href="/register"
-            className="inline-flex items-center gap-3 rounded-full bg-ink px-5 py-3.5 text-sm font-medium text-canvas transition-opacity hover:opacity-85"
-          >
-            {t('landing.start')} <ArrowRight size={16} aria-hidden />
-          </Link>
-          <Link
-            href="/login"
-            className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
-          >
-            {t('landing.login')}
-          </Link>
-        </div>
-        <p className="mt-3 text-xs text-ink/75">{t('lph.free')}</p>
-      </div>
     </section>
   );
 }

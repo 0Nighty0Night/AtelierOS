@@ -23,3 +23,12 @@ export function isLanguage(value: unknown): value is Language {
     typeof value === 'string' && (LANGUAGES as readonly string[]).includes(value)
   );
 }
+
+/**
+ * Language for a visitor who has not picked one yet: Polish when it is the
+ * browser's first choice, otherwise the default.
+ */
+export function preferredLanguage(acceptLanguage: string | null): Language {
+  const first = acceptLanguage?.split(/[,;]/)[0]?.trim().toLowerCase();
+  return first === 'pl' || first?.startsWith('pl-') ? 'pl' : DEFAULT_LANGUAGE;
+}
