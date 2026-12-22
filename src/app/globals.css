@@ -1072,133 +1072,68 @@ a.card-atelier {
   }
 }
 
-/* === Kinowe włączenie / wyłączenie dnia (DayCinema) ====================== */
-.cine-bg {
+/* Full-viewport mentor sequence. The type stays sharp above the capped canvas. */
+.cine {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--c-ink);
+  background: var(--c-canvas);
+  animation: cineScene ease both;
+}
+.cine canvas, .cine::after {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(ellipse at 50% 50%, transparent 35%, color-mix(in srgb, var(--c-ink) 22%, transparent) 100%),
-    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--c-primary) 14%, transparent), transparent 55%),
-    var(--c-canvas);
+  width: 100%;
+  height: 100%;
+  z-index: -2;
 }
-/* Czarne pasy kina wsuwają się od krawędzi i wysuwają pod koniec. */
-.cine-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 9vh;
-  background: var(--c-ink);
-  transform: scaleY(0);
+.cine::after {
+  content: '';
+  z-index: -1;
+  background: radial-gradient(ellipse at center, transparent 40%, color-mix(in srgb, var(--c-canvas) 66%, transparent));
 }
-.cine-bar-top { top: 0; transform-origin: top; }
-.cine-bar-bottom { bottom: 0; transform-origin: bottom; }
-.cine-on .cine-bar { animation: cineBars 2.7s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-.cine-off .cine-bar { animation: cineBars 2s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-@keyframes cineBars {
-  0% { transform: scaleY(0); }
-  25% { transform: scaleY(1); }
-  75% { transform: scaleY(1); }
-  100% { transform: scaleY(0); }
+.cine-title {
+  text-align: center;
+  text-shadow: 0 1px 14px var(--c-canvas);
+  animation: cineFocus 1.25s .36s cubic-bezier(.15,.64,.27,1) both;
 }
-
-/* Poświata: rozkwita (on) albo zapada się do punktu (off). */
-.cine-bloom {
-  position: absolute;
-  width: min(80vmin, 640px);
-  height: min(80vmin, 640px);
-  border-radius: 9999px;
-  background: radial-gradient(circle, color-mix(in srgb, var(--c-accent) 55%, transparent) 0%, color-mix(in srgb, var(--c-primary) 22%, transparent) 35%, transparent 68%);
-  opacity: 0;
+.cine-word { font-size: min(13vw, 11vh, 6rem); letter-spacing: -.045em; line-height: 1.04; }
+.cine-sub {
+  margin-top: min(1.6vh, 1rem);
+  font-size: clamp(.58rem, 2.45vw, .78rem);
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  animation: cineCaption .82s .91s ease both;
 }
-.cine-on .cine-bloom { animation: cineBloomOn 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards; }
-.cine-off .cine-bloom { animation: cineBloomOff 1.8s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-@keyframes cineBloomOn {
-  0% { transform: scale(0.05); opacity: 0; }
-  35% { opacity: 1; }
-  100% { transform: scale(1); opacity: 0.55; }
+html[data-style="japan"] .cine-title {
+  background: radial-gradient(ellipse closest-side, color-mix(in srgb,var(--c-canvas) 86%,transparent), transparent);
+  padding: 3vh 8vw;
 }
-@keyframes cineBloomOff {
-  0% { transform: scale(1); opacity: 0.55; }
-  70% { opacity: 0.9; }
-  100% { transform: scale(0.02); opacity: 0; }
+html[data-style="japan"] .cine-word { letter-spacing: .055em; font-size: min(12vw, 9vh, 5rem); }
+html[data-style="cyber"] .cine-word {
+  font-family: var(--font-geist-mono, monospace);
+  text-transform: uppercase;
+  font-size: min(9vw, 8vh, 4.5rem);
+  letter-spacing: .07em;
 }
-
-/* Cienkie pierścienie: od środka na zewnątrz (on) i do środka (off). */
-.cine-ring {
-  position: absolute;
-  width: min(60vmin, 460px);
-  height: min(60vmin, 460px);
-  border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--c-primary) 55%, transparent);
-  opacity: 0;
+html[data-style="cyber"] .cine-on .cine-title { animation: cineDecrypt .78s .39s steps(14) both; }
+.cine-off .cine-title { animation: cineFocus 1s .92s ease-in reverse both; }
+.cine-off .cine-sub { animation: cineCaption .56s .73s ease-in reverse both; }
+@keyframes cineScene { 0%, 100% { opacity: 0; } 11%, 79% { opacity: 1; } }
+@keyframes cineFocus {
+  from { opacity: 0; transform: scale(1.36); filter: blur(9px); }
+  to { opacity: 1; transform: scale(1); filter: blur(0); }
 }
-.cine-on .cine-ring { animation: cineRingOut 2.2s cubic-bezier(0.22, 1, 0.36, 1) 0.4s forwards; }
-.cine-off .cine-ring { animation: cineRingIn 1.6s cubic-bezier(0.65, 0, 0.35, 1) forwards; }
-@keyframes cineRingOut {
-  0% { transform: scale(0.15); opacity: 0; }
-  25% { opacity: 0.8; }
-  100% { transform: scale(2.2); opacity: 0; }
-}
-@keyframes cineRingIn {
-  0% { transform: scale(2.2); opacity: 0; }
-  30% { opacity: 0.8; }
-  100% { transform: scale(0.1); opacity: 0; }
-}
-
-/* Anamorficzna flara: pozioma kreska światła przez środek kadru. */
-.cine-flare {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--c-accent) 30%, #fff 50%, var(--c-accent) 70%, transparent);
-  box-shadow: 0 0 24px 4px color-mix(in srgb, var(--c-accent) 60%, transparent);
-  transform: scaleX(0);
-  opacity: 0;
-}
-.cine-on .cine-flare { animation: cineFlareOn 2s cubic-bezier(0.65, 0, 0.35, 1) 0.5s forwards; }
-.cine-off .cine-flare { animation: cineFlareOff 1.5s cubic-bezier(0.65, 0, 0.35, 1) 0.2s forwards; }
-@keyframes cineFlareOn {
-  0% { transform: scaleX(0); opacity: 0; }
-  30% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1.05); opacity: 0; }
-}
-@keyframes cineFlareOff {
-  0% { transform: scaleX(1.05); opacity: 0; }
-  30% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(0); opacity: 0; }
-}
-
-/* Napis: rozstaw liter zbiega się i wyostrza (on); rozchodzi i rozmywa (off). */
-.cine-word {
-  color: var(--c-ink);
-  letter-spacing: 0.5em;
-  filter: blur(14px);
-  opacity: 0;
-  text-shadow: 0 0 40px color-mix(in srgb, var(--c-primary) 50%, transparent);
-}
-.cine-on .cine-word { animation: cineWordOn 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.9s forwards; }
-.cine-off .cine-word { animation: cineWordOff 1.3s cubic-bezier(0.65, 0, 0.35, 1) 0.1s forwards; }
-@keyframes cineWordOn {
-  0% { letter-spacing: 0.5em; filter: blur(14px); opacity: 0; }
-  100% { letter-spacing: 0.02em; filter: blur(0); opacity: 1; }
-}
-@keyframes cineWordOff {
-  0% { letter-spacing: 0.02em; filter: blur(0); opacity: 1; }
-  100% { letter-spacing: 0.5em; filter: blur(14px); opacity: 0; }
-}
-.cine-sub { color: var(--c-ink-muted); opacity: 0; }
-.cine-on .cine-sub { animation: atelierFadeUp 1.1s ease-out 1.6s forwards; }
-.cine-off .cine-sub { animation: cineSubOff 0.9s ease-in 0.1s forwards; }
-@keyframes cineSubOff {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(10px); }
-}
-
+@keyframes cineCaption { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@keyframes cineDecrypt { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .cine-bar, .cine-bloom, .cine-ring, .cine-flare { display: none; }
-  .cine-word { animation: none !important; filter: none; opacity: 1; letter-spacing: 0.02em; }
-  .cine-sub { animation: none !important; opacity: 1; }
+  .cine, .cine * { animation: none !important; }
+  .cine canvas { display: none; }
 }
 
 /* ---- Landing (przed zalogowaniem) ---- */
