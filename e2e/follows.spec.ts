@@ -57,6 +57,8 @@ const UNFOLLOW = /^(Przestań obserwować|Unfollow)$/;
 const ANY_FOLLOW_STATE = /^(Obserwuj|Przestań obserwować|Follow|Unfollow)$/;
 const FOLLOWING_TAB = /^(Tylko obserwowani|Only followed)$/;
 const LOGIN_SUBMIT = /^(Zaloguj się|Sign in)$/;
+// The code form is the default, the password form is one click away.
+const USE_PASSWORD = /^(Wolę hasło|Use a password instead)$/;
 
 test.describe('follows (backlog #11)', () => {
   test.skip(
@@ -123,6 +125,7 @@ test.describe('follows (backlog #11)', () => {
 
 async function signIn(page: Page, email: string, password: string) {
   await page.goto('/login');
+  await page.getByRole('button', { name: USE_PASSWORD }).click();
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password);
   await page.getByRole('button', { name: LOGIN_SUBMIT }).click();

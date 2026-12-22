@@ -6,7 +6,7 @@ import { Check, Sparkles, Users } from 'lucide-react';
 import { useSession } from '@/components/session-provider';
 import { Ornament } from '@/components/atoms/ornament';
 import { useI18n } from '@/lib/i18n/context';
-import { GUIDE_PATH, type WorkspaceMode } from '@/lib/workspace';
+import { afterOnboarding, type WorkspaceMode } from '@/lib/workspace';
 
 const OPTIONS = [
   { mode: 'mentor', Icon: Sparkles },
@@ -30,6 +30,8 @@ export function ChooseAtelier() {
     if (!choice) return;
     setSaving(true);
     setError(null);
+    // Read before the save: AuthGate also navigates once the choice is stored.
+    const target = afterOnboarding(window.location.search);
     try {
       const res = await fetch('/api/onboarding/workspace', {
         method: 'POST',
@@ -39,7 +41,7 @@ export function ChooseAtelier() {
       // 409 = wybrane wcześniej (np. w drugiej karcie) — po prostu odświeżamy.
       if (!res.ok && res.status !== 409) throw new Error();
       await refreshModeration();
-      router.replace(GUIDE_PATH);
+      router.replace(target);
     } catch {
       setError(t('workspace.error'));
       setSaving(false);

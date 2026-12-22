@@ -85,7 +85,7 @@ export default function ShowcasePage() {
         <h2 className="font-serif text-2xl text-ink">{t('showcase.ctaTitle')}</h2>
         <p className="text-sm leading-relaxed text-ink-muted">{t('showcase.ctaBody')}</p>
         <Link
-          href={user ? '/community' : '/register'}
+          href={user ? '/community' : '/register?next=/community'}
           className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-2.5 text-sm font-medium text-white transition hover:opacity-90"
         >
           {user ? t('showcase.ctaMember') : t('showcase.ctaJoin')}

@@ -56,27 +56,23 @@ Create `.env.local` in the project root:
 
 ## Auth emails
 
-Supabase Auth owns the accounts, but it does **not** send any mail. Its built-in sender is capped (3 messages a day on the free plan) and cannot be branded, so both the confirmation and the password-reset link go through our own SMTP.
+Supabase Auth owns the accounts, but it does **not** send any mail. Its built-in sender is capped (3 messages a day on the free plan) and cannot be branded, so both the sign-in code and the password-reset link go through our own SMTP.
 
-Three public endpoints in `src/app/api/auth/`, all `runtime = 'nodejs'` (nodemailer does not run on edge):
+Two public endpoints in `src/app/api/auth/`, both `runtime = 'nodejs'` (nodemailer does not run on edge):
 
 | Endpoint | Purpose | Bucket |
 |---|---|---|
-| `POST /api/auth/register` | create the account + send the confirmation mail | 5 / 10 min per IP |
-| `POST /api/auth/resend-confirmation` | send the confirmation mail again | 3 / 10 min per IP |
+| `POST /api/auth/email-code` | send a one-time code that signs in or signs up | 5 / 10 min per IP, 3 / 10 min and 15 / day per address |
 | `POST /api/auth/forgot-password` | send the password-reset mail | 3 / 10 min per IP |
 
-Registration flow:
+Sign-in and sign-up by code (`/login` and `/register` render the same `AuthEntry`):
 
-1. `/register` posts to `/api/auth/register`.
-2. The handler calls `admin.auth.admin.generateLink({ type: 'signup', … })`. This creates the unconfirmed account and returns a `hashed_token`, but sends nothing.
-3. `src/lib/mail.ts` sends `${origin}/auth/callback?token_hash=…&type=signup&next=/stats`.
-4. `/auth/callback` runs `verifyOtp({ type: 'signup', token_hash })` and redirects to `/stats`.
+1. The page posts the address to `/api/auth/email-code`.
+2. The handler calls `admin.auth.admin.generateLink({ type: 'magiclink', email })`. It returns `email_otp` and sends nothing. For an unknown address it creates an unconfirmed account with a random password.
+3. `src/lib/mail.ts` sends the code. There is no link: link scanners would use the token up, and a link leaves in-app browsers.
+4. The page runs `verifyOtp({ type: 'email', email, token })`, which confirms the address and starts the session, then opens `?next=` (checked by `safeNext`).
 
-Resend flow (`/register`, after a successful submit):
-
-- Same `generateLink` call, but the endpoint **never deletes the account** on failure — it may have existed long before the request.
-- For a confirmed or unknown address `generateLink` errors; the handler answers `200 {ok:true}` anyway. The endpoint is therefore useless for account enumeration.
+The answer is the same for known and unknown addresses. Password sign-in stays available on `/login`; a code-only account sets its first password through `/forgot-password`.
 
 Password reset flow:
 
@@ -95,9 +91,7 @@ Things worth knowing:
 - **"Confirm email" must stay enabled** (Supabase → Authentication → Emails). That is what stops unconfirmed accounts from signing in — there is no extra flag in `profiles`.
 - The origin is rebuilt from `x-forwarded-host` / `x-forwarded-proto` (`src/lib/request-origin.ts`) instead of `request.url`, so links work behind a proxy, a tunnel, or a LAN address.
 - We build links from `hashed_token`, not `properties.action_link` — the latter bounces through `/auth/v1/verify`, comes back with `?code=`, and would fail `exchangeCodeForSession` when opened in a different browser.
-- `POST /api/auth/register` deletes the freshly created account if the mail cannot be sent, so the same address can be retried.
 - Rate limiting lives in `src/lib/rate-limit.ts` — in memory, per instance. It is a safety brake, not a security boundary; use Vercel Firewall or a shared store if you need real limits.
-- The Gemini key typed at registration lives in `sessionStorage` and only survives if the link is opened in the same tab; otherwise it is added later in `/settings`.
 - Link lifetime is controlled by Supabase → Authentication → Email OTP Expiration (default 1 hour). The mail templates say "one-time link" rather than promising a duration.
 
 Local development — Mailpit, nothing leaves the machine:
@@ -146,7 +140,7 @@ Administrative scripts (separate from migrations):
 
     src/app/                 routes (stats, community, chat, gallery, profile, settings, admin,
                              login, register, forgot-password, reset-password)
-    src/app/api/             route handlers: auth/register, auth/resend-confirmation,
+    src/app/api/             route handlers: auth/email-code,
                              auth/forgot-password, chat, posts, users/search, users/[id],
                              profile/gemini-key, friends, messages, notifications, thoughts
     src/components/          nav, stat-bar, review-card, gallery-picker, post-card,

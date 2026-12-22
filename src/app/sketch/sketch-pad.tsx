@@ -281,7 +281,7 @@ export function SketchPad() {
           </button>
         )}
         {!loading && !user && hasWork && (
-          <Link href="/register" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm text-canvas">
+          <Link href="/register?next=/sketch" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm text-canvas">
             {t('sketch.keep')} <ArrowRight size={16} aria-hidden />
           </Link>
         )}

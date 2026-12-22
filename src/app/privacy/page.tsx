@@ -57,7 +57,7 @@ const PRIVACY: Record<Language, PageContent> = {
         p: 'Dane mogą być przetwarzane przez następujących podmioty przetwarzające:',
         ul: [
           'Supabase Inc. — hosting bazy danych i uwierzytelnianie.',
-          'Brevo (Sendinblue) — wysyłka maili transakcyjnych (potwierdzenie konta, reset hasła).',
+          'Brevo (Sendinblue) — wysyłka maili transakcyjnych (kod logowania, reset hasła).',
           'Google LLC — API Gemini, tylko gdy podasz własny klucz.',
           'Groq Inc. — API Groq, tylko gdy wybierzesz ten silnik i podasz własny klucz.',
         ],
@@ -132,7 +132,7 @@ const PRIVACY: Record<Language, PageContent> = {
         p: 'Your data may be processed by the following processors:',
         ul: [
           'Supabase Inc. — database hosting and authentication.',
-          'Brevo (Sendinblue) — transactional email (account confirmation, password reset).',
+          'Brevo (Sendinblue) — transactional email (sign-in code, password reset).',
           'Google LLC — Gemini API, only if you provide your own key.',
           'Groq Inc. — Groq API, only if you choose that engine and provide your own key.',
         ],

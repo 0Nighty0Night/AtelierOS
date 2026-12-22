@@ -216,7 +216,7 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
           {t(user ? 'today.bodyMember' : 'today.guest')}
         </p>
         <Link
-          href={user ? '/practice' : '/register'}
+          href={user ? '/practice' : '/register?next=/practice'}
           className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm text-canvas"
         >
           {t(user ? 'today.ctaMember' : 'today.ctaGuest')}

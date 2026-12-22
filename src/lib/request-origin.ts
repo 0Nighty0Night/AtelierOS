@@ -42,15 +42,17 @@ function configuredOrigin(): string | null {
   }
 }
 
-/** Only allow same-site paths, never absolute URLs (prevents open redirects). */
-export function safeNext(value: string | null): string {
-  if (
-    !value ||
-    !value.startsWith('/') ||
-    value.startsWith('//') ||
-    value.startsWith('/\\')
-  ) {
-    return '/stats';
+/**
+ * Only allow same-site paths, never absolute URLs (prevents open redirects).
+ * Resolved the way a browser does it, because browsers read `/\\host` and
+ * `/<tab>/host` as another site.
+ */
+export function safeNext(value: string | null, fallback = '/stats'): string {
+  if (!value?.startsWith('/')) return fallback;
+  const base = 'http://same-site.invalid';
+  try {
+    return new URL(value, base).origin === base ? value : fallback;
+  } catch {
+    return fallback;
   }
-  return value;
 }

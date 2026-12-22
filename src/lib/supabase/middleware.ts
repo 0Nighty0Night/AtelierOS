@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { safeNext } from '@/lib/request-origin';
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -13,8 +14,8 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
  *     ZANIM request trafi do RSC / route handlera. Bez tego wygasłe
  *     access tokeny powodowałyby 401 na chronionych API i migotanie UI
  *     przy każdej nawigacji.
- *  2. Zalogowanego użytkownika na `/login` i `/register` odesłać na `/stats`
- *     — nie ma sensu pokazywać formularza osobie, która już ma sesję.
+ *  2. Zalogowanego użytkownika na `/login` i `/register` odesłać tam, dokąd
+ *     szedł (`?next=`), a bez tego na `/stats` — nie ma sensu pokazywać formularza osobie, która już ma sesję.
  *
  * ŚWIADOMIE NIE blokujemy tu niezalogowanych na trasach chronionych.
  * Ten redirect robi `AuthGate` z `layout.tsx` — middleware nie ma
@@ -70,15 +71,11 @@ export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isAuthPage = pathname === '/login' || pathname === '/register';
 
-  // Zalogowany na /login lub /register → do aplikacji. Czyścimy query
-  // string (`?error=…` z formularza logowania nie ma sensu na /stats)
-  // i hash — żeby redirect nie ciągnął śmieci z poprzedniej strony.
+  // Zalogowany na /login lub /register → do aplikacji. Reszta query stringa
+  // (`?error=…` z formularza logowania) nie ma tam sensu.
   if (user && isAuthPage) {
-    const target = request.nextUrl.clone();
-    target.pathname = '/stats';
-    target.search = '';
-    target.hash = '';
-    return NextResponse.redirect(target);
+    const next = safeNext(request.nextUrl.searchParams.get('next'));
+    return NextResponse.redirect(new URL(next, request.nextUrl));
   }
 
   return response;

@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
-import { workspaceRedirect } from '@/lib/workspace';
+import { afterOnboarding, GUIDE_PATH, ONBOARDING_ATELIER_PATH, onboardingUrl, workspaceRedirect } from '@/lib/workspace';
 
 // UWAGA: ta lista MUSI być zsynchronizowana z `isPublic` w
 // src/lib/supabase/middleware.ts. Jeśli dodajesz tu nową ścieżkę, dodaj
@@ -51,7 +51,7 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
     if (loading) return;
     if (isPublic) return;
     if (user) return;
-    const next = pathname ?? '/';
+    const next = window.location.pathname + window.location.search;
     router.replace(`/login?next=${encodeURIComponent(next)}`);
   }, [user, loading, isPublic, pathname, router]);
 
@@ -62,7 +62,11 @@ export function AuthGate({ children }: { children: React.ReactNode }) {
       ? workspaceRedirect(pathname, workspaceMode)
       : null;
   useEffect(() => {
-    if (redirectTo) router.replace(redirectTo);
+    if (!redirectTo) return;
+    const { pathname: path, search } = window.location;
+    if (redirectTo === ONBOARDING_ATELIER_PATH) router.replace(onboardingUrl(path + search));
+    else if (redirectTo === GUIDE_PATH) router.replace(afterOnboarding(search));
+    else router.replace(redirectTo);
   }, [redirectTo, router]);
 
   if (isPublic) return <>{children}</>;

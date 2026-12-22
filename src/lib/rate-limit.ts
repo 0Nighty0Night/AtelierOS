@@ -52,10 +52,10 @@ interface RateLimitsMap {
   accountExport: RateLimitRule;
   /** `POST /api/settings/delete-account` — usunięcie konta. */
   accountDelete: RateLimitRule;
-  /** `POST /api/auth/register` — keyed per IP. */
-  authRegister: RateLimitRule;
-  /** `POST /api/auth/resend-confirmation` — keyed per IP. */
-  authResend: RateLimitRule;
+  /** `POST /api/auth/email-code` — keyed per IP. */
+  authCode: RateLimitRule;
+  /** `POST /api/auth/email-code` — keyed per e-mail address. */
+  authCodeAddress: RateLimitRule;
   /** `POST /api/auth/forgot-password` — keyed per IP. */
   authForgot: RateLimitRule;
 }
@@ -118,10 +118,10 @@ export const RATE_LIMITS: RateLimitsMap = {
   accountDelete: { policies: [{ windowMs: HOUR, max: 5 }] },
   /** Zgłoszenia treści — jedno na post na osobę, więc 20/h to dużo. */
   reports: { policies: [{ windowMs: HOUR, max: 20 }] },
-  /** Account creation sends mail — the most expensive public action. */
-  authRegister: { policies: [{ windowMs: AUTH_WINDOW, max: 5 }] },
-  /** Resending a confirmation mail; one is normally enough. */
-  authResend: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }] },
+  /** Sends mail and may create an account — the most expensive public action. */
+  authCode: { policies: [{ windowMs: AUTH_WINDOW, max: 5 }] },
+  /** Stops one inbox from being flooded from many IPs. */
+  authCodeAddress: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }, { windowMs: DAY, max: 15 }] },
   /** Password-reset mail; same reasoning as resend. */
   authForgot: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }] },
 };

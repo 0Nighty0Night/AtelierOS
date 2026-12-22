@@ -3,6 +3,8 @@
  * Czysta logika współdzielona przez AuthGate, nawigację i API.
  */
 
+import { safeNext } from '@/lib/request-origin';
+
 export type WorkspaceMode = 'mentor' | 'community';
 
 export const WORKSPACE_MODES: readonly WorkspaceMode[] = ['mentor', 'community'];
@@ -52,6 +54,16 @@ export function workspaceRedirect(
   if (onOnboarding) return GUIDE_PATH;
   const other: WorkspaceMode = mode === 'mentor' ? 'community' : 'mentor';
   return ONLY_IN[other].some((p) => under(pathname, p)) ? workspaceHome(mode) : null;
+}
+
+/** Onboarding URL that remembers where the new user was going. `/stats` is only the sign-in default. */
+export function onboardingUrl(from: string): string {
+  return from === '/stats' ? ONBOARDING_ATELIER_PATH : `${ONBOARDING_ATELIER_PATH}?next=${encodeURIComponent(from)}`;
+}
+
+/** Where to go after choosing an atelier: the remembered page, otherwise the guide. */
+export function afterOnboarding(search: string): string {
+  return safeNext(new URLSearchParams(search).get('next'), GUIDE_PATH);
 }
 
 /** Czy pozycja nawigacji jest widoczna w danym wariancie. */

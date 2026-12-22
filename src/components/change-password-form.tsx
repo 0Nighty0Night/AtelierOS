@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { KeyRound } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
 import { useI18n } from '@/lib/i18n/context';
@@ -113,6 +114,11 @@ export function ChangePasswordForm() {
           />
         </div>
       </label>
+
+      {/* Accounts created with an e-mail code have no password yet; the reset mail sets the first one. */}
+      <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-2">
+        {t('settings.noPassword')}
+      </Link>
 
       <label className="block space-y-2">
         <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted">

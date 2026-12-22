@@ -30,7 +30,7 @@ test('a guest can draw, keeps the drawing locally, and can undo it', () => {
   expect(screen.queryByText('sketch.keep')).toBeNull();
   draw();
   expect(loadGuestSketch()?.dataUrl).toBe('data:image/jpeg;base64,AA');
-  expect(screen.getByRole('link', { name: /sketch.keep/ })).toHaveAttribute('href', '/register');
+  expect(screen.getByRole('link', { name: /sketch.keep/ })).toHaveAttribute('href', '/register?next=/sketch');
   fireEvent.click(screen.getByLabelText('sketch.undo'));
   expect(loadGuestSketch()).toBeNull();
 });
