@@ -7,6 +7,7 @@ import { LogIn, LogOut, ShieldCheck } from 'lucide-react';
 import { StatusBadge } from '@/components/status-badge';
 import { SocialHub } from '@/components/social-hub';
 import { FriendsRail } from '@/components/friends-rail';
+import { RailSpace } from '@/components/rail-space';
 import { useSession } from '@/components/session-provider';
 import { useI18n } from '@/lib/i18n/context';
 import {
@@ -33,7 +34,7 @@ const VERSION = '1.0v';
  * `xl:px-72` MUSI zostać, bo po prawej nadal stoi `FriendsRail`,
  * a po lewej `StudioRail` — oba `fixed`, po ~16rem (+ 0.75rem od krawędzi).
  */
-export function Nav() {
+export function Nav({ signedIn }: { signedIn: boolean }) {
   const path = usePathname();
   const { user, signOut, isAdmin, workspaceMode } = useSession();
   const { t } = useI18n();
@@ -85,7 +86,7 @@ export function Nav() {
               się względem OSI STRONY, a nie względem obszaru
               „viewport − panele boczne”. Musi być identyczna jak w <main>
               (layout.tsx), inaczej logo rozjedzie się z treścią. */}
-          <div className="w-full xl:px-72">
+          <RailSpace signedIn={signedIn}>
             {/*
               Układ headera na telefonie (jeden rząd, bez zawijania):
                 • logo — `text-xl`, bez wersji `(1.0v)` (ta od `lg`),
@@ -179,7 +180,7 @@ export function Nav() {
                 )}
               </div>
             </div>
-          </div>
+          </RailSpace>
         </div>
       </header>
 

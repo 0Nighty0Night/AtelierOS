@@ -948,7 +948,6 @@ const en = {
   'auth.passwordMin': 'min. 8 characters',
   'auth.passwordMismatch': 'Passwords do not match.',
   'auth.passwordTooShort': 'Password must be at least 8 characters.',
-  'auth.noAccount': "Don't have an account?",
   'auth.haveAccount': 'Already have an account?',
   'auth.emailInvalid': 'Invalid email address.',
   'auth.emailSendFailed':

@@ -941,7 +941,6 @@ export const plDictionary: Dictionary = {
   'auth.passwordMin': 'min. 8 znaków',
   'auth.passwordMismatch': 'Hasła nie są takie same.',
   'auth.passwordTooShort': 'Hasło musi mieć co najmniej 8 znaków.',
-  'auth.noAccount': 'Nie masz konta?',
   'auth.haveAccount': 'Masz już konto?',
   'auth.emailInvalid': 'Nieprawidłowy adres e-mail.',
   'auth.emailSendFailed':

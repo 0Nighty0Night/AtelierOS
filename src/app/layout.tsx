@@ -3,6 +3,7 @@ import { Space_Grotesk, Zen_Maru_Gothic, Cormorant_Garamond, Geist, Geist_Mono }
 import './globals.css';
 import './ui-styles.css';
 import { Nav } from '@/components/nav';
+import { RailSpace } from '@/components/rail-space';
 import { StudioRail } from '@/components/studio-rail';
 import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { NavProgress } from '@/components/nav-progress';
@@ -208,6 +209,8 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const language = await getServerLanguage();
+  // Supabase session cookie, possibly split into parts. Only a layout hint, never an access check.
+  const signedIn = (await cookies()).getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
 
   return (
     <html lang={language} suppressHydrationWarning>
@@ -273,7 +276,7 @@ export default async function RootLayout({
                   potrzeba przygaszania, wystarczy przywrócić tu
                   `<StatusDim />` i import.
                 */}
-                <Nav />
+                <Nav signedIn={signedIn} />
                 {/*
                   Lewy panel „Pracownia" — GŁÓWNE centrum nawigacji w aplikacji
                   (dolny dok `<nav>` został usunięty). Desktop: stały pasek
@@ -300,14 +303,14 @@ export default async function RootLayout({
                     przy dodawaniu / odejmowaniu paneli. Symetria zostaje
                     zachowana.
 
-                    Identyczna rezerwacja (`xl:px-72`) musi siedzieć na:
+                    Rezerwację robi `RailSpace` (gość nie ma paneli, więc jej nie ma) na:
                       • <main>             — tutaj,
                       • górnym <header>    — patrz components/nav.tsx.
                     To DWIE warstwy — dolne `<nav>` zostało zlikwidowane,
                     więc trzeci punkt rezerwacji (dawniej w components/
                     nav.tsx na dolnym pasku) już nie istnieje. Dzięki temu
                     obie warstwy mają jedną wspólną oś z treścią. */}
-                <div className="w-full xl:px-72">
+                <RailSpace signedIn={signedIn}>
                   {/*
                     `safe-area-main` (globals.css) zastępuje dawne
                     `pt-20 pb-32 px-4 sm:px-6` — liczy te same odległości,
@@ -328,7 +331,7 @@ export default async function RootLayout({
                     <SeasonStamp />
                     <AiFreeNote />
                   </main>
-                </div>
+                </RailSpace>
               </StatusProvider>
             </ThemeProvider>
             {/* Po zalogowaniu: zachęta do instalacji PWA, w PWA: prośba o powiadomienia. */}

@@ -141,8 +141,7 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
     else void sendCode();
   }
 
-  const other = mode === 'login' ? 'register' : 'login';
-  const otherHref = params.get('next') ? `/${other}?next=${encodeURIComponent(next)}` : `/${other}`;
+  const loginHref = params.get('next') ? `/login?next=${encodeURIComponent(next)}` : '/login';
   const error = (
     <p role="alert" className="text-sm text-accent empty:hidden">
       {errorKey && t(errorKey)}
@@ -150,7 +149,7 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
   );
 
   return (
-    <div className="mx-auto max-w-md space-y-6 py-12">
+    <div className="mx-auto max-w-md space-y-6 pb-8 sm:py-12">
       <header className="space-y-2 text-center">
         <p className="font-mono text-[11px] uppercase tracking-[0.35em] text-ink-muted">Atelier OS</p>
         <h1 className="font-serif text-4xl font-medium tracking-tight text-ink">
@@ -271,34 +270,33 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
             </button>
           </form>
 
-          {mode === 'login' && (
-            <div className="flex flex-wrap justify-center gap-x-6 text-sm">
-              <button type="button" onClick={() => goTo(step === 'password' ? 'email' : 'password')} className={TEXT_BUTTON}>
-                {t(step === 'password' ? 'auth.useCode' : 'auth.usePassword')}
-              </button>
-              {step === 'password' && (
-                <Link href="/forgot-password" className={TEXT_BUTTON}>
-                  {t('auth.forgotPassword')}
+          <div className="flex flex-col items-center text-sm text-ink-muted">
+            {mode === 'login' ? (
+              <div className="flex flex-wrap justify-center gap-x-6">
+                <button type="button" onClick={() => goTo(step === 'password' ? 'email' : 'password')} className={TEXT_BUTTON}>
+                  {t(step === 'password' ? 'auth.useCode' : 'auth.usePassword')}
+                </button>
+                {step === 'password' && (
+                  <Link href="/forgot-password" className={TEXT_BUTTON}>
+                    {t('auth.forgotPassword')}
+                  </Link>
+                )}
+              </div>
+            ) : (
+              <p>
+                {t('auth.haveAccount')}{' '}
+                <Link href={loginHref} className={TEXT_BUTTON}>
+                  {t('auth.login')}
                 </Link>
-              )}
-            </div>
-          )}
-
-          {/* Someone who came from the sketch pad has already tried it. */}
-          {!next.startsWith('/sketch') && (
-            <p className="text-center text-sm">
+              </p>
+            )}
+            {/* Someone who came from the sketch pad has already tried it. */}
+            {!next.startsWith('/sketch') && (
               <Link href="/sketch" className={TEXT_BUTTON}>
                 {t('landing.tryAsGuest')}
               </Link>
-            </p>
-          )}
-
-          <p className="text-center text-sm text-ink-muted">
-            {t(mode === 'login' ? 'auth.noAccount' : 'auth.haveAccount')}{' '}
-            <Link href={otherHref} className={TEXT_BUTTON}>
-              {t(mode === 'login' ? 'auth.register' : 'auth.login')}
-            </Link>
-          </p>
+            )}
+          </div>
 
           {/* Shown on both screens and above every sign-up method, because each of them can create an account. */}
           <p className="border-t border-line pt-4 text-center text-xs leading-relaxed text-ink-muted">
