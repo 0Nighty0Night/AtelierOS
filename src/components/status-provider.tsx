@@ -18,6 +18,8 @@ import {
 import { todayYmd } from '@/lib/streak';
 import { useSession } from '@/components/session-provider';
 import { createClient } from '@/lib/supabase/client';
+import { useToday } from '@/lib/use-today';
+import { purgeOldChat } from '@/lib/chat-retention';
 
 interface StatusContextValue {
   status: MentorStatus;
@@ -32,6 +34,7 @@ const StatusContext = createContext<StatusContextValue | null>(null);
 
 export function StatusProvider({ children }: { children: React.ReactNode }) {
   const { user } = useSession();
+  const day = useToday();
   const [status, setStatusState] = useState<MentorStatus>('offline');
   const [activated, setActivated] = useState(false);
   const [hydrated, setHydrated] = useState(false);
@@ -49,7 +52,11 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
       }
     } catch {}
     setHydrated(true);
-  }, []);
+  }, [day]);
+
+  useEffect(() => {
+    if (user) void purgeOldChat(user.id);
+  }, [user?.id, day]);
 
   useEffect(() => {
     if (!user) return;
@@ -75,7 +82,7 @@ export function StatusProvider({ children }: { children: React.ReactNode }) {
           saveMentorStatus('offline');
         }
       });
-  }, [user?.id]);
+  }, [user?.id, day]);
 
   const persist = useCallback(
     (patch: {

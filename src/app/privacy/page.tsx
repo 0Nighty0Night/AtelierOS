@@ -71,6 +71,7 @@ const PRIVACY: Record<Language, LegalContent> = {
         h: 'Jak długo trzymamy dane',
         ul: [
           'Konto i treści: do ich usunięcia przez Ciebie albo usunięcia konta.',
+          'Czat z mentorem AI: do północy. Wcześniejsze wiadomości kasujemy przy pierwszym otwarciu serwisu po północy.',
           'Data urodzenia i akceptacja regulaminu: do usunięcia konta. Gdy podana data nie spełnia wymogu wieku, nie zapisujemy jej, tylko moment odmowy.',
           'Myśli: widoczne przez 24 godziny. Ostatnia zostaje w bazie do zastąpienia nową lub usunięcia konta.',
           'Decyzje moderacji i blokady: do usunięcia konta.',
@@ -174,6 +175,7 @@ const PRIVACY: Record<Language, LegalContent> = {
         h: 'How long we keep the data',
         ul: [
           'Account and content: until you delete them or delete the account.',
+          'AI mentor chat: until midnight. Earlier messages are deleted the first time you open the service after midnight.',
           'Date of birth and acceptance of the terms: until the account is deleted. If the date does not meet the age requirement, we do not store it, only the time of the refusal.',
           'Thoughts: visible for 24 hours. The last one stays in the database until you replace it or delete the account.',
           'Moderation decisions and suspensions: until the account is deleted.',

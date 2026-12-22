@@ -371,6 +371,7 @@ export const plDictionary: Dictionary = {
   'chat.resume': 'WZNÓW',
   'chat.standby': 'STANDBY',
   'chat.off': 'OFF',
+  'chat.clearsAtMidnight': 'O północy mentor się wyłącza, a ten czat jest kasowany.',
   'chat.pausedBanner':
     'Sesja wstrzymana — kliknij WZNÓW, aby kontynuować.',
   'chat.subtitle':

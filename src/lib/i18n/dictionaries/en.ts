@@ -377,6 +377,7 @@ const en = {
   'chat.resume': 'RESUME',
   'chat.standby': 'STANDBY',
   'chat.off': 'OFF',
+  'chat.clearsAtMidnight': 'At midnight the mentor switches off and this chat is deleted.',
   'chat.pausedBanner': 'Session paused — click RESUME to continue.',
   'chat.subtitle':
     'Your artistic center. Send a photo of your work — the mentor reviews it on a 1-10 scale and updates your skill bars automatically.',

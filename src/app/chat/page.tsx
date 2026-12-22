@@ -40,6 +40,8 @@ import {
 import { useI18n } from '@/lib/i18n/context';
 import type { TranslationKey } from '@/lib/i18n/dictionaries/en';
 import { isWorkType, WorkType } from '@/lib/work-type';
+import { startOfTodayIso } from '@/lib/chat-retention';
+import { useToday } from '@/lib/use-today';
 
 // The chip label doubles as the prompt, so it is sent in the UI language.
 const SUGGESTIONS: ReadonlyArray<{ key: TranslationKey }> = [
@@ -105,6 +107,7 @@ async function loadMessagesFromDb(): Promise<ChatMessage[]> {
     .from('chat_messages')
     .select('role, content, images, work_type')
     .eq('user_id', user.id)
+    .gte('created_at', startOfTodayIso())
     .order('created_at', { ascending: true });
 
   let rows: ChatRow[] | null = (primary.data as ChatRow[] | null) ?? null;
@@ -118,6 +121,7 @@ async function loadMessagesFromDb(): Promise<ChatMessage[]> {
         .from('chat_messages')
         .select('role, content, images')
         .eq('user_id', user.id)
+        .gte('created_at', startOfTodayIso())
         .order('created_at', { ascending: true });
 
       if (fallback.error) {
@@ -352,11 +356,18 @@ function ChatInner() {
     setNeedsOnboarding(false);
   }, []);
 
+  const day = useToday();
+
   useEffect(() => {
+    let cancelled = false;
+    setMessages([]);
     loadMessagesFromDb().then((msgs) => {
-      setMessages(msgs);
+      if (!cancelled) setMessages(msgs);
     });
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [day]);
 
   useEffect(() => {
     scroller.current?.scrollTo({
@@ -536,7 +547,7 @@ function ChatInner() {
 
       if (closingRef.current) return;
 
-      setMessages([...next, assistantMsg]);
+      setMessages((prev) => [...prev, assistantMsg]);
     } catch (e: unknown) {
       if (closingRef.current) return;
       const msg = e instanceof Error ? e.message : t('chat.unknownError');
@@ -619,7 +630,7 @@ function ChatInner() {
             {t('chat.subtitle')}
           </p>
           {/* AI Act, art. 50: people must know that they talk to an AI system. */}
-          <p className="max-w-xl text-xs leading-relaxed text-ink-muted">{t('chat.aiNotice')}</p>
+          <p className="max-w-xl text-xs leading-relaxed text-ink-muted">{t('chat.aiNotice')} {t('chat.clearsAtMidnight')}</p>
         </header>
 
         <div
