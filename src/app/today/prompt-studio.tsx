@@ -1,14 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Pause, Play, RotateCcw, Share2 } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/context';
 import { useSession } from '@/components/session-provider';
 import { PromptHistory } from './prompt-history';
 import { dailyPrompt, promptDate } from '@/lib/daily-prompt';
+import { promptArt } from '@/lib/prompt-art';
+import '../works.css';
 
 const DURATIONS = [5, 15, 30] as const;
+/** Ways painters look at a reference before drawing it. */
+const VIEWS = ['color', 'tones', 'grid', 'flip'] as const;
 
 const fmt = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
@@ -26,6 +30,8 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
   const [left, setLeft] = useState(DURATIONS[0] * 60);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [view, setView] = useState<(typeof VIEWS)[number]>('color');
+  const art = promptArt(day);
   const endRef = useRef(0);
 
   useEffect(() => {
@@ -69,55 +75,110 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
 
   const progress = left / (mins * 60);
   return (
-    <div className="space-y-10 pb-8 text-ink sm:space-y-14">
-      <div>
-        <nav className="flex items-center justify-between border-b border-line text-sm">
-          <Link
-            className="inline-flex items-center gap-2 py-4 hover:underline"
-            href={day === today ? '/' : '/today'}
-          >
-            <ArrowRight aria-hidden size={15} className="rotate-180" />
-            {t(day === today ? 'today.home' : 'today.current')}
-          </Link>
-          <a
-            href="#history"
-            className="py-4 underline decoration-accent underline-offset-4"
-          >
-            {t('today.archive')}
-          </a>
-        </nav>
-        <div className="grid items-center gap-8 pt-8 md:grid-cols-[1.4fr_1fr] md:gap-12 md:pt-12">
-          <header>
-            <p className="flex flex-wrap items-center gap-3 font-mono text-xs uppercase tracking-widest">
-              <span className="text-accent">{t('lpx.promptTag')}</span>
-              <span aria-hidden>·</span>
-              <time dateTime={date}>{label}</time>
-            </p>
-            <h1 className="my-6 font-serif text-5xl font-medium leading-[.99] tracking-tight text-balance sm:text-7xl">
-              {p.subject}
-            </h1>
-            <div className="mt-8 border-l-2 border-accent pl-5">
-              <p className="font-mono text-xs uppercase tracking-widest text-ink-muted">
-                {t('today.rule')}
-              </p>
-              <p className="mt-2 font-serif text-2xl italic leading-tight sm:text-3xl">
-                {p.twist}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={share}
-              className="mt-5 inline-flex min-h-11 items-center gap-2 text-sm hover:underline"
+    <div className="works td text-ink">
+      <nav className="td-nav">
+        <Link href={day === today ? '/' : '/today'}>
+          <ArrowRight aria-hidden size={15} className="rotate-180" />
+          {t(day === today ? 'today.home' : 'today.current')}
+        </Link>
+        <a href="#history">{t('today.archive')}</a>
+      </nav>
+      <div
+        className="td-stage"
+        style={{ '--r': art.w / art.h } as CSSProperties}
+      >
+        <header className="td-title">
+          <p className="works-tag">
+            {t('lpx.promptTag')} · <time dateTime={date}>{label}</time>
+          </p>
+          <h1>{p.subject}</h1>
+          <button type="button" onClick={share} className="td-share">
+            <Share2 size={16} aria-hidden />
+            <span aria-live="polite">
+              {t(copied ? 'today.copied' : 'today.sharePrompt')}
+            </span>
+          </button>
+        </header>
+        <div className="td-rule">
+          <p className="works-tag">{t('today.rule')}</p>
+          <p>{p.twist}</p>
+        </div>
+        <figure className="td-art">
+          <div className="td-picture" data-view={view}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={art.src}
+              width={art.w}
+              height={art.h}
+              alt={`${art.title}, ${art.artist ?? t('today.unknown')}, ${art.year}`}
+              fetchPriority="high"
+            />
+          </div>
+          <figcaption>
+            <span>
+              {art.artist ?? t('today.unknown')},{' '}
+              <a href={art.url} target="_blank" rel="noreferrer">
+                <cite>{art.title}</cite>
+              </a>
+              , {art.year}. {art.source}
+            </span>
+            <span
+              className="td-views"
+              role="group"
+              aria-label={t('today.views')}
             >
-              <Share2 size={16} aria-hidden />
-              <span aria-live="polite">
-                {t(copied ? 'today.copied' : 'today.sharePrompt')}
-              </span>
-            </button>
-          </header>
-          <section className="paper-section ink-shadow flex flex-col items-center gap-5 rounded-2xl border border-line bg-surface px-3 py-7">
+              {VIEWS.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  aria-pressed={view === v}
+                  onClick={() => setView(v)}
+                  title={t(`today.view.${v}Hint`)}
+                >
+                  {t(`today.view.${v}`)}
+                </button>
+              ))}
+            </span>
+          </figcaption>
+        </figure>
+        <section className="td-clock" data-running={running || undefined}>
+          <div className="td-dial">
+            <svg aria-hidden viewBox="0 0 200 200">
+              {Array.from({ length: 60 }, (_, i) => (
+                <path
+                  key={i}
+                  d={i % 5 ? 'M100 4v5' : 'M100 3v11'}
+                  transform={`rotate(${i * 6} 100 100)`}
+                  stroke="currentColor"
+                  opacity={i % 5 ? 0.28 : 0.8}
+                  strokeWidth={i % 5 ? 1 : 2}
+                />
+              ))}
+              <circle
+                cx="100"
+                cy="100"
+                r="79"
+                fill="none"
+                stroke="var(--c-line)"
+                strokeWidth="4"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="79"
+                fill="none"
+                stroke="var(--c-accent)"
+                strokeWidth="4"
+                pathLength="1"
+                strokeDasharray={`${progress} 1`}
+                transform="rotate(-90 100 100)"
+              />
+            </svg>
+            <span role="timer">{fmt(left)}</span>
+          </div>
+          <div className="td-controls">
             <div
-              className="flex gap-1 rounded-full bg-surface-2 p-1"
+              className="td-lengths"
               role="group"
               aria-label={t('today.length')}
             >
@@ -127,61 +188,13 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
                   key={m}
                   aria-pressed={mins === m}
                   onClick={() => pick(m)}
-                  className={`min-h-11 rounded-full px-3 text-sm transition-colors ${mins === m ? 'bg-ink text-canvas' : 'hover:bg-line'}`}
                 >
                   {m} min
                 </button>
               ))}
             </div>
-            <div className="relative grid aspect-square w-48 place-items-center sm:w-56">
-              <svg
-                aria-hidden
-                viewBox="0 0 200 200"
-                className="absolute inset-0 size-full"
-              >
-                {Array.from({ length: 60 }, (_, i) => (
-                  <path
-                    key={i}
-                    d={i % 5 ? 'M100 4v5' : 'M100 3v11'}
-                    transform={`rotate(${i * 6} 100 100)`}
-                    stroke="currentColor"
-                    opacity={i % 5 ? 0.28 : 0.8}
-                    strokeWidth={i % 5 ? 1 : 2}
-                  />
-                ))}
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="79"
-                  fill="none"
-                  stroke="var(--c-line)"
-                  strokeWidth="4"
-                />
-                <circle
-                  cx="100"
-                  cy="100"
-                  r="79"
-                  fill="none"
-                  stroke="var(--c-accent)"
-                  strokeWidth="4"
-                  pathLength="1"
-                  strokeDasharray={`${progress} 1`}
-                  transform="rotate(-90 100 100)"
-                />
-              </svg>
-              <span
-                role="timer"
-                className="font-mono text-4xl tracking-tight tabular-nums sm:text-5xl"
-              >
-                {fmt(left)}
-              </span>
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={toggle}
-                className="flex min-h-11 items-center gap-2 rounded-full bg-ink px-7 text-sm text-canvas hover:opacity-85"
-              >
+            <div className="td-run">
+              <button type="button" onClick={toggle} className="works-cta">
                 {running ? <Pause size={16} /> : <Play size={16} />}
                 {t(running ? 'today.pause' : 'today.start')}
               </button>
@@ -189,36 +202,28 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
                 type="button"
                 onClick={() => pick(mins)}
                 aria-label={t('today.reset')}
-                className="grid size-11 place-items-center rounded-full border border-line hover:bg-surface-2"
+                title={t('today.reset')}
+                className="works-round"
               >
                 <RotateCcw size={16} />
               </button>
             </div>
-            {left === 0 && (
-              <p role="status" className="text-center text-sm">
-                {t('today.done')}
-              </p>
-            )}
-          </section>
-        </div>
+            {left === 0 && <p role="status">{t('today.done')}</p>}
+          </div>
+        </section>
       </div>
       <PromptHistory today={today} day={day} />
-      <section className="flex flex-wrap items-center justify-between gap-5 border-t border-line pt-7">
-        <p className="max-w-lg text-sm leading-relaxed">
-          {t(user ? 'today.bodyMember' : 'today.guest')}
-        </p>
+      <section className="td-end">
+        <p>{t(user ? 'today.bodyMember' : 'today.guest')}</p>
         <Link
           href={user ? '/practice' : '/register?next=/practice'}
-          className="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm text-canvas"
+          className="works-cta"
         >
           {t(user ? 'today.ctaMember' : 'today.ctaGuest')}
           <ArrowRight size={16} />
         </Link>
         {!user && (
-          <Link
-            href="/showcase"
-            className="inline-flex min-h-11 items-center text-sm underline decoration-accent underline-offset-4"
-          >
+          <Link href="/showcase" className="works-link">
             {t('landing.browseShowcase')}
           </Link>
         )}
