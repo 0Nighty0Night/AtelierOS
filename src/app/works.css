@@ -13,6 +13,8 @@ html[data-style='cyber'] main:has(.works) {
   max-width: 112rem;
 }
 .works {
+  /* the site-wide muted colour is only 3.1:1 on two themes, captions need 4.5:1 */
+  --c-ink-muted: color-mix(in srgb, var(--c-ink) 72%, var(--c-canvas));
   --gap: clamp(1rem, 2.4cqw, 2rem);
   --lift: 0 1px 2px #0002, 0 18px 40px -18px #0006;
   padding-bottom: 3rem;
