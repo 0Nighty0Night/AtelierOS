@@ -1,20 +1,18 @@
 /**
- * Who runs this deployment. The e-services act (art. 5) and GDPR (art. 13)
- * require the name, address and e-mail of the provider on the site, so they
- * are configured per deployment and never invented in code.
+ * Who runs the site. The e-services act (art. 5) and GDPR (art. 13) require
+ * these details on the site, so they are public on purpose (approved by the
+ * owner). Another deployment must set its own values in the environment.
  */
 export const OPERATOR = {
-  name: process.env.NEXT_PUBLIC_OPERATOR_NAME?.trim() || null,
+  name: process.env.NEXT_PUBLIC_OPERATOR_NAME?.trim() || 'Igor Nowakowski',
   address: process.env.NEXT_PUBLIC_OPERATOR_ADDRESS?.trim() || null,
-  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || null,
+  email: process.env.NEXT_PUBLIC_CONTACT_EMAIL?.trim() || 'atelierosdev@gmail.com',
 };
 
-/** First sentence of the terms and the privacy policy. Neutral until the deployment is configured. */
+/** First sentence of the terms and the privacy policy. */
 export function operatorLine(language: 'pl' | 'en'): string {
   const { name, address, email } = OPERATOR;
-  const who = [name ?? (language === 'pl' ? 'twórca projektu AtelierOS' : 'the creator of the AtelierOS project'), address, email]
-    .filter(Boolean)
-    .join(', ');
+  const who = [name, address, email].filter(Boolean).join(', ');
   return language === 'pl' ? `Serwis prowadzi ${who} („operator”).` : `The service is run by ${who} (the “operator”).`;
 }
 
