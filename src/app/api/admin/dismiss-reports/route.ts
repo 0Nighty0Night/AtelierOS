@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -16,7 +17,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
 
-  const body = (await req.json().catch(() => ({}))) as { postId?: string };
+  const body = ((await readJson(req)) ?? {}) as { postId?: string };
   if (!isUuid(body.postId)) {
     return NextResponse.json(
       { error: 'Nieprawidłowe postId.' },

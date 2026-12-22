@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { logServerError } from '@/lib/api-errors';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -26,11 +27,11 @@ export async function GET() {
 export async function POST(req: Request) {
   const user = await me();
   if (!user) return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
-  const parsed = z.object({ enabled: z.boolean() }).safeParse(await req.json().catch(() => null));
+  const parsed = z.object({ enabled: z.boolean() }).safeParse(await readJson(req));
   if (!parsed.success) return NextResponse.json({ error: 'Nieprawidłowe dane.' }, { status: 400 });
 
   const db = createServiceClient();
-  const banned = await bannedResponseIfBanned(db, user.id);
+  const banned = await accountBlockResponse(db, user.id);
   if (banned) return banned;
 
   const { error } = await db

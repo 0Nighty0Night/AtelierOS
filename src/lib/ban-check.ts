@@ -2,6 +2,8 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { GENERIC_ERROR, logServerError } from '@/lib/api-errors';
+import { declarationState, type DeclarationRow } from '@/lib/declaration';
 
 /**
  * Centralny guard banowania dla endpointów piszących przez `service_role`.
@@ -21,61 +23,75 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * Dla nich potrzebna jest trzecia warstwa: jawny check w kodzie aplikacji.
  *
  * Ten plik daje tę warstwę w jednym miejscu. Endpointy wołają
- * `bannedResponseIfBanned(admin, user.id)` na starcie handlera `POST` i —
+ * `accountBlockResponse(admin, user.id)` na starcie handlera `POST` i —
  * gdy zwróci `NextResponse` — od razu `return`.
  */
 
 export const BANNED_ERROR_MESSAGE = 'Konto jest zbanowane.';
+export const DECLARATION_REQUIRED = 'Najpierw podaj datę urodzenia i zaakceptuj regulamin.';
+export const UNDERAGE_ERROR = 'To konto nie spełnia wymogu wieku.';
+export const ADULTS_ONLY = 'Funkcje AI są dostępne od 18 lat.';
 
-/**
- * Zwraca `true`, gdy profil zalogowanego użytkownika ma `is_banned = true`.
- *
- * Brak kolumny `is_banned` (migracja 0016 nieruchomiona) albo błąd sieci /
- * PostgREST → `false`. Uzasadnienie: jeśli instalacja nie ma mechanizmu
- * banowania, nie ma czego egzekwować — blokowanie w tej sytuacji tylko
- * psułoby świeże bazy.
- *
- * `admin` to klient `service_role` — RLS go nie ogranicza, więc odczyt
- * `is_banned` niezależnie od polityk SELECT na `profiles` zawsze działa.
- */
-export async function isUserBanned(
-  admin: SupabaseClient,
-  userId: string
-): Promise<boolean> {
-  if (!userId) return false;
+/** Column or table missing: a database without the optional migration. */
+const MISSING_SCHEMA = new Set(['42703', '42P01', 'PGRST204', 'PGRST205']);
 
-  const { data, error } = await admin
-    .from('profiles')
-    .select('is_banned')
-    .eq('id', userId)
-    .maybeSingle();
-
-  if (error) return false;
-
-  return (data as { is_banned?: boolean } | null)?.is_banned === true;
+function denied(error: string, status = 403): NextResponse {
+  return NextResponse.json({ error }, { status });
 }
 
 /**
- * Wygodny wrapper dla endpointów. Zwraca gotową odpowiedź 403, gdy user
- * jest zbanowany, albo `null`, gdy można kontynuować.
- *
- * Wzorzec użycia:
- *
- *   const admin = createServiceClient();
- *   const banned = await bannedResponseIfBanned(admin, user.id);
- *   if (banned) return banned;
- *
- * …i dalej logika insertu bez zmian.
+ * Ban only, without the declaration. Used where an account that has not
+ * declared an age must still be served (declaring it, deleting the account).
+ * Fails closed: a database error is a refusal, not a free pass.
  */
 export async function bannedResponseIfBanned(
   admin: SupabaseClient,
   userId: string
 ): Promise<NextResponse | null> {
-  if (await isUserBanned(admin, userId)) {
-    return NextResponse.json(
-      { error: BANNED_ERROR_MESSAGE },
-      { status: 403 }
-    );
+  const { data, error } = await admin
+    .from('profiles')
+    .select('is_banned')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error && !MISSING_SCHEMA.has(error.code)) {
+    logServerError('ban-check', error);
+    return denied(GENERIC_ERROR, 503);
   }
-  return null;
+  return data?.is_banned === true ? denied(BANNED_ERROR_MESSAGE) : null;
+}
+
+export async function readDeclaration(admin: SupabaseClient, userId: string) {
+  const { data, error } = await admin
+    .from('account_declarations')
+    .select('birth_date, terms_version, refused_at')
+    .eq('user_id', userId)
+    .maybeSingle();
+  return { row: (data as DeclarationRow | null) ?? null, error };
+}
+
+/**
+ * Gate for every endpoint that writes with `service_role`: not banned, age
+ * declared and current terms accepted.
+ *
+ *   const blocked = await accountBlockResponse(admin, user.id);
+ *   if (blocked) return blocked;
+ */
+export async function accountBlockResponse(
+  admin: SupabaseClient,
+  userId: string,
+  { adultsOnly = false }: { adultsOnly?: boolean } = {}
+): Promise<NextResponse | null> {
+  const [banned, declaration] = await Promise.all([
+    bannedResponseIfBanned(admin, userId),
+    readDeclaration(admin, userId),
+  ]);
+  if (banned) return banned;
+  if (declaration.error) {
+    logServerError('account-declaration', declaration.error);
+    return denied(GENERIC_ERROR, 503);
+  }
+  const { status, adult } = declarationState(declaration.row);
+  if (status === 'refused') return denied(UNDERAGE_ERROR);
+  if (status !== 'ok') return denied(DECLARATION_REQUIRED);
+  return adultsOnly && !adult ? denied(ADULTS_ONLY) : null;
 }

@@ -9,6 +9,7 @@ import { bannedResponseIfBanned } from '@/lib/ban-check';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { emailConfirms } from '@/lib/account-export';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -44,7 +45,7 @@ export async function POST(req: Request) {
   const limit = checkRateLimit('accountDelete', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT, code: 'invalid_input' }, { status: 400 });
   }

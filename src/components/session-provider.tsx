@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { User } from '@supabase/supabase-js';
 import { createClient } from '@/lib/supabase/client';
+import type { AccountState } from '@/lib/declaration';
 import { isWorkspaceMode, type WorkspaceMode } from '@/lib/workspace';
 
 const VIEW_KEY = 'atelier-admin-view';
@@ -21,6 +22,8 @@ interface SessionContextValue {
   isBanned: boolean;
   /** `undefined` — jeszcze się wczytuje; `null` — nie wybrał atelier. */
   workspaceMode: WorkspaceMode | null | undefined;
+  /** Age and terms, unread moderation decisions. `undefined` = loading, `null` = could not be read (the server still guards). */
+  account: AccountState | null | undefined;
   /** Admin: podgląd drugiego wariantu (tylko klient; konto nadal ma swój). */
   viewAs: WorkspaceMode | null;
   setViewAs: (mode: WorkspaceMode | null) => void;
@@ -36,6 +39,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const [isAdmin, setIsAdmin] = useState(false);
   const [isBanned, setIsBanned] = useState(false);
   const [realMode, setWorkspaceMode] = useState<WorkspaceMode | null | undefined>(undefined);
+  const [account, setAccount] = useState<AccountState | null | undefined>(undefined);
   const [viewAs, setViewAsState] = useState<WorkspaceMode | null>(null);
 
   useEffect(() => {
@@ -62,8 +66,12 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
       setIsAdmin(false);
       setIsBanned(false);
       setWorkspaceMode(undefined);
+      setAccount(undefined);
       return;
     }
+    void fetch('/api/account/declaration', { cache: 'no-store' })
+      .then(async (res) => setAccount(res.ok ? ((await res.json()) as AccountState) : null))
+      .catch(() => setAccount(null));
     try {
       const supabase = createClient();
       const { data, error } = await supabase
@@ -119,8 +127,8 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, [loadModerationFlags, user?.id]);
 
   const value = useMemo<SessionContextValue>(
-    () => ({ user, loading, isAdmin, isBanned, workspaceMode, viewAs, setViewAs, signOut, refreshModeration }),
-    [user, loading, isAdmin, isBanned, workspaceMode, viewAs, setViewAs, signOut, refreshModeration]
+    () => ({ user, loading, isAdmin, isBanned, workspaceMode, account, viewAs, setViewAs, signOut, refreshModeration }),
+    [user, loading, isAdmin, isBanned, workspaceMode, account, viewAs, setViewAs, signOut, refreshModeration]
   );
 
   return (

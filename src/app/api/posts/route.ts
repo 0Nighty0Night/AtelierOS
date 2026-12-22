@@ -7,8 +7,9 @@ import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { createPostBodySchema, postsQuerySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { getWorkspaceMode } from '@/lib/workspace-server';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -255,7 +256,7 @@ export async function POST(req: Request) {
 
   const admin = createServiceClient();
 
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('posts', user.id);
@@ -264,7 +265,7 @@ export async function POST(req: Request) {
   }
 
   const parsed = createPostBodySchema.safeParse(
-    await req.json().catch(() => null)
+    await readJson(req, IMAGE_BODY_LIMIT)
   );
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });

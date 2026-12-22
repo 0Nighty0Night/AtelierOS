@@ -1,4 +1,5 @@
 /* eslint-disable @next/next/no-img-element */
+import { ReportLink } from '@/components/legal/report-link';
 import { useI18n } from '@/lib/i18n/context';
 import type { ContestSummary, ContestEntry } from '@/lib/contests';
 import './salon.css';
@@ -116,6 +117,7 @@ export function Artwork({
             )}
           </>
         )}
+        <ReportLink path={`/contests/${c.slug}#${entry.id}`} className="mt-2" />
       </figcaption>
     </figure>
   );

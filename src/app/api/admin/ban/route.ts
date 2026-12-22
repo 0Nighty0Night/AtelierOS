@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
+import { decisionSchema, REASON_REQUIRED, recordDecision } from '@/lib/moderation';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -11,7 +13,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
+  const body = ((await readJson(req)) ?? {}) as {
     userId?: string;
     reason?: string;
   };
@@ -29,10 +31,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const reason =
-    typeof body.reason === 'string'
-      ? body.reason.trim().slice(0, 500)
-      : null;
+  const decision = decisionSchema.safeParse(body);
+  if (!decision.success) return NextResponse.json({ error: REASON_REQUIRED }, { status: 400 });
+  const reason = decision.data.reason.slice(0, 500);
 
   try {
     const admin = createServiceClient();
@@ -88,6 +89,12 @@ export async function POST(req: NextRequest) {
     });
 
     await logAdminAction(gate.userId, 'ban', { type: 'user', id: body.userId }, { reason });
+    await recordDecision(admin, {
+      ...decision.data,
+      userId: body.userId as string,
+      adminId: gate.userId,
+      action: 'account_suspended',
+    });
     return NextResponse.json({ ok: true });
   } catch (e) {
     logServerError('api/admin/ban:POST', e);

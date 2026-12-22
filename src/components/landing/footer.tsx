@@ -22,6 +22,9 @@ export function LandingFooter() {
       <Link href="/terms" className="hover:text-ink">
         {t('landing.terms')}
       </Link>
+      <Link href="/contact" className="hover:text-ink">
+        {t('contact.link')}
+      </Link>
       <a
         href={DISCORD_INVITE}
         target="_blank"

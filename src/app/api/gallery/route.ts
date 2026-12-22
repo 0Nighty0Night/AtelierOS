@@ -7,7 +7,8 @@ import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { createGalleryImageBodySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -22,7 +23,7 @@ export const runtime = 'nodejs';
  *     nie może go ominąć ani zresetować,
  *   • `user_id` bierze endpoint z sesji — nie da się „wstawić zdjęcia za
  *     kogoś” spreparowanym INSERT-em z cudzym `user_id`,
- *   • ban-check `bannedResponseIfBanned` działa (przy bezpośrednim insercie
+ *   • ban-check `accountBlockResponse` działa (przy bezpośrednim insercie
  *     trigger `enforce_not_banned` go NIE łapał, bo `auth.uid()` jest NULL
  *     w kontekście `service_role` — patrz `src/lib/ban-check.ts`),
  *   • walidacja `createGalleryImageBodySchema` (zod) odrzuca: nie-obraz,
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
   // `enforce_not_banned` (migracja 0020) go NIE łapie — `auth.uid()` jest
   // NULL w kontekście triggera. Jawny ban-check przed rate-limitem, tak jak
   // w komentarzach i postach.
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('gallery', user.id);
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
     return rateLimitResponse(limitResult);
   }
 
-  const rawBody = await req.json().catch(() => null);
+  const rawBody = await readJson(req, IMAGE_BODY_LIMIT);
   const parsed = createGalleryImageBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });

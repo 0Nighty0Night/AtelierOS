@@ -6,6 +6,9 @@
  * `is_admin` w bazie), więc to NIE jest miejsce na weryfikację uprawnień.
  */
 
+import type { TranslationKey } from '@/lib/i18n';
+import type { LegalRequest } from '@/lib/legal';
+
 export interface AdminOverviewBanned {
   id: string;
   display_name: string | null;
@@ -120,11 +123,27 @@ async function postJson(
   }
 }
 
+export interface DecisionInput {
+  reason: string;
+  ground: 'terms' | 'law';
+}
+
+/** Asks the admin for the reason sent to the author. `null` = cancelled. */
+export function askDecision(
+  t: (key: TranslationKey) => string,
+  confirmText: string,
+  initial = ''
+): DecisionInput | null {
+  const reason = window.prompt(`${confirmText}\n\n${t('admin.decisionReason')}`, initial)?.trim();
+  if (!reason) return null;
+  return { reason: reason.slice(0, 1000), ground: window.confirm(t('admin.decisionLaw')) ? 'law' : 'terms' };
+}
+
 export function banUser(
   userId: string,
-  reason?: string
+  decision: DecisionInput
 ): Promise<AdminActionResult> {
-  return postJson('/api/admin/ban', { userId, reason });
+  return postJson('/api/admin/ban', { userId, ...decision });
 }
 
 export function unbanUser(userId: string): Promise<AdminActionResult> {
@@ -132,9 +151,10 @@ export function unbanUser(userId: string): Promise<AdminActionResult> {
 }
 
 export function adminDeletePost(
-  postId: string
+  postId: string,
+  decision: DecisionInput
 ): Promise<AdminActionResult> {
-  return postJson('/api/admin/delete-post', { postId });
+  return postJson('/api/admin/delete-post', { postId, ...decision });
 }
 
 export function setPostCurated(
@@ -151,9 +171,10 @@ export function dismissReports(
 }
 
 export function deleteUserPosts(
-  userId: string
+  userId: string,
+  decision: DecisionInput
 ): Promise<AdminActionResult> {
-  return postJson('/api/admin/delete-user-posts', { userId });
+  return postJson('/api/admin/delete-user-posts', { userId, ...decision });
 }
 
 // ─── Rozszerzenia panelu: konta, treści, ogłoszenia, dziennik ───────────────
@@ -244,11 +265,19 @@ export const adminAddNote = (userId: string, body: string) =>
   postJson('/api/admin/notes', { userId, body });
 export const adminRemoveNote = (noteId: string) =>
   postJson('/api/admin/notes', { noteId, remove: true });
-export const adminDeleteComment = (commentId: string) =>
-  postJson('/api/admin/delete-comment', { commentId });
+export const adminDeleteComment = (commentId: string, decision: DecisionInput) =>
+  postJson('/api/admin/delete-comment', { commentId, ...decision });
 export const adminCreateAnnouncement = (message: string, level: string, hours?: number) =>
   postJson('/api/admin/announcements', { message, level, hours });
 export const adminToggleAnnouncement = (id: string, active: boolean) =>
   postJson('/api/admin/announcements', { id, active });
 export const adminRemoveAnnouncement = (id: string) =>
   postJson('/api/admin/announcements', { id, remove: true });
+
+export async function loadLegalRequests(): Promise<LegalRequest[] | null> {
+  const res = await fetch('/api/admin/legal', { cache: 'no-store' }).catch(() => null);
+  if (!res?.ok) return null;
+  return ((await res.json()) as { items: LegalRequest[] }).items;
+}
+export const answerLegalRequest = (id: string, status: 'resolved' | 'dismissed', response: string) =>
+  postJson('/api/admin/legal', { id, status, response });

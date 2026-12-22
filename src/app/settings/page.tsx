@@ -1,5 +1,6 @@
 'use client';
 
+import { LegalLinks } from '@/components/legal/legal-links';
 import { AdminViewSwitch } from '@/components/admin-view-switch';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
@@ -950,6 +951,7 @@ export default function SettingsPage() {
           {t('wsw.signOut')}
         </button>
         <AccountData />
+        <LegalLinks />
       </section>
 
       <section className={`space-y-4 rounded-2xl border border-accent/30 bg-accent/[0.04] p-4 backdrop-blur-sm sm:p-5 ${tab === 'reset' ? '' : 'hidden'}`}>

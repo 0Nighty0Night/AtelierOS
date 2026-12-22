@@ -14,7 +14,7 @@ import {
 import { PostCard } from '@/components/post-card';
 import { useSession } from '@/components/session-provider';
 import { PostRecord, loadPost } from '@/lib/community-client';
-import { adminDeletePost } from '@/lib/admin-client';
+import { adminDeletePost, askDecision } from '@/lib/admin-client';
 import { useI18n } from '@/lib/i18n/context';
 
 export default function PostPage() {
@@ -64,13 +64,11 @@ export default function PostPage() {
 
   async function handleAdminDelete() {
     if (!post || adminBusy) return;
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(t('admin.deletePostConfirm'));
-    if (!confirmed) return;
+    const decision = askDecision(t, t('admin.deletePostConfirm'));
+    if (!decision) return;
     setAdminBusy(true);
     setAdminError(null);
-    const res = await adminDeletePost(post.id);
+    const res = await adminDeletePost(post.id, decision);
     setAdminBusy(false);
     if (res.ok) {
       router.push('/community');

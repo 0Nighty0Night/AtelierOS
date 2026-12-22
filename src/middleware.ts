@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 import { isCrossSiteMutation } from '@/lib/csrf';
+import { pageCsp } from '@/lib/security-headers';
 
 /**
  * Ścieżki, które MUSZĄ być serwowane bezpośrednio z `public/` / route
@@ -35,6 +36,14 @@ function isPwaAssetPath(pathname: string): boolean {
   return false;
 }
 
+function isPrivateApi(pathname: string): boolean {
+  return (
+    pathname.startsWith('/api/') &&
+    !pathname.startsWith('/api/public/') &&
+    pathname !== '/api/announcements'
+  );
+}
+
 export async function middleware(request: NextRequest) {
   // Bezpiecznik nr 1: szybki bypass w ciele funkcji. Zadziała nawet wtedy,
   // gdy ktoś w przyszłości poluzuje `matcher` i middleware zacznie być
@@ -56,7 +65,20 @@ export async function middleware(request: NextRequest) {
     return NextResponse.json({ error: 'forbidden_origin' }, { status: 403 });
   }
 
-  return await updateSession(request);
+  // The nonce travels to the layout and to Next.js in the request headers.
+  const nonce = btoa(crypto.randomUUID());
+  const csp = pageCsp(nonce, {
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    dev: process.env.NODE_ENV === 'development',
+  });
+  request.headers.set('x-nonce', nonce);
+  request.headers.set('Content-Security-Policy', csp);
+
+  const response = await updateSession(request);
+  response.headers.set('Content-Security-Policy', csp);
+  // Private JSON must not stay in a browser or proxy cache.
+  if (isPrivateApi(request.nextUrl.pathname)) response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 export const config = {

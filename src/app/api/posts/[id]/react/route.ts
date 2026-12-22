@@ -12,8 +12,9 @@ import {
 import { uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { groupReactions, isReactionKind } from '@/lib/reactions';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -39,7 +40,7 @@ export async function POST(
   }
 
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   // Ten sam budżet co serduszko — to też szybki „tap”.
@@ -47,7 +48,7 @@ export async function POST(
   if (!limitResult.ok) return rateLimitResponse(limitResult);
 
   const { id } = await ctx.params;
-  const body = (await req.json().catch(() => null)) as { kind?: unknown } | null;
+  const body = (await readJson(req)) as { kind?: unknown } | null;
   if (!uuidSchema.safeParse(id).success || !isReactionKind(body?.kind)) {
     return NextResponse.json(
       { error: invalidInputMessage('kind') },

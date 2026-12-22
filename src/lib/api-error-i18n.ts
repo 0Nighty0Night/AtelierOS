@@ -9,6 +9,10 @@ import type { Language } from '@/lib/i18n/types';
  * the UI language is English. Unknown messages pass through unchanged.
  */
 const PL_TO_EN: Record<string, string> = {
+  'Najpierw podaj datę urodzenia i zaakceptuj regulamin.': 'Enter your date of birth and accept the terms first.',
+  'To konto nie spełnia wymogu wieku.': 'This account does not meet the age requirement.',
+  'Funkcje AI są dostępne od 18 lat.': 'AI features are available from the age of 18.',
+  'Podaj powód decyzji (co najmniej 3 znaki).': 'Give a reason for the decision (at least 3 characters).',
   'Adres e-mail nie zgadza się z adresem konta.': 'The email address does not match your account.',
   'Atelier jest już wybrane.': 'Atelier is already selected.',
   'To atelier jest już wybrane.': 'This atelier is already selected.',

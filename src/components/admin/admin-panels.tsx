@@ -12,6 +12,7 @@ import {
   adminRemoveAnnouncement,
   adminRemoveNote,
   adminToggleAnnouncement,
+  askDecision,
   banUser,
   deleteUserPosts,
   loadAdminActivity,
@@ -356,9 +357,10 @@ function UserDetail({
                   type="button"
                   disabled={busy}
                   className={`${btn} !border-accent/50 text-accent`}
-                  onClick={() =>
-                    run(() => banUser(id, reason.trim() || undefined), t('admin.banSuccess'), t('admin.banConfirm', { name }))
-                  }
+                  onClick={() => {
+                    const decision = askDecision(t, t('admin.banConfirm', { name }), reason.trim());
+                    if (decision) void run(() => banUser(id, decision), t('admin.banSuccess'));
+                  }}
                 >
                   {t('admin.ban')}
                 </button>
@@ -370,9 +372,10 @@ function UserDetail({
               type="button"
               disabled={busy}
               className={btn}
-              onClick={() =>
-                run(() => deleteUserPosts(id), t('admin2.postsWiped'), t('admin2.wipeConfirm', { name }))
-              }
+              onClick={() => {
+                const decision = askDecision(t, t('admin2.wipeConfirm', { name }));
+                if (decision) void run(() => deleteUserPosts(id, decision), t('admin2.postsWiped'));
+              }}
             >
               {t('admin2.wipePosts')}
             </button>
@@ -499,7 +502,10 @@ export function ContentPanel({ notify }: { notify: Notify }) {
                 type="button"
                 className={btn}
                 aria-label={t('admin.deletePost')}
-                onClick={() => run(() => adminDeletePost(p.id), t('admin2.deleted'), t('admin.deletePostConfirm'))}
+                onClick={() => {
+                  const decision = askDecision(t, t('admin.deletePostConfirm'));
+                  if (decision) void run(() => adminDeletePost(p.id, decision), t('admin2.deleted'));
+                }}
               >
                 <Trash2 size={12} />
               </button>
@@ -526,7 +532,10 @@ export function ContentPanel({ notify }: { notify: Notify }) {
                   type="button"
                   className={btn}
                   aria-label={t('admin2.delete')}
-                  onClick={() => run(() => adminDeleteComment(c.id), t('admin2.deleted'), t('admin2.deleteCommentConfirm'))}
+                  onClick={() => {
+                    const decision = askDecision(t, t('admin2.deleteCommentConfirm'));
+                    if (decision) void run(() => adminDeleteComment(c.id, decision), t('admin2.deleted'));
+                  }}
                 >
                   <Trash2 size={12} />
                 </button>

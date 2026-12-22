@@ -190,7 +190,13 @@ grant execute on function public.is_group_owner(uuid) to authenticated, service_
 -- trigger is created, never when it fires, so nobody needs it.
 revoke execute on function public.chat_groups_owner_only_fields() from public, anon, authenticated;
 revoke execute on function public.enforce_not_banned() from public, anon, authenticated;
-revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+-- `rls_auto_enable` exists only in the hosted project, not on a fresh database.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    revoke execute on function public.rls_auto_enable() from public, anon, authenticated;
+  end if;
+end $$;
 
 -- The body is fully schema-qualified, so an empty search_path is safe.
 alter function public.is_group_owner(uuid) set search_path = '';

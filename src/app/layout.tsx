@@ -17,11 +17,12 @@ import { AuthGate } from '@/components/auth-gate';
 import { RegisterServiceWorker } from '@/components/register-service-worker';
 import { PwaPrompts } from '@/components/pwa-prompts';
 import { AnnouncementBar } from '@/components/announcement-bar';
+import { ModerationNotices } from '@/components/legal/moderation-notices';
 import { SeasonStamp } from '@/components/atoms/season-stamp';
 import { AiFreeNote } from '@/components/community/ai-free-note';
 import { I18nProvider } from '@/lib/i18n/context';
 import { getServerLanguage } from '@/lib/i18n/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { LANGUAGE_COOKIE_NAME } from '@/lib/i18n/types';
 import {
   AUTO_DAY_START_HOUR,
@@ -208,15 +209,18 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const language = await getServerLanguage();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
   // Supabase session cookie, possibly split into parts. Only a layout hint, never an access check.
   const signedIn = (await cookies()).getAll().some((c) => /^sb-.+-auth-token(\.\d+)?$/.test(c.name));
 
   return (
     <html lang={language} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script
           type="application/ld+json"
+          nonce={nonce}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
         />
       </head>
@@ -325,6 +329,7 @@ export default async function RootLayout({
                   */}
                   <main className="safe-area-main mx-auto w-full max-w-5xl">
                     <AnnouncementBar />
+                    <ModerationNotices />
                     <AuthGate>{children}</AuthGate>
                     <SeasonStamp />
                     <AiFreeNote />

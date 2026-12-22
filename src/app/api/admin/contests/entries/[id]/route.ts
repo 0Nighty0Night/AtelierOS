@@ -3,6 +3,8 @@ import { createServiceClient } from '@/lib/supabase/server';
 import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { moderateEntryBodySchema } from '@/lib/contests';
+import { REASON_REQUIRED, recordDecision } from '@/lib/moderation';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -19,9 +21,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const { id } = await ctx.params;
   if (!isUuid(id)) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
 
-  const parsed = moderateEntryBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = moderateEntryBodySchema.safeParse(await readJson(req));
   if (!parsed.success) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   const { disqualified, reason, award } = parsed.data;
+
+  if (disqualified === true && (reason ?? '').length < 3) {
+    return NextResponse.json({ error: REASON_REQUIRED }, { status: 400 });
+  }
 
   const patch: Record<string, unknown> = {};
   if (disqualified === true) {
@@ -35,7 +41,8 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
   if (award !== undefined) patch.award = award;
 
-  const { data, error } = await createServiceClient()
+  const admin = createServiceClient();
+  const { data, error } = await admin
     .from('contest_entries')
     .update(patch)
     .eq('id', id)
@@ -57,5 +64,14 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     ...(reason ? { reason } : {}),
     ...(award !== undefined ? { award } : {}),
   });
+  if (disqualified === true) {
+    await recordDecision(admin, {
+      userId: data.user_id,
+      adminId: gate.userId,
+      action: 'contest_disqualified',
+      ground: 'terms',
+      reason: reason as string,
+    });
+  }
   return NextResponse.json({ ok: true });
 }

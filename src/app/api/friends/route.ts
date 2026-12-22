@@ -17,7 +17,8 @@ import {
 } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Zbanowany nie lajkuje / nie zaprasza — przed rate-limitem, jak w comments.
-  const banned = await bannedResponseIfBanned(createServiceClient(), user.id);
+  const banned = await accountBlockResponse(createServiceClient(), user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('friendRequests', user.id);
@@ -170,7 +171,7 @@ export async function POST(req: NextRequest) {
     return rateLimitResponse(limitResult);
   }
 
-  const rawBody = await req.json().catch(() => null);
+  const rawBody = await readJson(req);
   const parsed = friendActionSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
@@ -245,11 +246,21 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    await admin.from('notifications').insert({
-      user_id: targetId,
-      actor_id: user.id,
-      type: 'friend_request',
-    });
+    // Invite, cancel, invite again must not flood the other person.
+    const { count } = await admin
+      .from('notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', targetId)
+      .eq('actor_id', user.id)
+      .eq('type', 'friend_request')
+      .gte('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString());
+    if (!count) {
+      await admin.from('notifications').insert({
+        user_id: targetId,
+        actor_id: user.id,
+        type: 'friend_request',
+      });
+    }
     return NextResponse.json({ ok: true, state: 'pending_out' });
   }
 

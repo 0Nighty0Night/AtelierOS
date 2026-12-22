@@ -1,12 +1,9 @@
 /**
  * Response headers applied to every route (see `next.config.ts`).
  *
- * The CSP is deliberately limited to directives that cannot break the app:
- * the root layout ships an inline theme script and Next injects inline
- * hydration scripts, so a strict `script-src` needs per-request nonces
- * (all pages dynamic) and is left as a follow-up. What is enforced here
- * still blocks clickjacking, `<base>` hijacking, plugin content and forms
- * posting to foreign origins.
+ * This static CSP covers what the middleware skips (files, service worker).
+ * Pages and API get the full policy from `pageCsp()`, set in the middleware
+ * with a fresh nonce for every request.
  */
 export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
@@ -14,6 +11,29 @@ export const CONTENT_SECURITY_POLICY = [
   "object-src 'none'",
   "form-action 'self'",
 ].join('; ');
+
+/**
+ * Full policy for one page load. Only scripts carrying the nonce run, so
+ * injected markup cannot execute code. Styles stay inline-friendly because
+ * React writes `style=` attributes; pictures may come from any https host
+ * (avatars, reference boards).
+ */
+export function pageCsp(nonce: string, { supabaseUrl = '', dev = false } = {}): string {
+  const supabase = supabaseUrl ? `${supabaseUrl} ${supabaseUrl.replace(/^http/, 'ws')}` : '';
+  return [
+    CONTENT_SECURITY_POLICY,
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ''}`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob: https:",
+    "font-src 'self' data:",
+    `connect-src 'self' data: blob: ${supabase}${dev ? ' ws:' : ''}`.trimEnd(),
+    "media-src 'self' data: blob:",
+    "worker-src 'self' blob:",
+    "manifest-src 'self'",
+    "frame-src 'none'",
+  ].join('; ');
+}
 
 export const SECURITY_HEADERS: { key: string; value: string }[] = [
   { key: 'Content-Security-Policy', value: CONTENT_SECURITY_POLICY },

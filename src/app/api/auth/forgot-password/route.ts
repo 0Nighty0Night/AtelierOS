@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { getOrigin } from '@/lib/request-origin';
 import { sendResetEmail } from '@/lib/mail';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
+import { readJson } from '@/lib/read-json';
 
 // nodemailer wymaga Node runtime (nie działa na edge).
 export const runtime = 'nodejs';
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json({ error: 'invalid_email' }, { status: 400 });
   }

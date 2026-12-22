@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ['/register', 'monthly', 0.6],
     ['/privacy', 'yearly', 0.2],
     ['/terms', 'yearly', 0.2],
+    ['/contact', 'yearly', 0.2],
   ];
   return pages.map(([path, changeFrequency, priority]) => ({
     url: `${BASE}${path}`,

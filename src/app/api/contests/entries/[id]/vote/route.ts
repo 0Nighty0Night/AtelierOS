@@ -6,7 +6,8 @@ import { voteBodySchema } from '@/lib/contests';
 import { optionalUserId } from '@/lib/contests-server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -38,7 +39,7 @@ async function gate(ctx: { params: Promise<{ id: string }> }) {
   const userId = await optionalUserId();
   if (!userId) return { fail: NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 }) };
   const db = createServiceClient();
-  const banned = await bannedResponseIfBanned(db, userId);
+  const banned = await accountBlockResponse(db, userId);
   if (banned) return { fail: banned };
   const limit = checkRateLimit('contestVotes', userId);
   if (!limit.ok) return { fail: rateLimitResponse(limit) };
@@ -52,7 +53,7 @@ async function gate(ctx: { params: Promise<{ id: string }> }) {
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const g = await gate(ctx);
   if ('fail' in g) return g.fail;
-  const parsed = voteBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = voteBodySchema.safeParse(await readJson(req));
   if (!parsed.success) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
 
   const { error } = await g.db

@@ -450,6 +450,15 @@ export function PostCard({
                   {t('postCard.reportWork')}
                 </button>
               )}
+              {!isOwner && (
+                <Link
+                  href={`/contact?kind=content&url=${encodeURIComponent(`/p/${post.id}`)}`}
+                  className="flex w-full items-center gap-2 border-t border-line/60 px-3 py-2.5 text-left text-xs text-ink transition hover:bg-surface-2"
+                >
+                  <Flag size={13} strokeWidth={1.75} />
+                  {t('contact.reportFull')}
+                </Link>
+              )}
               {isAdmin && (
                 <button
                   type="button"

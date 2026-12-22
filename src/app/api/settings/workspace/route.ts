@@ -5,11 +5,12 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { isWorkspaceMode } from '@/lib/workspace';
 import { canSwitch, nextChangeAt, switchCutoff } from '@/lib/workspace-switch';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -35,17 +36,21 @@ export async function POST(req: Request) {
   }
 
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limit = checkRateLimit('aiKeys', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }
   const { mode } = parsed.data;
+  if (mode === 'mentor') {
+    const minor = await accountBlockResponse(admin, user.id, { adultsOnly: true });
+    if (minor) return minor;
+  }
 
   const existing = await admin
     .from('profiles')

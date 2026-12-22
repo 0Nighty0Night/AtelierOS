@@ -60,7 +60,7 @@ export const chatRequestSchema = z.object({
     .max(MODEL_NAME_MAX_CHARS)
     .regex(/^[A-Za-z0-9._:/-]+$/, 'unsafe characters in model name')
     .optional(),
-  skills: z.array(chatSkillSchema).optional(),
+  skills: z.array(chatSkillSchema).max(50).optional(),
 });
 
 export type ChatRequestInput = z.infer<typeof chatRequestSchema>;

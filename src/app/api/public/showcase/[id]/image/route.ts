@@ -14,12 +14,21 @@ export async function GET(
   const { id } = await params;
   if (!isUuid(id)) return new NextResponse(null, { status: 404 });
 
-  const { data } = await createServiceClient()
+  const db = createServiceClient();
+  const { data } = await db
     .from(POSTS_TABLE)
-    .select('image_data, curated_at')
+    .select('image_data, curated_at, user_id')
     .eq('id', id)
     .maybeSingle();
-  const m = data?.curated_at ? DATA_URL.exec(String(data.image_data)) : null;
+  if (!data?.curated_at) return new NextResponse(null, { status: 404 });
+
+  // Same rule as the showcase list and the portfolio: a banned author is hidden.
+  const { data: author, error } = await db
+    .from('profiles')
+    .select('is_banned')
+    .eq('id', data.user_id)
+    .maybeSingle();
+  const m = !error && !author?.is_banned ? DATA_URL.exec(String(data.image_data)) : null;
   if (!m) return new NextResponse(null, { status: 404 });
 
   return new NextResponse(Buffer.from(m[2], 'base64'), {

@@ -58,6 +58,9 @@ interface RateLimitsMap {
   authCodeAddress: RateLimitRule;
   /** `POST /api/auth/forgot-password` — keyed per IP. */
   authForgot: RateLimitRule;
+  declaration: RateLimitRule;
+  contact: RateLimitRule;
+  contactAddress: RateLimitRule;
 }
 
 const MINUTE = 60 * 1000;
@@ -124,6 +127,12 @@ export const RATE_LIMITS: RateLimitsMap = {
   authCodeAddress: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }, { windowMs: DAY, max: 15 }] },
   /** Password-reset mail; same reasoning as resend. */
   authForgot: { policies: [{ windowMs: AUTH_WINDOW, max: 3 }] },
+  /** Birth date and terms; a handful of corrections, never a stream. */
+  declaration: { policies: [{ windowMs: HOUR, max: 10 }] },
+  /** Public contact form, per IP. Each call stores a row and may send mail. */
+  contact: { policies: [{ windowMs: HOUR, max: 5 }, { windowMs: DAY, max: 15 }] },
+  /** Confirmation mails to one address, so the form cannot be used to flood somebody. */
+  contactAddress: { policies: [{ windowMs: DAY, max: 3 }] },
 };
 
 export type RateLimitScope = keyof RateLimitsMap;

@@ -21,7 +21,9 @@ const OPTIONS = [
 export function ChooseAtelier() {
   const { t } = useI18n();
   const router = useRouter();
-  const { refreshModeration } = useSession();
+  const { refreshModeration, account } = useSession();
+  // Both AI providers allow only adults.
+  const minor = account?.status === 'ok' && !account.adult;
   const [choice, setChoice] = useState<WorkspaceMode | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,7 +71,7 @@ export function ChooseAtelier() {
               type="button"
               role="radio"
               aria-checked={active}
-              disabled={saving}
+              disabled={saving || (minor && mode === 'mentor')}
               onClick={() => setChoice(mode)}
               className={[
                 'card-atelier paper-section relative flex flex-col gap-4 border p-6 text-left transition disabled:opacity-60',
@@ -93,6 +95,9 @@ export function ChooseAtelier() {
               <span className="text-sm leading-relaxed text-ink-muted">
                 {t(`workspace.${mode}.desc`)}
               </span>
+              {minor && mode === 'mentor' && (
+                <span className="text-xs text-accent">{t('workspace.adultsOnly')}</span>
+              )}
             </button>
           );
         })}

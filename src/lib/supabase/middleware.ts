@@ -7,7 +7,7 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 /**
  * Odświeżanie sesji Supabase na warstwie middleware.
  *
- * Wywoływane z `middleware.ts` (korzeń repo) dla KAŻDEGO requestu, który
+ * Wywoływane z `src/middleware.ts` dla KAŻDEGO requestu, który
  * nie jest statykiem. Zadania tej funkcji są wąskie i celowo ograniczone:
  *
  *  1. Odświeżyć token sesji Supabase (i przepisać cookie do `response`)

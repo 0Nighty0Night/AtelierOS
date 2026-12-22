@@ -124,7 +124,7 @@ export function ContestEntriesModeration({ contestId, notify }: { contestId: str
                 disabled={busy}
                 onClick={() => {
                   const reason = window.prompt(t('contests.admin.modReasonPrompt'), '');
-                  if (reason !== null) moderate(e.id, { disqualified: true, reason: reason.trim().slice(0, 300) });
+                  if (reason?.trim()) moderate(e.id, { disqualified: true, reason: reason.trim().slice(0, 300) });
                 }}
               >
                 <Ban size={12} /> {t('contests.admin.modDisqualify')}

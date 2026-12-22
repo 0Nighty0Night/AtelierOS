@@ -13,7 +13,8 @@ import {
 import { createMessageSchema, messagesQuerySchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -340,7 +341,7 @@ export async function POST(req: NextRequest) {
   // iść tutaj, PRZED rate-limitem i body-parse: zbanowany nie powinien
   // zużywać slotu ani docierać do parsowania wejścia. Wzorzec skopiowany
   // z `/api/thoughts/route.ts` i `/api/posts/[id]/comments/route.ts`.
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('messages', user.id);
@@ -348,7 +349,7 @@ export async function POST(req: NextRequest) {
     return rateLimitResponse(limitResult);
   }
 
-  const rawBody = await req.json().catch(() => null);
+  const rawBody = await readJson(req, IMAGE_BODY_LIMIT);
   const parsed = createMessageSchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });

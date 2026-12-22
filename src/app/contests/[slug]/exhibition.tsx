@@ -24,7 +24,7 @@ type Page = NonNullable<Awaited<ReturnType<typeof loadContestEntries>>['data']>;
 const size = 12;
 
 export default function Exhibition({ slug }: { slug: string }) {
-  const { language } = useI18n();
+  const { t, language } = useI18n();
   const tr = (pl: string, en: string) => (language === 'pl' ? pl : en);
   const [view, setView] = useState<{ detail: Detail; page: Page } | null>(null);
   const [revision, refresh] = useState(0);
@@ -263,6 +263,13 @@ export default function Exhibition({ slug }: { slug: string }) {
                 'Jedna praca na osobę. Po wysłaniu będzie publiczna.',
                 'One entry per person. Your submission will be public.'
               )}
+            </p>
+            <p>
+              {t('contests.legalNotice')}{' '}
+              <Link href="/terms" target="_blank" className="underline">
+                {t('landing.terms')}
+              </Link>
+              .
             </p>
             {c.settings.anonymous_entries && (
               <p>

@@ -4,6 +4,7 @@ import { logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { contestColumns, createContestBodySchema, slugify } from '@/lib/contests';
 import { CONTEST_COLUMNS, entryCounts, toAdmin, type ContestRow } from '@/lib/contests-server';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   const gate = await requireAdmin();
   if (!gate.ok) return NextResponse.json({ error: gate.error }, { status: gate.status });
 
-  const parsed = createContestBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = createContestBodySchema.safeParse(await readJson(req, IMAGE_BODY_LIMIT));
   if (!parsed.success) {
     const datesBad = parsed.error.issues.some((i) => i.message === 'dates_order');
     return NextResponse.json(

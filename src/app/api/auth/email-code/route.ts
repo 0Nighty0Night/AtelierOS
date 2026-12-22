@@ -4,6 +4,7 @@ import { createAdminSupabaseClient } from '@/lib/supabase/admin';
 import { sendCodeEmail } from '@/lib/mail';
 import { checkRateLimit, clientIp } from '@/lib/rate-limit';
 import { DEFAULT_LANGUAGE, LANGUAGES } from '@/lib/i18n/types';
+import { readJson } from '@/lib/read-json';
 
 // nodemailer needs the Node runtime.
 export const runtime = 'nodejs';
@@ -28,7 +29,7 @@ const Body = z.object({
  *    the token, and a link opens in a different browser than the in-app one.
  */
 export async function POST(req: Request) {
-  const parsed = Body.safeParse(await req.json().catch(() => null));
+  const parsed = Body.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json({ error: 'invalid_email' }, { status: 400 });
   }

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { createServerSupabaseClient, createServiceClient } from '@/lib/supabase/server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { pushSubscriptionSchema } from '@/lib/push';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -19,12 +20,12 @@ export async function POST(req: Request) {
   const user = await authed();
   if (!user) return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
   const limit = checkRateLimit('workNotes', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = pushSubscriptionSchema.safeParse(await req.json().catch(() => null));
+  const parsed = pushSubscriptionSchema.safeParse(await readJson(req));
   if (!parsed.success) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   const { endpoint, keys } = parsed.data;
 
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   const user = await authed();
   if (!user) return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
-  const body = (await req.json().catch(() => null)) as { endpoint?: unknown } | null;
+  const body = (await readJson(req)) as { endpoint?: unknown } | null;
   if (typeof body?.endpoint !== 'string') return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   const { error } = await createServiceClient()
     .from('push_subscriptions')

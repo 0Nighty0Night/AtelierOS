@@ -7,7 +7,7 @@ import {
 } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { getWorkspaceMode } from '@/lib/workspace-server';
 import { escapeLikePattern } from '@/lib/like-escape';
 import {
@@ -16,6 +16,7 @@ import {
   requireUser,
   type WorkRow,
 } from '@/lib/community-works-server';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -87,7 +88,7 @@ export async function POST(req: Request) {
   if (!user) return authError;
 
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   // Mentor ocenia prace Community, ale własnych do oceny ludzi nie zgłasza.
@@ -98,7 +99,7 @@ export async function POST(req: Request) {
   const limit = checkRateLimit('communityWorks', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = createCommunityWorkBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = createCommunityWorkBodySchema.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }

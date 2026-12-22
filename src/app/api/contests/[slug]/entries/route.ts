@@ -12,7 +12,8 @@ import {
 } from '@/lib/contests-server';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -91,13 +92,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ slug: string }
   if (!userId) return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
 
   const db = createServiceClient();
-  const banned = await bannedResponseIfBanned(db, userId);
+  const banned = await accountBlockResponse(db, userId);
   if (banned) return banned;
 
   const limit = checkRateLimit('contestEntries', userId);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = createEntryBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = createEntryBodySchema.safeParse(await readJson(req, IMAGE_BODY_LIMIT));
   if (!parsed.success) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
 
   const row = await loadContest(db, slug, false);

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { POSTS_TABLE, isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { logServerError } from '@/lib/api-errors';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -12,7 +13,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: gate.error }, { status: gate.status });
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
+  const body = ((await readJson(req)) ?? {}) as {
     postId?: string;
     curated?: boolean;
   };

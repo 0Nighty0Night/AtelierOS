@@ -1,5 +1,6 @@
 'use client';
 
+import { ReportLink } from '@/components/legal/report-link';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -42,6 +43,7 @@ import {
   sendFriendAction,
 } from '@/lib/social-client';
 import {
+  askDecision,
   banUser,
   deleteUserPosts,
   unbanUser,
@@ -269,12 +271,10 @@ export default function PublicProfilePage() {
 
   async function adminBan() {
     if (adminBusy) return;
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(t('admin.banConfirm', { name: targetName }));
-    if (!confirmed) return;
+    const decision = askDecision(t, t('admin.banConfirm', { name: targetName }), banReason.trim());
+    if (!decision) return;
     setAdminBusy('ban');
-    const res = await banUser(profile.id, banReason.trim() || undefined);
+    const res = await banUser(profile.id, decision);
     setAdminBusy(null);
     if (res.ok) {
       setBanReason('');
@@ -304,14 +304,10 @@ export default function PublicProfilePage() {
 
   async function adminWipePosts() {
     if (adminBusy) return;
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(
-        t('admin.deleteUserPostsConfirm', { name: targetName })
-      );
-    if (!confirmed) return;
+    const decision = askDecision(t, t('admin.deleteUserPostsConfirm', { name: targetName }));
+    if (!decision) return;
     setAdminBusy('wipe');
-    const res = await deleteUserPosts(profile.id);
+    const res = await deleteUserPosts(profile.id, decision);
     setAdminBusy(null);
     if (res.ok) {
       setToast({ kind: 'ok', text: t('admin.deleteUserPostsSuccess') });
@@ -552,6 +548,8 @@ export default function PublicProfilePage() {
           </button>
         </section>
       )}
+
+      {!own && <ReportLink path={`/u/${params.id}`} />}
 
       {isAdmin && !own && (
         <section className="space-y-3 rounded-3xl border border-accent/40 bg-accent/[0.05] p-5 backdrop-blur-sm sm:p-6">

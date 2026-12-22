@@ -4,6 +4,7 @@ import { isUuid, logAdminAction, requireAdmin } from '@/lib/admin-server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { contestColumns, updateContestBodySchema } from '@/lib/contests';
 import { CONTEST_COLUMNS, entryCounts, toAdmin, type ContestRow } from '@/lib/contests-server';
+import { IMAGE_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -22,7 +23,7 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const { id } = await ctx.params;
   if (!isUuid(id)) return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
 
-  const parsed = updateContestBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = updateContestBodySchema.safeParse(await readJson(req, IMAGE_BODY_LIMIT));
   if (!parsed.success) {
     const datesBad = parsed.error.issues.some((i) => i.message === 'dates_order');
     return NextResponse.json(

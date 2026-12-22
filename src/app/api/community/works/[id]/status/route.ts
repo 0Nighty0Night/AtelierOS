@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { createServiceClient } from '@/lib/supabase/server';
 import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { communityWorkStatusBodySchema, uuidSchema } from '@/lib/schemas';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { requireUser } from '@/lib/community-works-server';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -14,10 +15,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
 
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
-  const parsed = communityWorkStatusBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = communityWorkStatusBodySchema.safeParse(await readJson(req));
   if (!uuidSchema.safeParse(id).success || !parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }
@@ -26,9 +27,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     admin.from('community_works').select('user_id').eq('id', id).maybeSingle(),
     admin.from('profiles').select('is_admin').eq('id', user.id).maybeSingle(),
   ]);
-  if (!work) return NextResponse.json({ error: 'Nie znaleziono.' }, { status: 404 });
-  if (work.user_id !== user.id && !me?.is_admin) {
-    return NextResponse.json({ error: 'Brak uprawnień.' }, { status: 403 });
+  if (!work || (work.user_id !== user.id && !me?.is_admin)) {
+    return NextResponse.json({ error: 'Nie znaleziono.' }, { status: 404 });
   }
 
   const { error } = await admin

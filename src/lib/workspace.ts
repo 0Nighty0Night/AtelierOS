@@ -3,6 +3,7 @@
  * Czysta logika współdzielona przez AuthGate, nawigację i API.
  */
 
+import type { DeclarationStatus } from '@/lib/declaration';
 import { safeNext } from '@/lib/request-origin';
 
 export type WorkspaceMode = 'mentor' | 'community';
@@ -12,6 +13,29 @@ export const WORKSPACE_MODES: readonly WorkspaceMode[] = ['mentor', 'community']
 export const GUIDE_PATH = '/guide';
 
 export const ONBOARDING_ATELIER_PATH = '/onboarding/atelier';
+
+export const ONBOARDING_AGE_PATH = '/onboarding/age';
+
+/** Pages a signed-in person may open before giving the birth date and accepting the terms. */
+const OPEN_BEFORE_DECLARATION = [
+  '/login',
+  '/register',
+  '/forgot-password',
+  '/reset-password',
+  '/privacy',
+  '/terms',
+  '/contact',
+  '/auth',
+  '/showcase',
+  '/portfolio',
+  '/today',
+  ONBOARDING_AGE_PATH,
+];
+
+export function needsDeclaration(pathname: string, status: DeclarationStatus | undefined): boolean {
+  if (!status || status === 'ok' || pathname === '/') return false;
+  return !OPEN_BEFORE_DECLARATION.some((p) => under(pathname, p));
+}
 
 /** Trasy, które istnieją tylko w jednym wariancie. */
 const ONLY_IN: Record<WorkspaceMode, readonly string[]> = {
@@ -57,8 +81,8 @@ export function workspaceRedirect(
 }
 
 /** Onboarding URL that remembers where the new user was going. `/stats` is only the sign-in default. */
-export function onboardingUrl(from: string): string {
-  return from === '/stats' ? ONBOARDING_ATELIER_PATH : `${ONBOARDING_ATELIER_PATH}?next=${encodeURIComponent(from)}`;
+export function onboardingUrl(from: string, path: string = ONBOARDING_ATELIER_PATH): string {
+  return from === '/stats' ? path : `${path}?next=${encodeURIComponent(from)}`;
 }
 
 /** Where to go after choosing an atelier: the remembered page, otherwise the guide. */

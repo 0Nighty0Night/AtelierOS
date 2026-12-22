@@ -4,9 +4,10 @@ import { GENERIC_ERROR, INVALID_INPUT, logServerError } from '@/lib/api-errors';
 import { uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { loadAuthors, requireUser } from '@/lib/community-works-server';
 import { noteBodySchema } from '@/lib/work-notes';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -46,13 +47,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { id } = await ctx.params;
 
   const admin = createServiceClient();
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limit = checkRateLimit('workNotes', user.id);
   if (!limit.ok) return rateLimitResponse(limit);
 
-  const parsed = noteBodySchema.safeParse(await req.json().catch(() => null));
+  const parsed = noteBodySchema.safeParse(await readJson(req));
   if (!uuidSchema.safeParse(id).success || !parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
   }

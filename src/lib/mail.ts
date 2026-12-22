@@ -166,3 +166,100 @@ export async function sendResetEmail(to: string, resetUrl: string) {
     }),
   });
 }
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`).replace(/\n/g, '<br>');
+}
+
+const siteUrl = (path: string) => `${(process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '')}${path}`;
+
+/** Plain letter without a button. Everything passed in is escaped, because it holds text typed by people. */
+async function sendLetter(to: string, language: Language, subject: string, title: string, body: string, footnote: string) {
+  await transport.sendMail({
+    from: MAIL_FROM,
+    to,
+    subject,
+    text: `${title}\n\n${body}\n\n${footnote}`,
+    attachments: [bannerAttachment],
+    html: renderLayout({
+      preheader: escapeHtml(title),
+      title: escapeHtml(title),
+      lead: escapeHtml(body),
+      footnote: escapeHtml(footnote),
+      language,
+    }),
+  });
+}
+
+/**
+ * Confirms a message from the public contact form. It never repeats what was
+ * typed there: anyone can enter somebody else's address in that form.
+ */
+export async function sendRequestReceivedEmail(to: string, reference: string, language: Language) {
+  const pl = language === 'pl';
+  await sendLetter(
+    to,
+    language,
+    pl ? `Mamy Twoją wiadomość (${reference})` : `We have your message (${reference})`,
+    pl ? 'Wiadomość dotarła' : 'Your message has arrived',
+    pl
+      ? `Numer sprawy: ${reference}. Przeczyta ją człowiek, a odpowiedź przyjdzie na ten adres. Na reklamacje odpowiadamy w ciągu 14 dni.`
+      : `Reference: ${reference}. A person will read it and the answer will come to this address. We answer complaints within 14 days.`,
+    pl
+      ? 'Jeśli to nie Ty wysyłasz tę wiadomość, zignoruj ją. Ktoś mógł pomylić adres.'
+      : 'If you did not send it, ignore this message. Someone may have mistyped their address.'
+  );
+}
+
+export async function sendRequestAnswerEmail(to: string, reference: string, answer: string, language: Language) {
+  const pl = language === 'pl';
+  await sendLetter(
+    to,
+    language,
+    pl ? `Odpowiedź w sprawie ${reference}` : `Answer to your message ${reference}`,
+    pl ? 'Odpowiedź na Twoją wiadomość' : 'An answer to your message',
+    answer,
+    pl
+      ? `Decyzję podjął człowiek, bez automatów. Jeśli się z nią nie zgadzasz, odpisz przez formularz ${siteUrl('/contact')} i podaj numer ${reference}. Możesz też pójść do sądu, a w sprawach treści do Prezesa UKE (koordynatora usług cyfrowych).`
+      : `A person made this decision, not an automated system. If you disagree, reply through the form at ${siteUrl('/contact')} and give the number ${reference}. You can also go to court or, in matters of content, to the Polish Digital Services Coordinator (President of UKE).`
+  );
+}
+
+const DECISION_LABEL = {
+  post_removed: ['Usunęliśmy Twój post', 'We removed your post'],
+  posts_removed: ['Usunęliśmy Twoje posty', 'We removed your posts'],
+  comment_removed: ['Usunęliśmy Twój komentarz', 'We removed your comment'],
+  account_suspended: ['Zablokowaliśmy Twoje konto', 'We suspended your account'],
+  contest_disqualified: ['Zdyskwalifikowaliśmy Twoją pracę w konkursie', 'We disqualified your contest entry'],
+} as const;
+
+/** Statement of reasons. In both languages, because the account does not store one. */
+export async function sendDecisionEmail(
+  to: string,
+  d: { action: keyof typeof DECISION_LABEL; ground: 'terms' | 'law'; reason: string; excerpt: string | null }
+) {
+  const [pl, en] = DECISION_LABEL[d.action];
+  const quote = d.excerpt ? `„${d.excerpt}”\n\n` : '';
+  await sendLetter(
+    to,
+    'pl',
+    `${pl} / ${en}`,
+    pl,
+    `${quote}Powód / Reason: ${d.reason}\n\n` +
+      `Podstawa / Ground: ${d.ground === 'law' ? 'treść niezgodna z prawem / illegal content' : 'naruszenie regulaminu / breach of the terms'}`,
+    `Decyzję podjął człowiek, bez automatów. Możesz się odwołać przez ${siteUrl('/contact?kind=appeal')} w ciągu 6 miesięcy albo pójść do sądu.\n\n` +
+      `A person made this decision. You can appeal at ${siteUrl('/contact?kind=appeal')} within 6 months or go to court.`
+  );
+}
+
+/** Tells the site owner that a new message waits in the admin panel. No content, only the kind. */
+export async function sendRequestAlert(to: string, reference: string, kind: string) {
+  await sendLetter(
+    to,
+    'pl',
+    `Nowa wiadomość w panelu: ${kind} (${reference})`,
+    'Nowa wiadomość od użytkownika',
+    `Rodzaj: ${kind}. Numer: ${reference}. Treść i odpowiedź: ${siteUrl('/admin')}, zakładka Prawne.`,
+    'Zgłoszenia nielegalnych treści sprawdzaj jak najszybciej.'
+  );
+}

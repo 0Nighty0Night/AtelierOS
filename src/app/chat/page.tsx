@@ -618,6 +618,8 @@ function ChatInner() {
           <p className="hidden max-w-xl text-sm leading-relaxed text-ink-muted sm:block">
             {t('chat.subtitle')}
           </p>
+          {/* AI Act, art. 50: people must know that they talk to an AI system. */}
+          <p className="max-w-xl text-xs leading-relaxed text-ink-muted">{t('chat.aiNotice')}</p>
         </header>
 
         <div

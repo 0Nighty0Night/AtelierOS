@@ -14,7 +14,8 @@ import {
 import { commentBodySchema, uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -163,7 +164,7 @@ export async function POST(
   // (migracja 0020) go NIE łapie — auth.uid() jest NULL w kontekście triggera.
   // Ban-check musi iść tutaj, PRZED rate-limitem i insertem: zbanowany nie
   // powinien zużywać slotu ani docierać do zapisu.
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('comments', user.id);
@@ -171,7 +172,7 @@ export async function POST(
     return rateLimitResponse(limitResult);
   }
 
-  const rawBody = await req.json().catch(() => null);
+  const rawBody = await readJson(req);
   const parsed = commentBodySchema.safeParse(rawBody);
   if (!parsed.success) {
     return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });

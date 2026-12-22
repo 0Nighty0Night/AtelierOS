@@ -4,6 +4,7 @@ import {
   createServiceClient,
 } from '@/lib/supabase/server';
 import { GENERIC_ERROR, logServerError } from '@/lib/api-errors';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -99,7 +100,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Nie zalogowany.' }, { status: 401 });
   }
 
-  const body = await req.json().catch(() => ({}));
+  const body = (await readJson(req)) as { action?: unknown } | null;
 
   if (body?.action !== 'mark_all_read') {
     return NextResponse.json({ error: 'Nieznana akcja.' }, { status: 400 });

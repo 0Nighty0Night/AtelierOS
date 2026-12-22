@@ -11,7 +11,7 @@ import {
 import { uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
 
 export const runtime = 'nodejs';
 
@@ -44,7 +44,7 @@ export async function POST(
   }
 
   // Zbanowany nie lajkuje / nie zaprasza — przed rate-limitem, jak w comments.
-  const banned = await bannedResponseIfBanned(createServiceClient(), user.id);
+  const banned = await accountBlockResponse(createServiceClient(), user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('likes', user.id);
@@ -73,18 +73,12 @@ export async function POST(
     return NextResponse.json({ error: GENERIC_ERROR }, { status: 500 });
   }
 
-  if (!message) {
+  // Someone else's message answers exactly like a missing one.
+  const row = message as MessageOwnerRow | null;
+  if (!row || (row.sender_id !== user.id && row.recipient_id !== user.id)) {
     return NextResponse.json(
       { error: 'Nie ma takiej wiadomości.' },
       { status: 404 }
-    );
-  }
-
-  const row = message as MessageOwnerRow;
-  if (row.sender_id !== user.id && row.recipient_id !== user.id) {
-    return NextResponse.json(
-      { error: 'Brak dostępu do tej wiadomości.' },
-      { status: 403 }
     );
   }
 

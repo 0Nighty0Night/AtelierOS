@@ -12,7 +12,8 @@ import {
 import { uuidSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
-import { bannedResponseIfBanned } from '@/lib/ban-check';
+import { accountBlockResponse } from '@/lib/ban-check';
+import { readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -41,7 +42,7 @@ export async function POST(req: Request) {
 
   const admin = createServiceClient();
 
-  const banned = await bannedResponseIfBanned(admin, user.id);
+  const banned = await accountBlockResponse(admin, user.id);
   if (banned) return banned;
 
   const limitResult = checkRateLimit('reports', user.id);
@@ -49,7 +50,7 @@ export async function POST(req: Request) {
     return rateLimitResponse(limitResult);
   }
 
-  const parsed = reportSchema.safeParse(await req.json().catch(() => null));
+  const parsed = reportSchema.safeParse(await readJson(req));
   if (!parsed.success) {
     return NextResponse.json(
       { error: invalidInputMessage('postId') },

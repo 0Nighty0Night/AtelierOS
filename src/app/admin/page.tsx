@@ -1,5 +1,6 @@
 'use client';
 
+import { LegalPanel } from '@/components/admin/legal-panel';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -35,6 +36,7 @@ import {
   dismissReports,
   setPostCurated,
   loadAdminOverview,
+  askDecision,
   unbanUser,
 } from '@/lib/admin-client';
 import {
@@ -51,11 +53,12 @@ import {
   type EditorialMap,
 } from '@/lib/editorial-client';
 
-type Tab = 'overview' | 'users' | 'moderation' | 'content' | 'announcements' | 'contests' | 'editorial';
+type Tab = 'overview' | 'users' | 'moderation' | 'content' | 'announcements' | 'contests' | 'editorial' | 'legal';
 const TABS: [Tab, TranslationKey][] = [
   ['overview', 'admin2.tabOverview'],
   ['users', 'admin2.tabUsers'],
   ['moderation', 'admin2.tabModeration'],
+  ['legal', 'admin2.tabLegal'],
   ['content', 'admin2.tabContent'],
   ['announcements', 'admin2.tabAnnouncements'],
   ['contests', 'admin2.tabContests'],
@@ -193,13 +196,12 @@ export default function AdminPage() {
     postId: string,
     action: 'delete' | 'dismiss'
   ): Promise<void> {
-    if (action === 'delete' && !window.confirm(t('admin.deletePostConfirm'))) {
-      return;
-    }
+    const decision = action === 'delete' ? askDecision(t, t('admin.deletePostConfirm')) : null;
+    if (action === 'delete' && !decision) return;
     setBusy(`report:${postId}`);
     const res =
-      action === 'delete'
-        ? await adminDeletePost(postId)
+      decision
+        ? await adminDeletePost(postId, decision)
         : await dismissReports(postId);
     setBusy(null);
     if (res.ok) {
@@ -673,6 +675,12 @@ export default function AdminPage() {
           </ul>
         )}
       </section>
+        </div>
+      )}
+
+      {tab === 'legal' && (
+        <div className="space-y-8">
+          <LegalPanel notify={(kind, text) => setToast({ kind, text })} />
         </div>
       )}
 

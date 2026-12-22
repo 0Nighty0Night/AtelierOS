@@ -1,5 +1,6 @@
 'use client';
 
+import { ReportLink } from '@/components/legal/report-link';
 import { use, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Loader2 } from 'lucide-react';
@@ -185,6 +186,7 @@ export default function CritiqueWorkPage({ params }: { params: Promise<{ id: str
           </ul>
         </section>
       )}
+      {!mine && <ReportLink path={`/critique/${work.id}`} />}
     </article>
   );
 }

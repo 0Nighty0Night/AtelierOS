@@ -22,6 +22,7 @@ import {
 } from '@/lib/api-errors';
 import { chatRequestSchema } from '@/lib/schemas';
 import { checkRateLimit } from '@/lib/rate-limit';
+import { accountBlockResponse } from '@/lib/ban-check';
 import { forbiddenIfCommunity } from '@/lib/workspace-server';
 import { rateLimitResponse } from '@/lib/rate-limit-response';
 import { getServerLanguage } from '@/lib/i18n/server';
@@ -35,6 +36,7 @@ import {
   type LlmAttempt,
 } from '@/lib/llm-fallback';
 import type { Language } from '@/lib/i18n/types';
+import { CHAT_BODY_LIMIT, readJson } from '@/lib/read-json';
 
 export const runtime = 'nodejs';
 
@@ -421,7 +423,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Wariant Community nie korzysta z AI (plan §10.1, §13).
-    const notForCommunity = await forbiddenIfCommunity(createServiceClient(), user.id);
+    const db = createServiceClient();
+    const blocked = await accountBlockResponse(db, user.id, { adultsOnly: true });
+    if (blocked) return blocked;
+    const notForCommunity = await forbiddenIfCommunity(db, user.id);
     if (notForCommunity) return notForCommunity;
 
     const limitResult = checkRateLimit('chat', user.id);
@@ -429,7 +434,7 @@ export async function POST(req: NextRequest) {
       return rateLimitResponse(limitResult);
     }
 
-    const rawBody = await req.json().catch(() => null);
+    const rawBody = await readJson(req, CHAT_BODY_LIMIT);
     const parsed = chatRequestSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json({ error: INVALID_INPUT }, { status: 400 });
