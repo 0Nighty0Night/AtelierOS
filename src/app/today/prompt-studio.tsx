@@ -22,8 +22,8 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
     language === 'pl' ? 'pl-PL' : 'en-GB',
     { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }
   );
-  const [mins, setMins] = useState<number>(15);
-  const [left, setLeft] = useState(15 * 60);
+  const [mins, setMins] = useState<number>(DURATIONS[0]);
+  const [left, setLeft] = useState(DURATIONS[0] * 60);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
   const endRef = useRef(0);
@@ -222,6 +222,14 @@ export function PromptStudio({ today, day }: { today: number; day: number }) {
           {t(user ? 'today.ctaMember' : 'today.ctaGuest')}
           <ArrowRight size={16} />
         </Link>
+        {!user && (
+          <Link
+            href="/showcase"
+            className="inline-flex min-h-11 items-center text-sm underline decoration-accent underline-offset-4"
+          >
+            {t('landing.browseShowcase')}
+          </Link>
+        )}
       </section>
     </div>
   );

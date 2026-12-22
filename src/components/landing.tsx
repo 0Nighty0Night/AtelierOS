@@ -14,8 +14,10 @@ export function Landing() {
   return (
     <div className="space-y-20 sm:space-y-28">
       <div>
-        <LandingPrompt />
         <LandingHero />
+        <div className="mt-8">
+          <LandingPrompt />
+        </div>
       </div>
       <LandingFeatures />
       <LandingSteps />

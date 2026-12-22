@@ -581,6 +581,7 @@ export function StudioRail() {
   }, [pathname]);
 
   const hide =
+    !user ||
     pathname?.startsWith('/login') ||
     pathname?.startsWith('/register') ||
     pathname?.startsWith('/auth');

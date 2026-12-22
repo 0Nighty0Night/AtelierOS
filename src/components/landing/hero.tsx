@@ -3,18 +3,27 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { useI18n } from '@/lib/i18n/context';
+import { dailyPrompt, dayNumber } from '@/lib/daily-prompt';
 
 export function LandingHero() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  // Read on the client, so a cached page never shows yesterday's prompt.
+  const [day, setDay] = useState<number>();
+  useEffect(() => setDay(dayNumber(new Date())), []);
+  const subject =
+    day === undefined
+      ? '\u00a0'
+      : dailyPrompt(new Date(day * 86400000), language).subject;
   return (
-    <section className="grid items-center gap-x-8 gap-y-6 pt-3 sm:pt-8 md:grid-cols-[.94fr_1.06fr]">
+    <section className="grid items-center gap-x-8 gap-y-6 pt-3 sm:pt-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="lp-rise md:self-end">
         <p className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[.18em] text-ink">
           <span aria-hidden className="h-px w-9 bg-accent" />
           {t('lph.label')}
         </p>
-        <h1 className="mt-5 font-serif text-[clamp(3.2rem,14vw,5.75rem)] font-medium leading-[.94] tracking-[-.045em] text-ink md:text-[clamp(3.5rem,8vw,5.2rem)]">
+        <h1 className="mt-5 font-serif text-[clamp(2.75rem,10vw,5.25rem)] font-medium leading-[.94] tracking-[-.045em] text-ink md:text-[clamp(2.75rem,4.4vw,3.75rem)]">
           {t('lph.title')}{' '}
           <em className="block text-accent">{t('lph.next')}</em>
         </h1>
@@ -23,7 +32,11 @@ export function LandingHero() {
         <p className="max-w-[38ch] text-base leading-relaxed text-pretty text-ink/85 lg:text-lg">
           {t('lph.intro')}
         </p>
-        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2">
+        <p className="mt-5 flex flex-wrap items-baseline gap-x-2 text-ink">
+          <span className="text-sm">{t('lpx.promptTag')}:</span>
+          <em className="font-serif text-xl">{subject}</em>
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2">
           <Link
             href="/sketch"
             className="inline-flex items-center gap-3 rounded-full bg-ink px-5 py-3.5 text-sm font-medium text-canvas transition-opacity hover:opacity-85"
@@ -31,16 +44,16 @@ export function LandingHero() {
             {t('sketch.now')} <ArrowRight size={16} aria-hidden />
           </Link>
           <Link
-            href="/register"
+            href="/today"
             className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
           >
-            {t('landing.start')}
+            {t('landing.tryToday')}
           </Link>
           <Link
-            href="/login"
+            href="/showcase"
             className="py-3 text-sm text-ink underline decoration-ink/40 underline-offset-4 hover:decoration-current"
           >
-            {t('landing.login')}
+            {t('landing.browseShowcase')}
           </Link>
         </div>
         <p className="mt-3 text-xs text-ink/75">{t('sketch.nowHint')} · {t('lph.free')}</p>
@@ -53,7 +66,6 @@ export function LandingHero() {
           height={1390}
           sizes="(max-width: 767px) 288px, (max-width: 880px) 46vw, 416px"
           alt={t('lph.alt')}
-          preload
           className="h-auto w-full"
         />
         <figcaption className="mt-3 flex items-center justify-between gap-3 text-ink">

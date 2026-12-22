@@ -71,6 +71,15 @@ function LoginInner() {
         </h1>
         <p className="text-sm text-ink-muted">{t('auth.loginSubtitle')}</p>
       </header>
+      <p className="text-center text-sm">
+        <Link
+          href="/sketch"
+          className="inline-flex min-h-11 items-center text-ink underline decoration-accent underline-offset-4"
+        >
+          {t('landing.tryAsGuest')}
+        </Link>
+      </p>
+
 
       <button
         onClick={google}

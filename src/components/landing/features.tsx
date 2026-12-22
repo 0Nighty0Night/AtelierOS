@@ -67,53 +67,20 @@ function StreakArt() {
   );
 }
 
-/** Szkic oceny: kartka z kilkoma liniami notatek. */
-function NoteArt() {
+function FeedbackExample() {
+  const { t } = useI18n();
   return (
-    <svg viewBox="0 0 240 150" className="w-full max-w-[300px]" aria-hidden>
-      <rect
-        x="6"
-        y="6"
-        width="228"
-        height="138"
-        rx="10"
-        fill="var(--c-surface)"
-        stroke="var(--c-line)"
-      />
-      <circle
-        cx="30"
-        cy="32"
-        r="10"
-        fill="none"
-        stroke="var(--c-accent)"
-        strokeWidth="1.5"
-      />
-      {[52, 72, 92, 112].map((y, i) => (
-        <path
-          key={y}
-          d={`M24 ${y} q ${40 + i * 6} -6 ${130 - i * 24} 0`}
-          stroke="var(--c-ink-muted)"
-          strokeOpacity=".5"
-          strokeWidth="2"
-          strokeLinecap="round"
-          fill="none"
-        />
-      ))}
-      <path
-        d="M52 30 h60"
-        stroke="var(--c-ink)"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M188 112 l8 8 l16 -18"
-        stroke="var(--c-accent)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-      />
-    </svg>
+    <figure className="w-full max-w-sm rounded-2xl border border-line bg-surface p-5">
+      <figcaption className="mb-3 text-sm font-medium text-ink">
+        {t('landing.exampleFeedback')}
+      </figcaption>
+      <p className="leading-relaxed text-ink-muted">
+        {t('landing.exampleObservation')}
+      </p>
+      <p className="mt-3 border-l-2 border-accent pl-3 leading-relaxed text-ink">
+        {t('landing.exampleNextStep')}
+      </p>
+    </figure>
   );
 }
 
@@ -140,7 +107,7 @@ const ROWS: ReadonlyArray<{
 }> = [
   { t: 'landing.f1t', b: 'landing.f1b', art: <RadarArt /> },
   { t: 'landing.f2t', b: 'landing.f2b', art: <StreakArt /> },
-  { t: 'landing.f3t', b: 'landing.f3b', art: <NoteArt /> },
+  { t: 'landing.f3t', b: 'landing.f3b', art: <FeedbackExample /> },
   { t: 'landing.f5t', b: 'landing.f5b', art: <GalleryArt /> },
 ];
 
@@ -174,7 +141,6 @@ export function LandingFeatures() {
             </div>
             <div
               className={`flex ${i % 2 ? 'md:order-1 md:justify-start' : 'md:justify-end'}`}
-              title={t('lpx.eg')}
             >
               {r.art}
             </div>

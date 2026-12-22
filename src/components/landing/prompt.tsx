@@ -29,13 +29,13 @@ export function LandingPrompt() {
       <Link
         href="/today"
         prefetch={false}
-        className="group flex min-h-14 flex-1 items-center gap-2 text-sm font-medium text-ink"
+        className="group flex min-h-14 flex-1 flex-wrap items-center gap-x-2 text-sm font-medium text-ink"
       >
         <Pencil aria-hidden size={16} className="text-accent" />
         <span className="whitespace-nowrap group-hover:underline">
           {t('lpx.promptTag')}
         </span>
-        <span className="hidden border-l border-line pl-4 ml-2 font-serif text-xl italic md:block">
+        <span className="order-last w-full pb-2 font-serif text-lg italic md:order-none md:ml-2 md:w-auto md:border-l md:border-line md:pb-0 md:pl-4 md:text-xl">
           {prompt?.subject}
         </span>
         <ArrowRight
