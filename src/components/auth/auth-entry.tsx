@@ -24,6 +24,7 @@ function authErrorKey(message: string, fallback: TranslationKey): TranslationKey
 }
 
 const FIELD = 'flex items-center gap-2 rounded-xl border border-line bg-surface-2/50 px-3.5 focus-within:border-primary';
+// `data-bare` on the input: the frame around it is the field, so ui-styles.css must not draw a second one.
 const INPUT = 'min-h-11 min-w-0 flex-1 bg-transparent text-base text-ink outline-none sm:text-sm';
 const LABEL = 'font-mono text-[11px] uppercase tracking-[0.2em] text-ink-muted';
 const SUBMIT =
@@ -236,6 +237,7 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  data-bare
                   className={INPUT}
                   placeholder={t('auth.emailPlaceholder')}
                   autoComplete="email"
@@ -253,7 +255,8 @@ export function AuthEntry({ mode }: { mode: 'login' | 'register' }) {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className={INPUT}
+                    data-bare
+                  className={INPUT}
                     autoComplete="current-password"
                   />
                 </span>

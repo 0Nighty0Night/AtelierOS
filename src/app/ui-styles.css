@@ -268,7 +268,7 @@ html[data-style='cyber'] [class*='rounded-full'][class*='h-10'] {
 }
 
 /* --- Formularze: podkreślenie + blok-kursor ---------------------------- */
-html[data-style='cyber'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+html[data-style='cyber'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file'], [data-bare]) {
   border-radius: 0;
   border-width: 0 0 2px 0;
   border-color: color-mix(in srgb, var(--c-primary) 60%, var(--c-line));
@@ -276,7 +276,7 @@ html[data-style='cyber'] :is(input, textarea, select):not([type='checkbox']):not
   caret-color: var(--c-accent);
   font-family: var(--font-geist-mono), monospace;
 }
-html[data-style='cyber'] :is(input, textarea, select):focus {
+html[data-style='cyber'] :is(input, textarea, select):not([data-bare]):focus {
   outline: none;
   box-shadow: 0 6px 18px -8px var(--c-primary);
   border-color: var(--c-accent);
@@ -521,12 +521,12 @@ html[data-style='japan'] :is(a, button)[class*='rounded-full'][class*='px-'] { t
 html[data-style='japan'] :is(a, button)[class*='rounded-full'][class*='px-']:hover { transform: translateY(-1px); }
 
 /* --- Formularze: miękkie pola, różowa poświata ---------------------------- */
-html[data-style='japan'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file']) {
+html[data-style='japan'] :is(input, textarea, select):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='file'], [data-bare]) {
   border-radius: 1.1rem;
   border-color: color-mix(in srgb, var(--c-primary) 20%, var(--c-line));
   background: color-mix(in srgb, var(--c-accent) 5%, var(--c-surface-2));
 }
-html[data-style='japan'] :is(input, textarea, select):focus {
+html[data-style='japan'] :is(input, textarea, select):not([data-bare]):focus {
   outline: none;
   border-color: var(--c-accent);
   box-shadow: 0 0 0 4px color-mix(in srgb, var(--c-accent) 22%, transparent);
